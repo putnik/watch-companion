@@ -24,6 +24,22 @@
   flex-shrink: 0;
 }
 
+.watchcompanion-kp-icon--dark {
+  display: none;
+}
+
+.dark-mode .watchcompanion-kp-icon--light,
+.watchcompanion-cr-provider .watchcompanion-kp-icon--light,
+.watchcompanion-dp-provider .watchcompanion-kp-icon--light {
+  display: none;
+}
+
+.dark-mode .watchcompanion-kp-icon--dark,
+.watchcompanion-cr-provider .watchcompanion-kp-icon--dark,
+.watchcompanion-dp-provider .watchcompanion-kp-icon--dark {
+  display: inline;
+}
+
 .watchcompanion-provider--missing {
   filter: grayscale(1);
   opacity: 0.45;

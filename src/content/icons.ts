@@ -153,23 +153,87 @@ export function createImdbIcon(): SVGSVGElement {
 }
 
 /**
- * Kinopoisk orange circular emblem with "К" rays.
+ * Official Kinopoisk emblem with brand #FF5500 -> #BBFF00 gradient:
+ * - light variant (black circle + radial-gradient "К") for light backgrounds;
+ * - dark variant (linear-gradient emblem with "К" cutout) for dark backgrounds.
  */
 export function createKinopoiskIcon(): SVGSVGElement {
   const svg = createSvgElement('svg', {
-    viewBox: '0 0 24 24',
+    viewBox: '0 0 300 300',
     width: '20',
     height: '20',
+    fill: 'none',
     'aria-hidden': 'true',
     class: 'watchcompanion-provider__icon watchcompanion-provider__icon--kinopoisk',
   });
 
-  svg.appendChild(
+  const defs = createSvgElement('defs', {});
+
+  const clipPath = createSvgElement('clipPath', { id: 'watchcompanion-kp-clip' });
+  clipPath.appendChild(createSvgElement('circle', { cx: '150', cy: '150', r: '150' }));
+  defs.appendChild(clipPath);
+
+  const lightGrad = createSvgElement('radialGradient', {
+    id: 'watchcompanion-kp-grad-light',
+    cx: '0',
+    cy: '0',
+    r: '1',
+    gradientUnits: 'userSpaceOnUse',
+    gradientTransform: 'translate(89.9999 45) rotate(45) scale(296.985)',
+  });
+  lightGrad.appendChild(createSvgElement('stop', { offset: '0.5', 'stop-color': '#FF5500' }));
+  lightGrad.appendChild(createSvgElement('stop', { offset: '1', 'stop-color': '#BBFF00' }));
+  defs.appendChild(lightGrad);
+
+  const darkGrad = createSvgElement('linearGradient', {
+    id: 'watchcompanion-kp-grad-dark',
+    x1: '148.707',
+    y1: '150',
+    x2: '298.701',
+    y2: '298.701',
+    gradientUnits: 'userSpaceOnUse',
+  });
+  darkGrad.appendChild(createSvgElement('stop', { 'stop-color': '#FF5500' }));
+  darkGrad.appendChild(createSvgElement('stop', { offset: '1', 'stop-color': '#BBFF00' }));
+  defs.appendChild(darkGrad);
+
+  svg.appendChild(defs);
+
+  // Main version for white/light backgrounds
+  const lightGroup = createSvgElement('g', {
+    class: 'watchcompanion-kp-icon--light',
+    'clip-path': 'url(#watchcompanion-kp-clip)',
+  });
+  lightGroup.appendChild(createSvgElement('circle', { cx: '150', cy: '150', r: '150', fill: '#000000' }));
+  lightGroup.appendChild(
     createSvgElement('path', {
-      d: 'M12.049 0C5.45 0 .104 5.373.104 12S5.45 24 12.049 24c3.928 0 7.414-1.904 9.592-4.844l-9.803-5.174l6.256 6.418h-3.559l-4.373-6.086V20.4h-2.89V3.6h2.89v6.095L14.535 3.6h3.559l-6.422 6.627l9.98-5.368C19.476 1.911 15.984 0 12.05 0zm10.924 7.133l-9.994 4.027l10.917-.713a12 12 0 0 0-.923-3.314z',
-      fill: '#FF5500',
+      d: 'M300 45L145.26 127.827L225.9 45H181.2L126.3 121.203V45H89.9999V255H126.3V178.92L181.2 255H225.9L147.354 174.777L300 255V216L160.776 160.146L300 169.5V130.5L161.658 139.494L300 84V45Z',
+      fill: 'url(#watchcompanion-kp-grad-light)',
     }),
   );
+  svg.appendChild(lightGroup);
+
+  // Colored version for black/dark backgrounds
+  const darkGroup = createSvgElement('g', {
+    class: 'watchcompanion-kp-icon--dark',
+    fill: 'url(#watchcompanion-kp-grad-dark)',
+  });
+  darkGroup.appendChild(
+    createSvgElement('path', {
+      d: 'M297.414 169.416L160.054 160.146L285.858 210.844C291.584 197.897 295.539 183.984 297.414 169.416Z',
+    }),
+  );
+  darkGroup.appendChild(
+    createSvgElement('path', {
+      d: 'M269.205 239.454C241.988 276.198 198.425 300 149.327 300C66.8558 300 0 232.843 0 150C0 67.1573 66.8558 0 149.327 0C198.516 0 242.151 23.8911 269.357 60.7518L144.608 127.827L224.886 45H180.387L125.733 121.203V45H89.596V255H125.733V178.92L180.387 255H224.886L146.693 174.777L269.205 239.454Z',
+    }),
+  );
+  darkGroup.appendChild(
+    createSvgElement('path', {
+      d: 'M285.858 89.1559L160.932 139.494L297.413 130.581C295.539 116.014 291.584 102.102 285.858 89.1559Z',
+    }),
+  );
+  svg.appendChild(darkGroup);
 
   return svg;
 }
