@@ -240,15 +240,37 @@ test('buildDisneyPlusLinkDescriptors excludes Disney+, shows linked Wikidata, an
     ],
   );
 
-  // Anime Disney+ show -> includes gray Crunchyroll search link
-  const animeLinks = buildDisneyPlusLinkDescriptors(jessicaJonesResult, {
+  // Anime Disney+ show without Crunchyroll link -> still omits Crunchyroll search link (cinema-to-cinema rule)
+  const animeMissingCr = buildDisneyPlusLinkDescriptors(jessicaJonesResult, {
     isAnime: true,
     searchTitle: 'Medalist',
     currentId: 'entity-6e31f304-024a-41a2-97a5-5a7ced0345a8',
   });
   assert.deepEqual(
-    animeLinks.map((l) => l.kind),
-    ['wikidata', 'myshows', 'crunchyroll'],
+    animeMissingCr.map((l) => l.kind),
+    ['wikidata', 'myshows'],
+  );
+
+  // Disney+ show WITH linked Crunchyroll -> shows direct Crunchyroll link
+  const withLinkedCr = buildDisneyPlusLinkDescriptors(
+    {
+      ...jessicaJonesResult,
+      crunchyrollId: 'GG5H5XQX4',
+      crunchyrollUrl: 'https://www.crunchyroll.com/series/GG5H5XQX4',
+    },
+    {
+      isAnime: true,
+      searchTitle: 'Frieren',
+      currentId: 'entity-6e31f304-024a-41a2-97a5-5a7ced0345a8',
+    },
+  );
+  assert.deepEqual(
+    withLinkedCr.map((l) => ({ kind: l.kind, isMissing: l.isMissing })),
+    [
+      { kind: 'wikidata', isMissing: false },
+      { kind: 'myshows', isMissing: false },
+      { kind: 'crunchyroll', isMissing: false },
+    ],
   );
 
   // Matched by legacy P7596 -> Wikidata link is gray with P13902 hint

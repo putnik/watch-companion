@@ -1,6 +1,7 @@
 import {
   DEFAULT_ENABLED_SITES,
   getSitesForHost,
+  isCinemaSite,
   type HostSiteId,
   type SiteId,
 } from '../shared/settings.ts';
@@ -162,7 +163,7 @@ function buildDescriptorForSite(
           isMissing: false,
         };
       }
-      if (host !== 'crunchyroll' && !isAnime) {
+      if (isCinemaSite(host) || !isAnime) {
         return null;
       }
       return {
@@ -185,6 +186,9 @@ function buildDescriptorForSite(
           ariaLabel: 'Открыть на Disney+',
           isMissing: false,
         };
+      }
+      if (isCinemaSite(host)) {
+        return null;
       }
       return {
         kind: 'disneyplus',

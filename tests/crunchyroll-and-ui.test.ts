@@ -339,13 +339,33 @@ test('buildCrunchyrollLinkDescriptors respects enabledSites, hides Crunchyroll i
     matchedBy: 'crunchyroll' as const,
   };
 
-  // Default sites -> Wikidata, MyShows, and Disney+ (Crunchyroll itself is excluded)
+  // Default sites when Disney+ is not linked -> Wikidata and MyShows only (no missing cinema-to-cinema search link)
   const defaultLinks = buildCrunchyrollLinkDescriptors(fullResult, {
     searchTitle: 'A Wild Last Boss Appeared!',
   });
   assert.deepEqual(
     defaultLinks.map((l) => l.kind),
-    ['wikidata', 'myshows', 'disneyplus'],
+    ['wikidata', 'myshows'],
+  );
+
+  // When Disney+ IS linked in Wikidata -> shown on Crunchyroll as direct link
+  const withLinkedDisney = buildCrunchyrollLinkDescriptors(
+    {
+      ...fullResult,
+      disneyPlusId: 'entity-6e31f304-024a-41a2-97a5-5a7ced0345a8',
+      disneyPlusUrl: 'https://www.disneyplus.com/browse/entity-6e31f304-024a-41a2-97a5-5a7ced0345a8',
+    },
+    {
+      searchTitle: 'A Wild Last Boss Appeared!',
+    },
+  );
+  assert.deepEqual(
+    withLinkedDisney.map((l) => ({ kind: l.kind, isMissing: l.isMissing })),
+    [
+      { kind: 'wikidata', isMissing: false },
+      { kind: 'myshows', isMissing: false },
+      { kind: 'disneyplus', isMissing: false },
+    ],
   );
 
   // All 8 sites enabled in custom reversed order -> 7 links in that exact order (Crunchyroll itself excluded)
