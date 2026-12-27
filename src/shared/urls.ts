@@ -1,0 +1,143 @@
+export function buildWikidataEntityUrl(qid: string): string {
+  return `https://www.wikidata.org/wiki/${encodeURIComponent(qid)}`;
+}
+
+export function buildWikidataSearchUrl(query: string): string {
+  const url = new URL('https://www.wikidata.org/w/index.php');
+  const trimmed = query.trim();
+  if (trimmed) {
+    url.searchParams.set('search', trimmed);
+  }
+  return url.toString();
+}
+
+export function buildMyShowsUrl(showId: string): string {
+  return `https://myshows.me/view/${encodeURIComponent(showId)}/`;
+}
+
+export function buildMyShowsEpisodeUrl(episodeId: string | number): string {
+  return `https://myshows.me/view/episode/${encodeURIComponent(String(episodeId))}/`;
+}
+
+export function buildMyShowsSearchUrl(query: string): string {
+  const url = new URL('https://myshows.me/search/');
+  const trimmed = query.trim();
+  if (trimmed) {
+    url.searchParams.set('q', trimmed);
+  }
+  return url.toString();
+}
+
+export function buildCrunchyrollSeriesUrl(seriesId: string): string {
+  return `https://www.crunchyroll.com/series/${encodeURIComponent(seriesId)}`;
+}
+
+export function buildCrunchyrollLegacyUrl(legacyId: string): string {
+  return `https://www.crunchyroll.com/${encodeURIComponent(legacyId)}`;
+}
+
+export const CRUNCHYROLL_SEARCH_MAX_LENGTH = 32;
+
+export function truncateCrunchyrollSearchQuery(
+  query: string,
+  maxLength = CRUNCHYROLL_SEARCH_MAX_LENGTH,
+): string {
+  if (maxLength <= 0) {
+    return '';
+  }
+  const normalized = query.trim().replace(/\s+/g, ' ');
+  if (normalized.length <= maxLength) {
+    return normalized;
+  }
+
+  const boundaryIndex = normalized.slice(0, maxLength + 1).lastIndexOf(' ');
+  if (boundaryIndex > 0) {
+    return normalized.slice(0, boundaryIndex);
+  }
+
+  return normalized.slice(0, maxLength);
+}
+
+export function buildCrunchyrollSearchUrl(query: string): string {
+  const url = new URL('https://www.crunchyroll.com/search');
+  const trimmed = truncateCrunchyrollSearchQuery(query);
+  if (trimmed) {
+    url.searchParams.set('q', trimmed);
+  }
+  return url.toString();
+}
+
+export function buildImdbUrl(imdbId: string): string {
+  return `https://www.imdb.com/title/${encodeURIComponent(imdbId)}/`;
+}
+
+export function buildImdbSearchUrl(query: string): string {
+  const url = new URL('https://www.imdb.com/find/');
+  const trimmed = query.trim();
+  if (trimmed) {
+    url.searchParams.set('q', trimmed);
+  }
+  return url.toString();
+}
+
+export function buildKinopoiskUrl(kinopoiskId: string): string {
+  return `https://www.kinopoisk.ru/film/${encodeURIComponent(kinopoiskId)}/`;
+}
+
+export function buildKinopoiskSearchUrl(query: string): string {
+  const trimmed = query.trim();
+  if (!trimmed) {
+    return 'https://www.kinopoisk.ru/s/';
+  }
+  const url = new URL('https://www.kinopoisk.ru/index.php');
+  url.searchParams.set('kp_query', trimmed);
+  return url.toString();
+}
+
+export function buildTmdbTvUrl(tmdbId: string): string {
+  return `https://www.themoviedb.org/tv/${encodeURIComponent(tmdbId)}`;
+}
+
+export function buildTmdbMovieUrl(tmdbId: string): string {
+  return `https://www.themoviedb.org/movie/${encodeURIComponent(tmdbId)}`;
+}
+
+export function buildTmdbSearchUrl(query: string): string {
+  const url = new URL('https://www.themoviedb.org/search');
+  const trimmed = query.trim();
+  if (trimmed) {
+    url.searchParams.set('query', trimmed);
+  }
+  return url.toString();
+}
+
+export function buildTraktUrl(traktId: string): string {
+  const encodedPath = traktId
+    .replace(/^\/+|\/+$/g, '')
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  return `https://trakt.tv/${encodedPath}`;
+}
+
+export function buildTraktSearchUrl(query: string): string {
+  const url = new URL('https://trakt.tv/search');
+  const trimmed = query.trim();
+  if (trimmed) {
+    url.searchParams.set('query', trimmed);
+  }
+  return url.toString();
+}
+
+export function buildMalUrl(malId: string): string {
+  return `https://myanimelist.net/anime/${encodeURIComponent(malId)}`;
+}
+
+export function buildMalSearchUrl(query: string): string {
+  const url = new URL('https://myanimelist.net/anime.php');
+  const trimmed = query.trim();
+  if (trimmed) {
+    url.searchParams.set('q', trimmed);
+  }
+  return url.toString();
+}

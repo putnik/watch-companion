@@ -1,0 +1,579 @@
+import type { ExternalIds, MatchSource, WikidataLookupResult } from './types.ts';
+import {
+  buildCrunchyrollLegacyUrl,
+  buildCrunchyrollSeriesUrl,
+  buildImdbUrl,
+  buildKinopoiskUrl,
+  buildMalUrl,
+  buildMyShowsUrl,
+  buildTmdbMovieUrl,
+  buildTmdbTvUrl,
+  buildTraktUrl,
+  buildWikidataEntityUrl,
+} from './urls.ts';
+
+export const QLEVER_SPARQL_ENDPOINT = 'https://query-next.wikidata.org/sparql';
+
+const PRIORITY: Record<MatchSource, number> = {
+  myshows: 1,
+  crunchyroll: 1,
+  imdb: 2,
+  kinopoisk: 3,
+  crunchyrollLegacy: 4,
+};
+
+function formatMatchKey(source: MatchSource): string {
+  return `${PRIORITY[source]}:${source}`;
+}
+
+interface SparqlBindingValue {
+  type: string;
+  value: string;
+}
+
+export interface SparqlJsonResponse {
+  head?: { vars?: string[] };
+  results?: {
+    bindings?: Array<Record<string, SparqlBindingValue | undefined>>;
+  };
+}
+
+export const EMPTY_LOOKUP_RESULT: WikidataLookupResult = {
+  wikidataId: null,
+  wikidataUrl: null,
+  myshowsId: null,
+  myshowsUrl: null,
+  crunchyrollId: null,
+  crunchyrollUrl: null,
+  imdbId: null,
+  imdbUrl: null,
+  kinopoiskId: null,
+  kinopoiskUrl: null,
+  tmdbId: null,
+  tmdbUrl: null,
+  traktId: null,
+  traktUrl: null,
+  malId: null,
+  malUrl: null,
+  matchedBy: null,
+};
+
+export function normalizeExternalIds(ids: ExternalIds): ExternalIds {
+  const normalized: ExternalIds = {};
+
+  if (ids.myshowsId && /^\d+$/.test(ids.myshowsId.trim())) {
+    normalized.myshowsId = ids.myshowsId.trim();
+  }
+  if (ids.imdbId && /^tt\d+$/i.test(ids.imdbId.trim())) {
+    normalized.imdbId = ids.imdbId.trim().toLowerCase();
+  }
+  if (ids.kinopoiskId && /^\d+$/.test(ids.kinopoiskId.trim())) {
+    normalized.kinopoiskId = ids.kinopoiskId.trim();
+  }
+  if (ids.crunchyrollId && /^[A-Za-z0-9]+$/.test(ids.crunchyrollId.trim())) {
+    normalized.crunchyrollId = ids.crunchyrollId.trim().toUpperCase();
+  }
+  if (ids.crunchyrollLegacyId && /^[a-z0-9][a-z0-9-]*$/i.test(ids.crunchyrollLegacyId.trim())) {
+    normalized.crunchyrollLegacyId = ids.crunchyrollLegacyId.trim().toLowerCase();
+  }
+
+  return normalized;
+}
+
+export function hasAnyExternalId(ids: ExternalIds): boolean {
+  return Boolean(
+    ids.myshowsId ||
+      ids.imdbId ||
+      ids.kinopoiskId ||
+      ids.crunchyrollId ||
+      ids.crunchyrollLegacyId,
+  );
+}
+
+export function buildLookupCacheKey(rawIds: ExternalIds): string {
+  const ids = normalizeExternalIds(rawIds);
+  const parts: string[] = [];
+  if (ids.myshowsId) parts.push(`ms=${ids.myshowsId}`);
+  if (ids.imdbId) parts.push(`imdb=${ids.imdbId}`);
+  if (ids.kinopoiskId) parts.push(`kp=${ids.kinopoiskId}`);
+  if (ids.crunchyrollId) parts.push(`cr=${ids.crunchyrollId}`);
+  if (ids.crunchyrollLegacyId) parts.push(`crl=${ids.crunchyrollLegacyId}`);
+  return parts.join('&');
+}
+
+export function buildSparqlQuery(rawIds: ExternalIds): string | null {
+  const ids = normalizeExternalIds(rawIds);
+  const branches: string[] = [];
+
+  if (ids.myshowsId) {
+    branches.push(
+      `      {\n        ?item wdt:P12035 "${ids.myshowsId}" .\n        BIND("${formatMatchKey('myshows')}" AS ?matchKey)\n      }`,
+    );
+  }
+  if (ids.imdbId) {
+    branches.push(
+      `      {\n        ?item wdt:P345 "${ids.imdbId}" .\n        BIND("${formatMatchKey('imdb')}" AS ?matchKey)\n      }`,
+    );
+  }
+  if (ids.kinopoiskId) {
+    branches.push(
+      `      {\n        ?item wdt:P2603 "${ids.kinopoiskId}" .\n        BIND("${formatMatchKey('kinopoisk')}" AS ?matchKey)\n      }`,
+    );
+  }
+  if (ids.crunchyrollId) {
+    branches.push(
+      `      {\n        ?item wdt:P11330 "${ids.crunchyrollId}" .\n        BIND("${formatMatchKey('crunchyroll')}" AS ?matchKey)\n      }`,
+    );
+  }
+  if (ids.crunchyrollLegacyId) {
+    branches.push(
+      `      {\n        ?item wdt:P4110 "${ids.crunchyrollLegacyId}" .\n        BIND("${formatMatchKey('crunchyrollLegacy')}" AS ?matchKey)\n      }`,
+    );
+  }
+
+  if (branches.length === 0) {
+    return null;
+  }
+
+  const matchPattern =
+    branches.length === 1
+      ? branches[0]!.replace(/^      \{\n|\n      \}$/g, '').replace(/^  /gm, '')
+      : branches.join('\n      UNION\n');
+
+  const aggregatedVars = [
+    'myshowsId',
+    'crunchyrollSeries',
+    'crunchyrollLegacy',
+    'imdbId',
+    'kinopoiskId',
+    'tmdbTvId',
+    'tmdbMovieId',
+    'traktId',
+    'malId',
+    'parentCrunchyroll',
+    'parentMyshows',
+    'parentImdb',
+    'parentKinopoisk',
+    'parentTmdbTv',
+    'parentTmdbMovie',
+    'parentTrakt',
+    'parentMal',
+    'childMyshows',
+    'childImdb',
+    'childKinopoisk',
+    'childTmdbTv',
+    'childTmdbMovie',
+    'childTrakt',
+    'childMal',
+  ];
+
+  // Use MAX() instead of MIN()/SAMPLE() because QLever orders UNDEF before bound values,
+  // so MAX() reliably returns a bound value whenever any row in the group has one.
+  const selectExprs = [
+    '?item',
+    '?matchedBy',
+    ...aggregatedVars.map((v) => `(MAX(?${v}Raw) AS ?${v})`),
+  ];
+
+  const matchSubquery = [
+    '  {',
+    '    SELECT ?item (MIN(?matchKey) AS ?matchedBy) WHERE {',
+    matchPattern,
+    '    }',
+    '    GROUP BY ?item',
+    '  }',
+  ];
+
+  const optionals = [
+    '  OPTIONAL { ?item wdt:P12035 ?myshowsIdRaw . }',
+    '  OPTIONAL { ?item wdt:P11330 ?crunchyrollSeriesRaw . }',
+    '  OPTIONAL { ?item wdt:P4110 ?crunchyrollLegacyRaw . }',
+    '  OPTIONAL { ?item wdt:P345 ?imdbIdRaw . }',
+    '  OPTIONAL { ?item wdt:P2603 ?kinopoiskIdRaw . }',
+    '  OPTIONAL { ?item wdt:P4983 ?tmdbTvIdRaw . }',
+    '  OPTIONAL { ?item wdt:P4947 ?tmdbMovieIdRaw . }',
+    '  OPTIONAL { ?item wdt:P8013 ?traktIdRaw . }',
+    '  OPTIONAL { ?item wdt:P4086 ?malIdRaw . }',
+    '  OPTIONAL {',
+    '    {',
+    '      { ?item wdt:P361 ?parent . } UNION { ?item wdt:P179 ?parent . }',
+    '      { ?parent wdt:P11330 ?parentCrunchyrollRaw . }',
+    '      UNION { ?parent wdt:P12035 ?parentMyshowsRaw . }',
+    '      UNION { ?parent wdt:P345 ?parentImdbRaw . }',
+    '      UNION { ?parent wdt:P2603 ?parentKinopoiskRaw . }',
+    '      UNION { ?parent wdt:P4983 ?parentTmdbTvRaw . }',
+    '      UNION { ?parent wdt:P4947 ?parentTmdbMovieRaw . }',
+    '      UNION { ?parent wdt:P8013 ?parentTraktRaw . }',
+    '      UNION { ?parent wdt:P4086 ?parentMalRaw . }',
+    '    }',
+    '    UNION',
+    '    {',
+    '      { ?part wdt:P361 ?item . } UNION { ?part wdt:P179 ?item . }',
+    '      { ?part wdt:P12035 ?childMyshowsRaw . }',
+    '      UNION { ?part wdt:P345 ?childImdbRaw . }',
+    '      UNION { ?part wdt:P2603 ?childKinopoiskRaw . }',
+    '      UNION { ?part wdt:P4983 ?childTmdbTvRaw . }',
+    '      UNION { ?part wdt:P4947 ?childTmdbMovieRaw . }',
+    '      UNION { ?part wdt:P8013 ?childTraktRaw . }',
+    '      UNION { ?part wdt:P4086 ?childMalRaw . }',
+    '    }',
+    '  }',
+  ];
+
+  return [
+    'PREFIX wdt: <http://www.wikidata.org/prop/direct/>',
+    `SELECT ${selectExprs.join(' ')} WHERE {`,
+    ...matchSubquery,
+    ...optionals,
+    '}',
+    'GROUP BY ?item ?matchedBy',
+    'ORDER BY ?matchedBy',
+    'LIMIT 50',
+  ].join('\n');
+}
+
+function extractQid(entityUri: string | undefined): string | null {
+  if (!entityUri) return null;
+  const match = entityUri.match(/\/(Q\d+)$/);
+  return match?.[1] ?? null;
+}
+
+function isMatchSource(value: string | undefined): value is MatchSource {
+  return (
+    value === 'myshows' ||
+    value === 'imdb' ||
+    value === 'kinopoisk' ||
+    value === 'crunchyroll' ||
+    value === 'crunchyrollLegacy'
+  );
+}
+
+function parseMatchSource(value: string | undefined): MatchSource | null {
+  if (!value) return null;
+  const stripped = value.trim().replace(/^\d+:/, '');
+  return isMatchSource(stripped) ? stripped : null;
+}
+
+function normalizeNumericId(value: string | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed && /^\d+$/.test(trimmed) ? trimmed : null;
+}
+
+function normalizeImdbId(value: string | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed && /^tt\d+$/i.test(trimmed) ? trimmed.toLowerCase() : null;
+}
+
+function normalizeTraktId(value: string | undefined): string | null {
+  const trimmed = value?.trim().replace(/^\/+|\/+$/g, '');
+  if (!trimmed || trimmed.includes('..')) return null;
+  return /^[A-Za-z0-9][A-Za-z0-9/_-]*$/.test(trimmed) ? trimmed : null;
+}
+
+interface CandidateItem {
+  qid: string;
+  matchedBy: MatchSource;
+  priority: number;
+  myshowsId: string | null;
+  parentMyshowsId: string | null;
+  childMyshowsId: string | null;
+  crunchyrollSeries: string | null;
+  parentCrunchyrollSeries: string | null;
+  crunchyrollLegacy: string | null;
+  imdbId: string | null;
+  parentImdbId: string | null;
+  childImdbId: string | null;
+  kinopoiskId: string | null;
+  parentKinopoiskId: string | null;
+  childKinopoiskId: string | null;
+  tmdbTvId: string | null;
+  tmdbMovieId: string | null;
+  parentTmdbTvId: string | null;
+  parentTmdbMovieId: string | null;
+  childTmdbTvId: string | null;
+  childTmdbMovieId: string | null;
+  traktId: string | null;
+  parentTraktId: string | null;
+  childTraktId: string | null;
+  malId: string | null;
+  parentMalId: string | null;
+  childMalId: string | null;
+}
+
+function pickFirst<T>(
+  primary: CandidateItem,
+  sorted: CandidateItem[],
+  getters: Array<(c: CandidateItem) => T | null>,
+): T | null {
+  for (const getter of getters) {
+    const fromPrimary = getter(primary);
+    if (fromPrimary !== null) return fromPrimary;
+    for (const candidate of sorted) {
+      const value = getter(candidate);
+      if (value !== null) return value;
+    }
+  }
+  return null;
+}
+
+export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLookupResult {
+  const bindings = response?.results?.bindings;
+  if (!Array.isArray(bindings)) {
+    throw new Error('Malformed SPARQL response: missing results.bindings');
+  }
+
+  const candidates = new Map<string, CandidateItem>();
+
+  for (const row of bindings) {
+    const qid = extractQid(row.item?.value);
+    const source = parseMatchSource(row.matchedBy?.value) ?? 'kinopoisk';
+    if (!qid) continue;
+
+    const existing = candidates.get(qid);
+    const myshowsId = normalizeNumericId(row.myshowsId?.value);
+    const parentMyshowsId =
+      normalizeNumericId(row.parentMyshows?.value) ||
+      normalizeNumericId(row.partOfMyshows?.value) ||
+      normalizeNumericId(row.seriesMyshows?.value);
+    const childMyshowsId =
+      normalizeNumericId(row.childMyshows?.value) ||
+      normalizeNumericId(row.childSeriesMyshows?.value);
+
+    const crunchyrollSeries = row.crunchyrollSeries?.value?.trim() || null;
+    const parentCrunchyrollSeries =
+      row.parentCrunchyroll?.value?.trim() ||
+      row.partOfCrunchyroll?.value?.trim() ||
+      row.seriesCrunchyroll?.value?.trim() ||
+      null;
+    const crunchyrollLegacy = row.crunchyrollLegacy?.value?.trim() || null;
+
+    const imdbId = normalizeImdbId(row.imdbId?.value);
+    const parentImdbId = normalizeImdbId(row.parentImdb?.value);
+    const childImdbId = normalizeImdbId(row.childImdb?.value);
+
+    const kinopoiskId = normalizeNumericId(row.kinopoiskId?.value);
+    const parentKinopoiskId = normalizeNumericId(row.parentKinopoisk?.value);
+    const childKinopoiskId = normalizeNumericId(row.childKinopoisk?.value);
+
+    const tmdbTvId = normalizeNumericId(row.tmdbTvId?.value);
+    const tmdbMovieId = normalizeNumericId(row.tmdbMovieId?.value);
+    const parentTmdbTvId = normalizeNumericId(row.parentTmdbTv?.value);
+    const parentTmdbMovieId = normalizeNumericId(row.parentTmdbMovie?.value);
+    const childTmdbTvId = normalizeNumericId(row.childTmdbTv?.value);
+    const childTmdbMovieId = normalizeNumericId(row.childTmdbMovie?.value);
+
+    const traktId = normalizeTraktId(row.traktId?.value);
+    const parentTraktId = normalizeTraktId(row.parentTrakt?.value);
+    const childTraktId = normalizeTraktId(row.childTrakt?.value);
+
+    const malId = normalizeNumericId(row.malId?.value);
+    const parentMalId = normalizeNumericId(row.parentMal?.value);
+    const childMalId = normalizeNumericId(row.childMal?.value);
+
+    if (!existing) {
+      candidates.set(qid, {
+        qid,
+        matchedBy: source,
+        priority: PRIORITY[source],
+        myshowsId,
+        parentMyshowsId,
+        childMyshowsId,
+        crunchyrollSeries,
+        parentCrunchyrollSeries,
+        crunchyrollLegacy,
+        imdbId,
+        parentImdbId,
+        childImdbId,
+        kinopoiskId,
+        parentKinopoiskId,
+        childKinopoiskId,
+        tmdbTvId,
+        tmdbMovieId,
+        parentTmdbTvId,
+        parentTmdbMovieId,
+        childTmdbTvId,
+        childTmdbMovieId,
+        traktId,
+        parentTraktId,
+        childTraktId,
+        malId,
+        parentMalId,
+        childMalId,
+      });
+    } else {
+      if (PRIORITY[source] < existing.priority) {
+        existing.matchedBy = source;
+        existing.priority = PRIORITY[source];
+      }
+      if (!existing.myshowsId && myshowsId) existing.myshowsId = myshowsId;
+      if (!existing.parentMyshowsId && parentMyshowsId) existing.parentMyshowsId = parentMyshowsId;
+      if (!existing.childMyshowsId && childMyshowsId) existing.childMyshowsId = childMyshowsId;
+      if (!existing.crunchyrollSeries && crunchyrollSeries) existing.crunchyrollSeries = crunchyrollSeries;
+      if (!existing.parentCrunchyrollSeries && parentCrunchyrollSeries) {
+        existing.parentCrunchyrollSeries = parentCrunchyrollSeries;
+      }
+      if (!existing.crunchyrollLegacy && crunchyrollLegacy) existing.crunchyrollLegacy = crunchyrollLegacy;
+      if (!existing.imdbId && imdbId) existing.imdbId = imdbId;
+      if (!existing.parentImdbId && parentImdbId) existing.parentImdbId = parentImdbId;
+      if (!existing.childImdbId && childImdbId) existing.childImdbId = childImdbId;
+      if (!existing.kinopoiskId && kinopoiskId) existing.kinopoiskId = kinopoiskId;
+      if (!existing.parentKinopoiskId && parentKinopoiskId) existing.parentKinopoiskId = parentKinopoiskId;
+      if (!existing.childKinopoiskId && childKinopoiskId) existing.childKinopoiskId = childKinopoiskId;
+      if (!existing.tmdbTvId && tmdbTvId) existing.tmdbTvId = tmdbTvId;
+      if (!existing.tmdbMovieId && tmdbMovieId) existing.tmdbMovieId = tmdbMovieId;
+      if (!existing.parentTmdbTvId && parentTmdbTvId) existing.parentTmdbTvId = parentTmdbTvId;
+      if (!existing.parentTmdbMovieId && parentTmdbMovieId) existing.parentTmdbMovieId = parentTmdbMovieId;
+      if (!existing.childTmdbTvId && childTmdbTvId) existing.childTmdbTvId = childTmdbTvId;
+      if (!existing.childTmdbMovieId && childTmdbMovieId) existing.childTmdbMovieId = childTmdbMovieId;
+      if (!existing.traktId && traktId) existing.traktId = traktId;
+      if (!existing.parentTraktId && parentTraktId) existing.parentTraktId = parentTraktId;
+      if (!existing.childTraktId && childTraktId) existing.childTraktId = childTraktId;
+      if (!existing.malId && malId) existing.malId = malId;
+      if (!existing.parentMalId && parentMalId) existing.parentMalId = parentMalId;
+      if (!existing.childMalId && childMalId) existing.childMalId = childMalId;
+    }
+  }
+
+  if (candidates.size === 0) {
+    return { ...EMPTY_LOOKUP_RESULT };
+  }
+
+  const scoreCandidate = (c: CandidateItem): number =>
+    (c.myshowsId ? 4 : 0) +
+    (c.parentMyshowsId ? 2 : 0) +
+    (c.childMyshowsId ? 1 : 0) +
+    (c.crunchyrollSeries ? 4 : 0) +
+    (c.parentCrunchyrollSeries ? 2 : 0) +
+    (c.crunchyrollLegacy ? 1 : 0) +
+    (c.imdbId ? 2 : 0) +
+    (c.kinopoiskId ? 2 : 0) +
+    (c.tmdbTvId || c.tmdbMovieId ? 2 : 0) +
+    (c.traktId ? 2 : 0) +
+    (c.malId ? 2 : 0);
+
+  const sorted = [...candidates.values()].sort((a, b) => {
+    if (a.priority !== b.priority) return a.priority - b.priority;
+    return scoreCandidate(b) - scoreCandidate(a);
+  });
+
+  const primary = sorted[0]!;
+
+  const resolvedMyshowsId = pickFirst(primary, sorted, [
+    (c) => c.myshowsId,
+    (c) => c.parentMyshowsId,
+    (c) => c.childMyshowsId,
+  ]);
+
+  let crunchyrollId: string | null = null;
+  let crunchyrollUrl: string | null = null;
+  const directSeriesId = pickFirst(primary, sorted, [
+    (c) => c.crunchyrollSeries,
+    (c) => c.parentCrunchyrollSeries,
+  ]);
+  if (directSeriesId) {
+    crunchyrollId = directSeriesId;
+    crunchyrollUrl = buildCrunchyrollSeriesUrl(directSeriesId);
+  } else {
+    const legacyId = pickFirst(primary, sorted, [(c) => c.crunchyrollLegacy]);
+    if (legacyId) {
+      crunchyrollId = legacyId;
+      crunchyrollUrl = buildCrunchyrollLegacyUrl(legacyId);
+    }
+  }
+
+  const resolvedImdbId = pickFirst(primary, sorted, [
+    (c) => c.imdbId,
+    (c) => c.parentImdbId,
+    (c) => c.childImdbId,
+  ]);
+
+  const resolvedKinopoiskId = pickFirst(primary, sorted, [
+    (c) => c.kinopoiskId,
+    (c) => c.parentKinopoiskId,
+    (c) => c.childKinopoiskId,
+  ]);
+
+  let tmdbId: string | null = null;
+  let tmdbUrl: string | null = null;
+  const tmdbMatch = pickFirst<{ id: string; kind: 'tv' | 'movie' }>(primary, sorted, [
+    (c) => (c.tmdbTvId ? { id: c.tmdbTvId, kind: 'tv' } : null),
+    (c) => (c.tmdbMovieId ? { id: c.tmdbMovieId, kind: 'movie' } : null),
+    (c) => (c.parentTmdbTvId ? { id: c.parentTmdbTvId, kind: 'tv' } : null),
+    (c) => (c.parentTmdbMovieId ? { id: c.parentTmdbMovieId, kind: 'movie' } : null),
+    (c) => (c.childTmdbTvId ? { id: c.childTmdbTvId, kind: 'tv' } : null),
+    (c) => (c.childTmdbMovieId ? { id: c.childTmdbMovieId, kind: 'movie' } : null),
+  ]);
+  if (tmdbMatch) {
+    tmdbId = tmdbMatch.id;
+    tmdbUrl =
+      tmdbMatch.kind === 'tv' ? buildTmdbTvUrl(tmdbMatch.id) : buildTmdbMovieUrl(tmdbMatch.id);
+  }
+
+  const resolvedTraktId = pickFirst(primary, sorted, [
+    (c) => c.traktId,
+    (c) => c.parentTraktId,
+    (c) => c.childTraktId,
+  ]);
+
+  const resolvedMalId = pickFirst(primary, sorted, [
+    (c) => c.malId,
+    (c) => c.parentMalId,
+    (c) => c.childMalId,
+  ]);
+
+  return {
+    wikidataId: primary.qid,
+    wikidataUrl: buildWikidataEntityUrl(primary.qid),
+    myshowsId: resolvedMyshowsId,
+    myshowsUrl: resolvedMyshowsId ? buildMyShowsUrl(resolvedMyshowsId) : null,
+    crunchyrollId,
+    crunchyrollUrl,
+    imdbId: resolvedImdbId,
+    imdbUrl: resolvedImdbId ? buildImdbUrl(resolvedImdbId) : null,
+    kinopoiskId: resolvedKinopoiskId,
+    kinopoiskUrl: resolvedKinopoiskId ? buildKinopoiskUrl(resolvedKinopoiskId) : null,
+    tmdbId,
+    tmdbUrl,
+    traktId: resolvedTraktId,
+    traktUrl: resolvedTraktId ? buildTraktUrl(resolvedTraktId) : null,
+    malId: resolvedMalId,
+    malUrl: resolvedMalId ? buildMalUrl(resolvedMalId) : null,
+    matchedBy: primary.matchedBy,
+  };
+}
+
+export async function queryWikidataQLever(
+  ids: ExternalIds,
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs = 15_000,
+): Promise<WikidataLookupResult> {
+  const query = buildSparqlQuery(ids);
+  if (!query) {
+    return { ...EMPTY_LOOKUP_RESULT };
+  }
+
+  const url = new URL(QLEVER_SPARQL_ENDPOINT);
+  url.searchParams.set('query', query);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetchImpl(url.toString(), {
+      method: 'GET',
+      headers: {
+        Accept: 'application/sparql-results+json',
+      },
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`QLever HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const json = (await response.json()) as SparqlJsonResponse;
+    return parseSparqlResponse(json);
+  } finally {
+    clearTimeout(timer);
+  }
+}

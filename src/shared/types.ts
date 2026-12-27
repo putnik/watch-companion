@@ -1,0 +1,165 @@
+export type MatchSource =
+  | 'myshows'
+  | 'imdb'
+  | 'kinopoisk'
+  | 'crunchyroll'
+  | 'crunchyrollLegacy';
+
+export type SiteRole = 'cinema' | 'tracker' | 'database';
+
+export type CinemaId = 'crunchyroll';
+
+export type TrackerId = 'myshows';
+
+export interface ExternalIds {
+  myshowsId?: string;
+  imdbId?: string;
+  kinopoiskId?: string;
+  crunchyrollId?: string;
+  crunchyrollLegacyId?: string;
+}
+
+export interface WikidataLookupResult {
+  wikidataId: string | null;
+  wikidataUrl: string | null;
+  myshowsId: string | null;
+  myshowsUrl: string | null;
+  crunchyrollId: string | null;
+  crunchyrollUrl: string | null;
+  imdbId: string | null;
+  imdbUrl: string | null;
+  kinopoiskId: string | null;
+  kinopoiskUrl: string | null;
+  tmdbId: string | null;
+  tmdbUrl: string | null;
+  traktId: string | null;
+  traktUrl: string | null;
+  malId: string | null;
+  malUrl: string | null;
+  matchedBy: MatchSource | null;
+}
+
+export interface CachedLookupEntry {
+  data: WikidataLookupResult;
+  cachedAt: number;
+}
+
+export interface CacheStats {
+  total: number;
+  valid: number;
+  expired: number;
+}
+
+export interface WatchedEpisodeInfo {
+  cinema: CinemaId;
+  episodeKey: string;
+  seriesIds: ExternalIds;
+  seriesTitle?: string | null;
+  seasonNumber?: number | null;
+  episodeNumber?: number | null;
+  title?: string | null;
+  slugTitle?: string | null;
+  airDate?: string | null;
+  isSpecial?: boolean;
+  url: string;
+}
+
+export interface TrackerEpisode {
+  id: string;
+  seasonNumber: number;
+  episodeNumber: number;
+  title: string;
+  airDates: string[];
+  isSpecial: boolean;
+  url?: string;
+}
+
+export interface EpisodeMatchResult {
+  episode: TrackerEpisode;
+  score: number;
+  margin: number;
+}
+
+export type TrackEpisodeStatus =
+  | 'marked'
+  | 'already_watched'
+  | 'not_linked'
+  | 'not_matched'
+  | 'auth_required'
+  | 'disabled'
+  | 'error';
+
+export interface TrackerSyncResult {
+  tracker: TrackerId;
+  trackerLabel: string;
+  status: TrackEpisodeStatus;
+  episodeId?: string;
+  episodeTitle?: string;
+  episodeLabel?: string;
+  episodeUrl?: string;
+  showUrl?: string;
+  error?: string;
+}
+
+export interface WatchHistoryTrackerEntry {
+  tracker: TrackerId;
+  trackerLabel: string;
+  status: TrackEpisodeStatus;
+  episodeId?: string;
+  episodeLabel?: string;
+  episodeTitle?: string;
+  url?: string;
+  error?: string;
+}
+
+export interface WatchHistoryEntry {
+  id: string;
+  watchedAt: number;
+  cinema: CinemaId;
+  cinemaLabel: string;
+  episodeKey: string;
+  seriesTitle?: string | null;
+  episodeLabel?: string | null;
+  episodeTitle?: string | null;
+  url: string;
+  trackers: WatchHistoryTrackerEntry[];
+}
+
+export type ExtensionMessage =
+  | { type: 'LOOKUP_SHOW'; ids: ExternalIds; forceRefresh?: boolean }
+  | { type: 'GET_CACHE_STATS' }
+  | { type: 'CLEAR_CACHE' }
+  | {
+      type: 'PLAYER_PROGRESS';
+      currentTime: number;
+      duration: number;
+      progress: number;
+      ended: boolean;
+      mediaKey: string;
+    }
+  | { type: 'GET_WATCH_CONTEXT' }
+  | {
+      type: 'TRACK_EPISODE_RESULT';
+      episode: WatchedEpisodeInfo;
+      results: TrackerSyncResult[];
+    };
+
+export type LookupResponse =
+  | { ok: true; data: WikidataLookupResult; fromCache: boolean; cachedAt?: number }
+  | { ok: false; error: string };
+
+export type CacheStatsResponse =
+  | { ok: true; stats: CacheStats }
+  | { ok: false; error: string };
+
+export type ClearCacheResponse =
+  | { ok: true; removed: number }
+  | { ok: false; error: string };
+
+export type WatchContextResponse =
+  | { ok: true; context: WatchedEpisodeInfo | null }
+  | { ok: false; error: string };
+
+export type PlayerProgressResponse =
+  | { ok: true; handled: boolean; results?: TrackerSyncResult[] }
+  | { ok: false; error: string };

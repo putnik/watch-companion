@@ -1,0 +1,254 @@
+.watchcompanion-provider {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  min-height: 20px;
+  padding: 1px 2px;
+  border-radius: 4px;
+  transition: opacity 0.15s ease, transform 0.15s ease, filter 0.15s ease;
+}
+
+.watchcompanion-provider:hover {
+  opacity: 0.85;
+  transform: translateY(-1px);
+}
+
+.watchcompanion-provider:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.watchcompanion-provider__icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+.watchcompanion-provider--missing {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.watchcompanion-provider--missing:hover {
+  filter: grayscale(1);
+  opacity: 0.8;
+}
+
+.dark-mode .watchcompanion-provider--missing {
+  filter: grayscale(1) brightness(1.3);
+  opacity: 0.5;
+}
+
+.dark-mode .watchcompanion-provider--missing:hover {
+  filter: grayscale(1) brightness(1.4);
+  opacity: 0.85;
+}
+
+.watchcompanion-ms-tab {
+  cursor: pointer;
+}
+
+.watchcompanion-ms-tab--active {
+  font-weight: 600;
+  border-bottom: 2px solid currentColor;
+}
+
+.watchcompanion-ms-tab__count {
+  margin-left: 4px;
+  opacity: 0.65;
+  font-size: 0.9em;
+}
+
+.watchcompanion-ms-tab-hidden {
+  display: none !important;
+}
+
+.watchcompanion-ms-tabpanel {
+  padding: 14px 0;
+  box-sizing: border-box;
+}
+
+.watchcompanion-ms-tabpanel[hidden] {
+  display: none !important;
+}
+
+.watchcompanion-ms-tabpanel__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.watchcompanion-ms-provider {
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  border-radius: 6px;
+  background: rgba(128, 128, 128, 0.08);
+  border: 1px solid rgba(128, 128, 128, 0.16);
+  box-sizing: border-box;
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    filter 0.15s ease;
+}
+
+.watchcompanion-ms-provider:hover {
+  background: rgba(128, 128, 128, 0.16);
+  border-color: rgba(128, 128, 128, 0.3);
+  opacity: 1;
+}
+
+.dark-mode .watchcompanion-ms-provider {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.dark-mode .watchcompanion-ms-provider:hover {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.25);
+  opacity: 1;
+}
+
+.watchcompanion-cr-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  vertical-align: middle;
+}
+
+.watchcompanion-cr-links--inline {
+  margin-left: 8px;
+}
+
+.watchcompanion-cr-links--block {
+  display: flex;
+  margin-top: 10px;
+  margin-bottom: 6px;
+}
+
+.watchcompanion-cr-provider {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-sizing: border-box;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    filter 0.15s ease;
+}
+
+.watchcompanion-cr-provider:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: #f47521;
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.watchcompanion-cr-provider:focus-visible {
+  outline: 2px solid #f47521;
+  outline-offset: 2px;
+}
+
+.watchcompanion-cr-provider .watchcompanion-provider__icon--wikidata {
+  width: 24px;
+  height: 16px;
+  filter: brightness(1.2);
+}
+
+.watchcompanion-cr-provider.watchcompanion-provider--missing {
+  filter: grayscale(1) brightness(1.35);
+  opacity: 0.5;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.watchcompanion-cr-provider.watchcompanion-provider--missing:hover {
+  filter: grayscale(1) brightness(1.5);
+  opacity: 0.85;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.watchcompanion-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 2147483647;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 340px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(24, 24, 27, 0.94);
+  color: #f4f4f5;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: 3px solid #22c55e;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+  backdrop-filter: blur(8px);
+}
+
+.watchcompanion-toast--warning {
+  border-left-color: #f59e0b;
+}
+
+.watchcompanion-toast--info {
+  border-left-color: #60a5fa;
+}
+
+.watchcompanion-toast__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.watchcompanion-toast__title {
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.watchcompanion-toast__detail {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #d4d4d8;
+  word-break: break-word;
+}
+
+.watchcompanion-toast__link {
+  display: inline-block;
+  color: #fdba74;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.watchcompanion-toast__link:hover {
+  color: #fed7aa;
+}
+
+.watchcompanion-toast__close {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #a1a1aa;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.watchcompanion-toast__close:hover {
+  color: #ffffff;
+}

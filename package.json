@@ -1,0 +1,19 @@
+{
+  "name": "watchcompanion",
+  "version": "1.0.0",
+  "description": "Chrome extension showing Wikidata and Crunchyroll links on MyShows.me via Wikidata Query Service (QLever)",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/chrome": "^0.1.33",
+    "esbuild": "^0.25.0",
+    "typescript": "^6.0.3"
+  },
+  "private": true
+}

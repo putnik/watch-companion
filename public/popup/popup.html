@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WatchCompanion</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <header class="popup__header">
+        <img src="../icons/icon-48.png" width="24" height="24" alt="" class="popup__logo" />
+        <h1 class="popup__title">WatchCompanion</h1>
+      </header>
+
+      <section class="popup__card" aria-label="Состояние кеша">
+        <div class="popup__row">
+          <span class="popup__label">Источник</span>
+          <span class="popup__value">Wikidata QLever</span>
+        </div>
+        <div class="popup__row">
+          <span class="popup__label">Кеш (24 ч)</span>
+          <span class="popup__value" id="cache-count">Загрузка…</span>
+        </div>
+        <label class="popup__row popup__toggle-row" for="auto-track-toggle">
+          <span class="popup__label">Автоотметка серий (≥ 90%)</span>
+          <input
+            type="checkbox"
+            class="popup__site-checkbox"
+            id="auto-track-toggle"
+            checked
+          />
+        </label>
+      </section>
+
+      <div class="popup__actions">
+        <button
+          type="button"
+          class="popup__button popup__sites-toggle"
+          id="toggle-sites"
+          aria-expanded="false"
+          aria-controls="sites-panel"
+        >
+          <span>Выбор сайтов</span>
+          <span class="popup__sites-meta">
+            <span class="popup__sites-count" id="sites-count">3 / 8</span>
+            <span class="popup__chevron" aria-hidden="true">▾</span>
+          </span>
+        </button>
+
+        <section
+          class="popup__card popup__sites-panel"
+          id="sites-panel"
+          aria-label="Сайты и порядок отображения ссылок"
+          hidden
+        >
+          <p class="popup__sites-hint">Перетащите или используйте ↑↓ для порядка</p>
+          <ol class="popup__sites-list" id="sites-list"></ol>
+        </section>
+
+        <button
+          type="button"
+          class="popup__button popup__sites-toggle"
+          id="toggle-history"
+          aria-expanded="false"
+          aria-controls="history-panel"
+        >
+          <span>История просмотров</span>
+          <span class="popup__sites-meta">
+            <span class="popup__sites-count" id="history-count">0</span>
+            <span class="popup__chevron" aria-hidden="true">▾</span>
+          </span>
+        </button>
+
+        <section
+          class="popup__card popup__history-panel"
+          id="history-panel"
+          aria-label="История просмотренных серий"
+          hidden
+        >
+          <div class="popup__history-toolbar" id="history-toolbar" hidden>
+            <span class="popup__history-hint">Клик открывает серию или сериал</span>
+            <button type="button" class="popup__history-clear" id="clear-history">
+              Очистить
+            </button>
+          </div>
+          <p class="popup__history-empty" id="history-empty">Просмотренных серий пока нет</p>
+          <ol class="popup__history-list" id="history-list"></ol>
+        </section>
+
+        <button type="button" class="popup__button popup__button--primary" id="refresh-page">
+          Обновить текущую страницу
+        </button>
+        <button type="button" class="popup__button" id="clear-cache">
+          Очистить кеш
+        </button>
+      </div>
+
+      <p class="popup__status" id="status" role="status" aria-live="polite"></p>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

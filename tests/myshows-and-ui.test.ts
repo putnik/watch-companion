@@ -1,0 +1,350 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  extractExternalIdsFromHrefs,
+  isAnimeGenreHref,
+  isAnimeGenreText,
+  isMyShowsTabLabel,
+  normalizeMyShowsTabLabel,
+  parseMyShowsPath,
+} from '../src/content/myshows.ts';
+import { buildLinkDescriptors } from '../src/content/ui.ts';
+import { EMPTY_LOOKUP_RESULT } from '../src/shared/sparql.ts';
+
+test('parseMyShowsPath identifies show and movie pages only', () => {
+  assert.deepEqual(parseMyShowsPath('/view/198/'), { kind: 'show', myshowsId: '198' });
+  assert.deepEqual(parseMyShowsPath('/view/75541'), { kind: 'show', myshowsId: '75541' });
+  assert.deepEqual(parseMyShowsPath('/movie/42/'), { kind: 'movie' });
+  assert.equal(parseMyShowsPath('/view/episode/12345/'), null);
+  assert.equal(parseMyShowsPath('/search/all/g-anime/'), null);
+  assert.equal(parseMyShowsPath('/'), null);
+});
+
+test('extractExternalIdsFromHrefs parses IMDb and Kinopoisk links and ignores MAL', () => {
+  const hrefs = [
+    'https://www.imdb.com/title/tt0465353/',
+    'https://www.kinopoisk.ru/series/277541/',
+    'https://myanimelist.net/anime/52991/Sousou_no_Frieren',
+  ];
+  assert.deepEqual(extractExternalIdsFromHrefs(hrefs), {
+    imdbId: 'tt0465353',
+    kinopoiskId: '277541',
+  });
+});
+
+test('isMyShowsTabLabel recognizes MyShows show tabs with or without counters', () => {
+  assert.equal(normalizeMyShowsTabLabel('  Актёры  24 '), 'Актёры');
+  assert.equal(normalizeMyShowsTabLabel('Новости 3'), 'Новости');
+  assert.equal(isMyShowsTabLabel('Описание'), true);
+  assert.equal(isMyShowsTabLabel('Актёры'), true);
+  assert.equal(isMyShowsTabLabel('Актёры 24'), true);
+  assert.equal(isMyShowsTabLabel('Актеры 12'), true);
+  assert.equal(isMyShowsTabLabel('Новости'), true);
+  assert.equal(isMyShowsTabLabel('Новости 5'), true);
+  assert.equal(isMyShowsTabLabel('Лучшие серии'), true);
+  assert.equal(isMyShowsTabLabel('Description'), true);
+  assert.equal(isMyShowsTabLabel('Actors 10'), true);
+  assert.equal(isMyShowsTabLabel('News 2'), true);
+  assert.equal(isMyShowsTabLabel('Best episodes'), true);
+  assert.equal(isMyShowsTabLabel('Комментарии 42'), false);
+  assert.equal(isMyShowsTabLabel('1 друг смотрит'), false);
+});
+
+test('anime genre helpers detect RU and EN anime markers accurately', () => {
+  assert.equal(isAnimeGenreText('Аниме'), true);
+  assert.equal(isAnimeGenreText(' anime '), true);
+  assert.equal(isAnimeGenreText('Драма'), false);
+  assert.equal(isAnimeGenreHref('/search/all/g-anime/'), true);
+  assert.equal(isAnimeGenreHref('/movies/catalog/?genres=anime'), true);
+  assert.equal(isAnimeGenreHref('/search/all/g-drama/'), false);
+});
+
+test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and Crunchyroll states', () => {
+  // 1. Linked by MyShows P12035 + Crunchyroll linked -> both colored, direct URLs
+  const bothDirect = buildLinkDescriptors(
+    {
+      ...EMPTY_LOOKUP_RESULT,
+      wikidataId: 'Q111',
+      wikidataUrl: 'https://www.wikidata.org/wiki/Q111',
+      myshowsId: '75541',
+      myshowsUrl: 'https://myshows.me/view/75541/',
+      crunchyrollId: 'GG5H5XQX4',
+      crunchyrollUrl: 'https://www.crunchyroll.com/series/GG5H5XQX4',
+      matchedBy: 'myshows',
+    },
+    { isAnime: true, searchTitle: 'Frieren' },
+  );
+  assert.equal(bothDirect.length, 2);
+  assert.equal(bothDirect[0]?.isMissing, false);
+  assert.equal(bothDirect[0]?.href, 'https://www.wikidata.org/wiki/Q111');
+  assert.equal(bothDirect[1]?.isMissing, false);
+  assert.equal(bothDirect[1]?.href, 'https://www.crunchyroll.com/series/GG5H5XQX4');
+
+  // 2. Found via IMDb (no P12035) -> GRAY Wikidata icon, but DIRECT link to Q-item!
+  const foundByImdb = buildLinkDescriptors(
+    {
+      ...EMPTY_LOOKUP_RESULT,
+      wikidataId: 'Q1079',
+      wikidataUrl: 'https://www.wikidata.org/wiki/Q1079',
+      matchedBy: 'imdb',
+    },
+    { isAnime: false, searchTitle: 'Breaking Bad', currentId: '198' },
+  );
+  assert.equal(foundByImdb.length, 1);
+  assert.equal(foundByImdb[0]?.kind, 'wikidata');
+  assert.equal(foundByImdb[0]?.isMissing, true);
+  assert.equal(foundByImdb[0]?.href, 'https://www.wikidata.org/wiki/Q1079');
+  assert.match(foundByImdb[0]?.title ?? '', /IMDb.*P12035/);
+
+  // 2b. Matched via IMDb but Wikidata item has matching P12035 for current page -> colored Wikidata icon
+  const matchedByImdbWithSameMyshowsId = buildLinkDescriptors(
+    {
+      ...EMPTY_LOOKUP_RESULT,
+      wikidataId: 'Q105751950',
+      wikidataUrl: 'https://www.wikidata.org/wiki/Q105751950',
+      myshowsId: '79947',
+      myshowsUrl: 'https://myshows.me/view/79947/',
+      matchedBy: 'imdb',
+    },
+    { isAnime: true, searchTitle: 'The Eminence in Shadow', currentId: '79947' },
+  );
+  assert.equal(matchedByImdbWithSameMyshowsId[0]?.kind, 'wikidata');
+  assert.equal(matchedByImdbWithSameMyshowsId[0]?.isMissing, false);
+
+  // 2c. Matched via IMDb with a DIFFERENT P12035 than current page -> still GRAY
+  const matchedByImdbWithDifferentMyshowsId = buildLinkDescriptors(
+    {
+      ...EMPTY_LOOKUP_RESULT,
+      wikidataId: 'Q105751950',
+      wikidataUrl: 'https://www.wikidata.org/wiki/Q105751950',
+      myshowsId: '99999',
+      myshowsUrl: 'https://myshows.me/view/99999/',
+      matchedBy: 'imdb',
+    },
+    { isAnime: true, searchTitle: 'The Eminence in Shadow', currentId: '79947' },
+  );
+  assert.equal(matchedByImdbWithDifferentMyshowsId[0]?.kind, 'wikidata');
+  assert.equal(matchedByImdbWithDifferentMyshowsId[0]?.isMissing, true);
+
+  // 3. Found via Kinopoisk (no P12035), Anime without Crunchyroll -> gray direct Wikidata + gray Crunchyroll search
+  const foundByKpAnime = buildLinkDescriptors(
+    {
+      ...EMPTY_LOOKUP_RESULT,
+      wikidataId: 'Q222',
+      wikidataUrl: 'https://www.wikidata.org/wiki/Q222',
+      matchedBy: 'kinopoisk',
+    },
+    { isAnime: true, searchTitle: 'Sousou no Frieren' },
+  );
+  assert.equal(foundByKpAnime.length, 2);
+  assert.equal(foundByKpAnime[0]?.isMissing, true);
+  assert.equal(foundByKpAnime[0]?.href, 'https://www.wikidata.org/wiki/Q222');
+  assert.match(foundByKpAnime[0]?.title ?? '', /Кинопоиску.*P12035/);
+  assert.equal(foundByKpAnime[1]?.isMissing, true);
+  assert.equal(
+    foundByKpAnime[1]?.href,
+    'https://www.crunchyroll.com/search?q=Sousou+no+Frieren',
+  );
+
+  // 4. Linked by MyShows P12035, non-Anime without Crunchyroll -> colored Wikidata ONLY
+  const directNonAnime = buildLinkDescriptors(
+    {
+      ...EMPTY_LOOKUP_RESULT,
+      wikidataId: 'Q1079',
+      wikidataUrl: 'https://www.wikidata.org/wiki/Q1079',
+      myshowsId: '198',
+      myshowsUrl: 'https://myshows.me/view/198/',
+      matchedBy: 'myshows',
+    },
+    { isAnime: false, searchTitle: 'Breaking Bad' },
+  );
+  assert.equal(directNonAnime.length, 1);
+  assert.equal(directNonAnime[0]?.isMissing, false);
+  assert.equal(directNonAnime[0]?.href, 'https://www.wikidata.org/wiki/Q1079');
+
+  // 5. Wikidata missing completely, Anime -> both gray search links
+  const noneAnime = buildLinkDescriptors(
+    { ...EMPTY_LOOKUP_RESULT },
+    { isAnime: true, searchTitle: 'Unknown Anime' },
+  );
+  assert.equal(noneAnime.length, 2);
+  assert.equal(noneAnime[0]?.isMissing, true);
+  assert.equal(
+    noneAnime[0]?.href,
+    'https://www.wikidata.org/w/index.php?search=Unknown+Anime',
+  );
+  assert.equal(noneAnime[1]?.isMissing, true);
+  assert.equal(
+    noneAnime[1]?.href,
+    'https://www.crunchyroll.com/search?q=Unknown+Anime',
+  );
+
+  // 6. Wikidata missing completely, non-Anime -> only gray Wikidata search
+  const noneNonAnime = buildLinkDescriptors(
+    { ...EMPTY_LOOKUP_RESULT },
+    { isAnime: false, searchTitle: 'Sleeper Cell' },
+  );
+  assert.equal(noneNonAnime.length, 1);
+  assert.equal(noneNonAnime[0]?.kind, 'wikidata');
+  assert.equal(noneNonAnime[0]?.isMissing, true);
+  assert.equal(
+    noneNonAnime[0]?.href,
+    'https://www.wikidata.org/w/index.php?search=Sleeper+Cell',
+  );
+
+  // 7. Long anime title -> Crunchyroll search link is truncated at space boundary (<= 32 chars)
+  const longTitleAnime = buildLinkDescriptors(
+    { ...EMPTY_LOOKUP_RESULT },
+    { isAnime: true, searchTitle: 'Cultural Exchange with a Game Centre Girl' },
+  );
+  assert.equal(longTitleAnime.length, 2);
+  assert.equal(
+    longTitleAnime[0]?.href,
+    'https://www.wikidata.org/w/index.php?search=Cultural+Exchange+with+a+Game+Centre+Girl',
+  );
+  assert.equal(
+    longTitleAnime[1]?.href,
+    'https://www.crunchyroll.com/search?q=Cultural+Exchange+with+a+Game',
+  );
+});
+
+test('buildLinkDescriptors on MyShows respects enabledSites, excludes MyShows itself, and uses Wikidata-only state for IMDb/Kinopoisk/MAL', () => {
+  const fullResult = {
+    ...EMPTY_LOOKUP_RESULT,
+    wikidataId: 'Q111',
+    wikidataUrl: 'https://www.wikidata.org/wiki/Q111',
+    myshowsId: '75541',
+    myshowsUrl: 'https://myshows.me/view/75541/',
+    crunchyrollId: 'GG5H5XQX4',
+    crunchyrollUrl: 'https://www.crunchyroll.com/series/GG5H5XQX4',
+    imdbId: 'tt22248376',
+    imdbUrl: 'https://www.imdb.com/title/tt22248376/',
+    kinopoiskId: '5260016',
+    kinopoiskUrl: 'https://www.kinopoisk.ru/film/5260016/',
+    tmdbId: '209867',
+    tmdbUrl: 'https://www.themoviedb.org/tv/209867',
+    traktId: 'shows/frieren-beyond-journey-s-end',
+    traktUrl: 'https://trakt.tv/shows/frieren-beyond-journey-s-end',
+    malId: '52991',
+    malUrl: 'https://myanimelist.net/anime/52991',
+    matchedBy: 'myshows' as const,
+  };
+
+  // All 8 sites enabled -> 7 links (MyShows itself excluded), including IMDb, Kinopoisk, and MAL from Wikidata
+  const allOnMyShows = buildLinkDescriptors(fullResult, {
+    isAnime: true,
+    searchTitle: 'Frieren',
+    enabledSites: [
+      'wikidata',
+      'myshows',
+      'crunchyroll',
+      'imdb',
+      'kinopoisk',
+      'tmdb',
+      'trakt',
+      'mal',
+    ],
+  });
+  assert.deepEqual(
+    allOnMyShows.map((l) => ({ kind: l.kind, href: l.href, isMissing: l.isMissing })),
+    [
+      { kind: 'wikidata', href: 'https://www.wikidata.org/wiki/Q111', isMissing: false },
+      { kind: 'crunchyroll', href: 'https://www.crunchyroll.com/series/GG5H5XQX4', isMissing: false },
+      { kind: 'imdb', href: 'https://www.imdb.com/title/tt22248376/', isMissing: false },
+      { kind: 'kinopoisk', href: 'https://www.kinopoisk.ru/film/5260016/', isMissing: false },
+      { kind: 'tmdb', href: 'https://www.themoviedb.org/tv/209867', isMissing: false },
+      { kind: 'trakt', href: 'https://trakt.tv/shows/frieren-beyond-journey-s-end', isMissing: false },
+      { kind: 'mal', href: 'https://myanimelist.net/anime/52991', isMissing: false },
+    ],
+  );
+
+  // IMDb, Kinopoisk, and MAL absent in Wikidata -> shown gray as search links even when Wikidata item is linked via MyShows
+  const missingRatingSitesInWikidata = buildLinkDescriptors(
+    {
+      ...EMPTY_LOOKUP_RESULT,
+      wikidataId: 'Q111',
+      wikidataUrl: 'https://www.wikidata.org/wiki/Q111',
+      myshowsId: '75541',
+      myshowsUrl: 'https://myshows.me/view/75541/',
+      matchedBy: 'myshows',
+    },
+    {
+      isAnime: true,
+      searchTitle: 'Frieren',
+      enabledSites: ['wikidata', 'imdb', 'kinopoisk', 'mal'],
+    },
+  );
+  assert.deepEqual(
+    missingRatingSitesInWikidata.map((l) => ({ kind: l.kind, href: l.href, isMissing: l.isMissing })),
+    [
+      { kind: 'wikidata', href: 'https://www.wikidata.org/wiki/Q111', isMissing: false },
+      { kind: 'imdb', href: 'https://www.imdb.com/find/?q=Frieren', isMissing: true },
+      {
+        kind: 'kinopoisk',
+        href: 'https://www.kinopoisk.ru/index.php?kp_query=Frieren',
+        isMissing: true,
+      },
+      { kind: 'mal', href: 'https://myanimelist.net/anime.php?q=Frieren', isMissing: true },
+    ],
+  );
+
+  // Missing MAL on non-anime show on MyShows -> omitted (like Crunchyroll), shown on anime
+  const missingNonAnimeMal = buildLinkDescriptors(
+    { ...EMPTY_LOOKUP_RESULT },
+    {
+      isAnime: false,
+      searchTitle: 'Breaking Bad',
+      enabledSites: ['tmdb', 'trakt', 'mal'],
+    },
+  );
+  assert.deepEqual(
+    missingNonAnimeMal.map((l) => ({ kind: l.kind, href: l.href, isMissing: l.isMissing })),
+    [
+      {
+        kind: 'tmdb',
+        href: 'https://www.themoviedb.org/search?query=Breaking+Bad',
+        isMissing: true,
+      },
+      {
+        kind: 'trakt',
+        href: 'https://trakt.tv/search?query=Breaking+Bad',
+        isMissing: true,
+      },
+    ],
+  );
+
+  const missingAnimeMal = buildLinkDescriptors(
+    { ...EMPTY_LOOKUP_RESULT },
+    {
+      isAnime: true,
+      searchTitle: 'Frieren',
+      enabledSites: ['mal'],
+    },
+  );
+  assert.deepEqual(missingAnimeMal.map((l) => ({ kind: l.kind, href: l.href, isMissing: l.isMissing })), [
+    {
+      kind: 'mal',
+      href: 'https://myanimelist.net/anime.php?q=Frieren',
+      isMissing: true,
+    },
+  ]);
+
+  // Custom order is preserved on MyShows
+  const customOrderedOnMyShows = buildLinkDescriptors(fullResult, {
+    isAnime: true,
+    searchTitle: 'Frieren',
+    enabledSites: ['trakt', 'mal', 'crunchyroll', 'tmdb', 'myshows', 'wikidata', 'imdb'],
+  });
+  assert.deepEqual(
+    customOrderedOnMyShows.map((l) => l.kind),
+    ['trakt', 'mal', 'crunchyroll', 'tmdb', 'wikidata', 'imdb'],
+  );
+
+  // Only MyShows enabled -> nothing shown on MyShows itself
+  const onlySelf = buildLinkDescriptors(fullResult, {
+    isAnime: true,
+    searchTitle: 'Frieren',
+    enabledSites: ['myshows'],
+  });
+  assert.deepEqual(onlySelf, []);
+});
