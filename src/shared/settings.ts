@@ -5,13 +5,14 @@ export type SiteId =
   | 'wikidata'
   | 'myshows'
   | 'crunchyroll'
+  | 'disneyplus'
   | 'imdb'
   | 'kinopoisk'
   | 'tmdb'
   | 'trakt'
   | 'mal';
 
-export type HostSiteId = 'myshows' | 'crunchyroll';
+export type HostSiteId = 'myshows' | 'crunchyroll' | 'disneyplus';
 
 export interface SiteOption {
   id: SiteId;
@@ -23,6 +24,7 @@ export const SUPPORTED_SITES: readonly SiteOption[] = [
   { id: 'wikidata', label: 'Викиданные', roles: ['database'] },
   { id: 'myshows', label: 'MyShows', roles: ['tracker'] },
   { id: 'crunchyroll', label: 'Crunchyroll', roles: ['cinema'] },
+  { id: 'disneyplus', label: 'Disney+', roles: ['cinema'] },
   { id: 'imdb', label: 'IMDb', roles: ['database'] },
   { id: 'kinopoisk', label: 'Кинопоиск', roles: ['database'] },
   { id: 'tmdb', label: 'TMDB', roles: ['database'] },
@@ -36,6 +38,7 @@ export const DEFAULT_ENABLED_SITES: readonly SiteId[] = [
   'wikidata',
   'myshows',
   'crunchyroll',
+  'disneyplus',
 ];
 
 export const DEFAULT_AUTO_TRACK_ENABLED = true;

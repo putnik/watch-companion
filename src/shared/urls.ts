@@ -67,6 +67,22 @@ export function buildCrunchyrollSearchUrl(query: string): string {
   return url.toString();
 }
 
+export function buildDisneyPlusBrowseUrl(browseId: string): string {
+  return `https://www.disneyplus.com/browse/${encodeURIComponent(browseId)}`;
+}
+
+export function buildDisneyPlusSeriesUrl(seriesId: string): string {
+  return `https://www.disneyplus.com/series/wd/${encodeURIComponent(seriesId)}`;
+}
+
+export function buildDisneyPlusMovieUrl(movieId: string): string {
+  return `https://www.disneyplus.com/movies/wd/${encodeURIComponent(movieId)}`;
+}
+
+export function buildDisneyPlusSearchUrl(): string {
+  return 'https://www.disneyplus.com/browse/search';
+}
+
 export function buildImdbUrl(imdbId: string): string {
   return `https://www.imdb.com/title/${encodeURIComponent(imdbId)}/`;
 }

@@ -656,7 +656,7 @@ async function handleRefreshPage(): Promise<void> {
     setStatus('Страница обновлена');
     await loadCacheStats();
   } catch {
-    setStatus('Откройте страницу сериала на MyShows.me или Crunchyroll');
+    setStatus('Откройте страницу сериала на MyShows.me, Crunchyroll или Disney+');
   } finally {
     refreshBtn.disabled = false;
   }

@@ -236,6 +236,7 @@ test('global site settings preserve custom order, normalize, filter current host
     'wikidata',
     'myshows',
     'crunchyroll',
+    'disneyplus',
     'imdb',
     'kinopoisk',
     'tmdb',
@@ -244,7 +245,7 @@ test('global site settings preserve custom order, normalize, filter current host
   // reorderSiteList and moveSiteRelative move items cleanly without off-by-one shifts
   assert.deepEqual(
     reorderSiteList(DEFAULT_SITE_ORDER, 'crunchyroll', 0).slice(0, 4),
-    ['crunchyroll', 'wikidata', 'myshows', 'imdb'],
+    ['crunchyroll', 'wikidata', 'myshows', 'disneyplus'],
   );
   assert.deepEqual(
     reorderSiteList(DEFAULT_SITE_ORDER, 'wikidata', 99).slice(-2),
@@ -252,7 +253,7 @@ test('global site settings preserve custom order, normalize, filter current host
   );
   assert.deepEqual(
     moveSiteRelative(DEFAULT_SITE_ORDER, 'wikidata', 'crunchyroll', 'after').slice(0, 4),
-    ['myshows', 'crunchyroll', 'wikidata', 'imdb'],
+    ['myshows', 'crunchyroll', 'wikidata', 'disneyplus'],
   );
   assert.deepEqual(
     moveSiteRelative(DEFAULT_SITE_ORDER, 'mal', 'myshows', 'before').slice(0, 4),
@@ -282,6 +283,7 @@ test('global site settings preserve custom order, normalize, filter current host
     'myshows',
     'imdb',
     'crunchyroll',
+    'disneyplus',
     'kinopoisk',
   ] as const;
   const saved = await setSiteSettings(
@@ -337,13 +339,13 @@ test('buildCrunchyrollLinkDescriptors respects enabledSites, hides Crunchyroll i
     matchedBy: 'crunchyroll' as const,
   };
 
-  // Default sites -> Wikidata and MyShows (Crunchyroll itself is excluded)
+  // Default sites -> Wikidata, MyShows, and Disney+ (Crunchyroll itself is excluded)
   const defaultLinks = buildCrunchyrollLinkDescriptors(fullResult, {
     searchTitle: 'A Wild Last Boss Appeared!',
   });
   assert.deepEqual(
     defaultLinks.map((l) => l.kind),
-    ['wikidata', 'myshows'],
+    ['wikidata', 'myshows', 'disneyplus'],
   );
 
   // All 8 sites enabled in custom reversed order -> 7 links in that exact order (Crunchyroll itself excluded)

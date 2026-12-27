@@ -183,17 +183,18 @@ export function parseEpisodeHeading(raw: string | null | undefined): ParsedEpiso
     return { seasonNumber: null, episodeNumber: null, title: null, isSpecial: false };
   }
 
-  // S1 E9 - Title / S01E09 - Title / С1 Э9 - Title
+  // S1 E9 - Title / S01E09 - Title / S1:E9 Title / Season 1, Episode 9: Title / С1:Э9 Title
   const seMatch = text.match(
-    /^(?:S|С)\s*(\d+)\s*(?:E|Ep\.?|Episode|Э|Серия)?\s*(\d+(?:\.\d+)?)(?:\s*[-–—:]\s*(.+))?$/i,
+    /^(?:Season|Сезон|S|С)\s*(\d+)\s*(?:[,:·•\-–—]|\s)*\s*(?:Episode|Ep\.?|E|Серия|Эпизод|Э)\s*(\d+(?:\.\d+)?)(?:\s*[-–—:·•]\s*(.+)|\s+(.+))?$/i,
   );
   if (seMatch?.[1] && seMatch[2]) {
     const epNum = Number(seMatch[2]);
     const isSpecial = !Number.isInteger(epNum) || epNum === 0;
+    const rawTitle = (seMatch[3] ?? seMatch[4] ?? '').trim();
     return {
       seasonNumber: Number(seMatch[1]),
       episodeNumber: Number.isInteger(epNum) ? epNum : null,
-      title: seMatch[3]?.trim() || null,
+      title: rawTitle || null,
       isSpecial,
     };
   }

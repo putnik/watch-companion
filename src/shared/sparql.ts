@@ -2,6 +2,9 @@ import type { ExternalIds, MatchSource, WikidataLookupResult } from './types.ts'
 import {
   buildCrunchyrollLegacyUrl,
   buildCrunchyrollSeriesUrl,
+  buildDisneyPlusBrowseUrl,
+  buildDisneyPlusMovieUrl,
+  buildDisneyPlusSeriesUrl,
   buildImdbUrl,
   buildKinopoiskUrl,
   buildMalUrl,
@@ -17,9 +20,12 @@ export const QLEVER_SPARQL_ENDPOINT = 'https://query-next.wikidata.org/sparql';
 const PRIORITY: Record<MatchSource, number> = {
   myshows: 1,
   crunchyroll: 1,
+  disneyPlus: 1,
   imdb: 2,
   kinopoisk: 3,
   crunchyrollLegacy: 4,
+  disneyPlusSeries: 4,
+  disneyPlusMovie: 4,
 };
 
 function formatMatchKey(source: MatchSource): string {
@@ -45,6 +51,8 @@ export const EMPTY_LOOKUP_RESULT: WikidataLookupResult = {
   myshowsUrl: null,
   crunchyrollId: null,
   crunchyrollUrl: null,
+  disneyPlusId: null,
+  disneyPlusUrl: null,
   imdbId: null,
   imdbUrl: null,
   kinopoiskId: null,
@@ -76,6 +84,15 @@ export function normalizeExternalIds(ids: ExternalIds): ExternalIds {
   if (ids.crunchyrollLegacyId && /^[a-z0-9][a-z0-9-]*$/i.test(ids.crunchyrollLegacyId.trim())) {
     normalized.crunchyrollLegacyId = ids.crunchyrollLegacyId.trim().toLowerCase();
   }
+  if (ids.disneyPlusId && /^(?:entity|page)-[a-z0-9-]+$/i.test(ids.disneyPlusId.trim())) {
+    normalized.disneyPlusId = ids.disneyPlusId.trim().toLowerCase();
+  }
+  if (ids.disneyPlusSeriesId && /^[A-Za-z0-9_-]+$/.test(ids.disneyPlusSeriesId.trim())) {
+    normalized.disneyPlusSeriesId = ids.disneyPlusSeriesId.trim();
+  }
+  if (ids.disneyPlusMovieId && /^[A-Za-z0-9_-]+$/.test(ids.disneyPlusMovieId.trim())) {
+    normalized.disneyPlusMovieId = ids.disneyPlusMovieId.trim();
+  }
 
   return normalized;
 }
@@ -86,7 +103,10 @@ export function hasAnyExternalId(ids: ExternalIds): boolean {
       ids.imdbId ||
       ids.kinopoiskId ||
       ids.crunchyrollId ||
-      ids.crunchyrollLegacyId,
+      ids.crunchyrollLegacyId ||
+      ids.disneyPlusId ||
+      ids.disneyPlusSeriesId ||
+      ids.disneyPlusMovieId,
   );
 }
 
@@ -98,6 +118,9 @@ export function buildLookupCacheKey(rawIds: ExternalIds): string {
   if (ids.kinopoiskId) parts.push(`kp=${ids.kinopoiskId}`);
   if (ids.crunchyrollId) parts.push(`cr=${ids.crunchyrollId}`);
   if (ids.crunchyrollLegacyId) parts.push(`crl=${ids.crunchyrollLegacyId}`);
+  if (ids.disneyPlusId) parts.push(`dp=${ids.disneyPlusId}`);
+  if (ids.disneyPlusSeriesId) parts.push(`dps=${ids.disneyPlusSeriesId}`);
+  if (ids.disneyPlusMovieId) parts.push(`dpm=${ids.disneyPlusMovieId}`);
   return parts.join('&');
 }
 
@@ -130,6 +153,21 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
       `      {\n        ?item wdt:P4110 "${ids.crunchyrollLegacyId}" .\n        BIND("${formatMatchKey('crunchyrollLegacy')}" AS ?matchKey)\n      }`,
     );
   }
+  if (ids.disneyPlusId) {
+    branches.push(
+      `      {\n        ?item wdt:P13902 "${ids.disneyPlusId}" .\n        BIND("${formatMatchKey('disneyPlus')}" AS ?matchKey)\n      }`,
+    );
+  }
+  if (ids.disneyPlusSeriesId) {
+    branches.push(
+      `      {\n        ?item wdt:P7596 "${ids.disneyPlusSeriesId}" .\n        BIND("${formatMatchKey('disneyPlusSeries')}" AS ?matchKey)\n      }`,
+    );
+  }
+  if (ids.disneyPlusMovieId) {
+    branches.push(
+      `      {\n        ?item wdt:P7595 "${ids.disneyPlusMovieId}" .\n        BIND("${formatMatchKey('disneyPlusMovie')}" AS ?matchKey)\n      }`,
+    );
+  }
 
   if (branches.length === 0) {
     return null;
@@ -144,6 +182,9 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     'myshowsId',
     'crunchyrollSeries',
     'crunchyrollLegacy',
+    'disneyPlusBrowse',
+    'disneyPlusSeries',
+    'disneyPlusMovie',
     'imdbId',
     'kinopoiskId',
     'tmdbTvId',
@@ -151,6 +192,9 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     'traktId',
     'malId',
     'parentCrunchyroll',
+    'parentDisneyPlus',
+    'parentDisneyPlusSeries',
+    'parentDisneyPlusMovie',
     'parentMyshows',
     'parentImdb',
     'parentKinopoisk',
@@ -158,6 +202,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     'parentTmdbMovie',
     'parentTrakt',
     'parentMal',
+    'childDisneyPlus',
     'childMyshows',
     'childImdb',
     'childKinopoisk',
@@ -188,6 +233,9 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     '  OPTIONAL { ?item wdt:P12035 ?myshowsIdRaw . }',
     '  OPTIONAL { ?item wdt:P11330 ?crunchyrollSeriesRaw . }',
     '  OPTIONAL { ?item wdt:P4110 ?crunchyrollLegacyRaw . }',
+    '  OPTIONAL { ?item wdt:P13902 ?disneyPlusBrowseRaw . }',
+    '  OPTIONAL { ?item wdt:P7596 ?disneyPlusSeriesRaw . }',
+    '  OPTIONAL { ?item wdt:P7595 ?disneyPlusMovieRaw . }',
     '  OPTIONAL { ?item wdt:P345 ?imdbIdRaw . }',
     '  OPTIONAL { ?item wdt:P2603 ?kinopoiskIdRaw . }',
     '  OPTIONAL { ?item wdt:P4983 ?tmdbTvIdRaw . }',
@@ -198,6 +246,9 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     '    {',
     '      { ?item wdt:P361 ?parent . } UNION { ?item wdt:P179 ?parent . }',
     '      { ?parent wdt:P11330 ?parentCrunchyrollRaw . }',
+    '      UNION { ?parent wdt:P13902 ?parentDisneyPlusRaw . }',
+    '      UNION { ?parent wdt:P7596 ?parentDisneyPlusSeriesRaw . }',
+    '      UNION { ?parent wdt:P7595 ?parentDisneyPlusMovieRaw . }',
     '      UNION { ?parent wdt:P12035 ?parentMyshowsRaw . }',
     '      UNION { ?parent wdt:P345 ?parentImdbRaw . }',
     '      UNION { ?parent wdt:P2603 ?parentKinopoiskRaw . }',
@@ -209,7 +260,8 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     '    UNION',
     '    {',
     '      { ?part wdt:P361 ?item . } UNION { ?part wdt:P179 ?item . }',
-    '      { ?part wdt:P12035 ?childMyshowsRaw . }',
+    '      { ?part wdt:P13902 ?childDisneyPlusRaw . }',
+    '      UNION { ?part wdt:P12035 ?childMyshowsRaw . }',
     '      UNION { ?part wdt:P345 ?childImdbRaw . }',
     '      UNION { ?part wdt:P2603 ?childKinopoiskRaw . }',
     '      UNION { ?part wdt:P4983 ?childTmdbTvRaw . }',
@@ -244,7 +296,10 @@ function isMatchSource(value: string | undefined): value is MatchSource {
     value === 'imdb' ||
     value === 'kinopoisk' ||
     value === 'crunchyroll' ||
-    value === 'crunchyrollLegacy'
+    value === 'crunchyrollLegacy' ||
+    value === 'disneyPlus' ||
+    value === 'disneyPlusSeries' ||
+    value === 'disneyPlusMovie'
   );
 }
 
@@ -270,6 +325,16 @@ function normalizeTraktId(value: string | undefined): string | null {
   return /^[A-Za-z0-9][A-Za-z0-9/_-]*$/.test(trimmed) ? trimmed : null;
 }
 
+function normalizeDisneyPlusBrowseId(value: string | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed && /^(?:entity|page)-[a-z0-9-]+$/i.test(trimmed) ? trimmed.toLowerCase() : null;
+}
+
+function normalizeDisneyPlusLegacyId(value: string | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed && /^[A-Za-z0-9_-]+$/.test(trimmed) ? trimmed : null;
+}
+
 interface CandidateItem {
   qid: string;
   matchedBy: MatchSource;
@@ -280,6 +345,13 @@ interface CandidateItem {
   crunchyrollSeries: string | null;
   parentCrunchyrollSeries: string | null;
   crunchyrollLegacy: string | null;
+  disneyPlusBrowse: string | null;
+  parentDisneyPlusBrowse: string | null;
+  childDisneyPlusBrowse: string | null;
+  disneyPlusSeries: string | null;
+  parentDisneyPlusSeries: string | null;
+  disneyPlusMovie: string | null;
+  parentDisneyPlusMovie: string | null;
   imdbId: string | null;
   parentImdbId: string | null;
   childImdbId: string | null;
@@ -347,6 +419,14 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
       null;
     const crunchyrollLegacy = row.crunchyrollLegacy?.value?.trim() || null;
 
+    const disneyPlusBrowse = normalizeDisneyPlusBrowseId(row.disneyPlusBrowse?.value);
+    const parentDisneyPlusBrowse = normalizeDisneyPlusBrowseId(row.parentDisneyPlus?.value);
+    const childDisneyPlusBrowse = normalizeDisneyPlusBrowseId(row.childDisneyPlus?.value);
+    const disneyPlusSeries = normalizeDisneyPlusLegacyId(row.disneyPlusSeries?.value);
+    const parentDisneyPlusSeries = normalizeDisneyPlusLegacyId(row.parentDisneyPlusSeries?.value);
+    const disneyPlusMovie = normalizeDisneyPlusLegacyId(row.disneyPlusMovie?.value);
+    const parentDisneyPlusMovie = normalizeDisneyPlusLegacyId(row.parentDisneyPlusMovie?.value);
+
     const imdbId = normalizeImdbId(row.imdbId?.value);
     const parentImdbId = normalizeImdbId(row.parentImdb?.value);
     const childImdbId = normalizeImdbId(row.childImdb?.value);
@@ -381,6 +461,13 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
         crunchyrollSeries,
         parentCrunchyrollSeries,
         crunchyrollLegacy,
+        disneyPlusBrowse,
+        parentDisneyPlusBrowse,
+        childDisneyPlusBrowse,
+        disneyPlusSeries,
+        parentDisneyPlusSeries,
+        disneyPlusMovie,
+        parentDisneyPlusMovie,
         imdbId,
         parentImdbId,
         childImdbId,
@@ -413,6 +500,21 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
         existing.parentCrunchyrollSeries = parentCrunchyrollSeries;
       }
       if (!existing.crunchyrollLegacy && crunchyrollLegacy) existing.crunchyrollLegacy = crunchyrollLegacy;
+      if (!existing.disneyPlusBrowse && disneyPlusBrowse) existing.disneyPlusBrowse = disneyPlusBrowse;
+      if (!existing.parentDisneyPlusBrowse && parentDisneyPlusBrowse) {
+        existing.parentDisneyPlusBrowse = parentDisneyPlusBrowse;
+      }
+      if (!existing.childDisneyPlusBrowse && childDisneyPlusBrowse) {
+        existing.childDisneyPlusBrowse = childDisneyPlusBrowse;
+      }
+      if (!existing.disneyPlusSeries && disneyPlusSeries) existing.disneyPlusSeries = disneyPlusSeries;
+      if (!existing.parentDisneyPlusSeries && parentDisneyPlusSeries) {
+        existing.parentDisneyPlusSeries = parentDisneyPlusSeries;
+      }
+      if (!existing.disneyPlusMovie && disneyPlusMovie) existing.disneyPlusMovie = disneyPlusMovie;
+      if (!existing.parentDisneyPlusMovie && parentDisneyPlusMovie) {
+        existing.parentDisneyPlusMovie = parentDisneyPlusMovie;
+      }
       if (!existing.imdbId && imdbId) existing.imdbId = imdbId;
       if (!existing.parentImdbId && parentImdbId) existing.parentImdbId = parentImdbId;
       if (!existing.childImdbId && childImdbId) existing.childImdbId = childImdbId;
@@ -445,6 +547,10 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
     (c.crunchyrollSeries ? 4 : 0) +
     (c.parentCrunchyrollSeries ? 2 : 0) +
     (c.crunchyrollLegacy ? 1 : 0) +
+    (c.disneyPlusBrowse ? 4 : 0) +
+    (c.parentDisneyPlusBrowse ? 2 : 0) +
+    (c.childDisneyPlusBrowse ? 1 : 0) +
+    (c.disneyPlusSeries || c.disneyPlusMovie ? 1 : 0) +
     (c.imdbId ? 2 : 0) +
     (c.kinopoiskId ? 2 : 0) +
     (c.tmdbTvId || c.tmdbMovieId ? 2 : 0) +
@@ -478,6 +584,36 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
     if (legacyId) {
       crunchyrollId = legacyId;
       crunchyrollUrl = buildCrunchyrollLegacyUrl(legacyId);
+    }
+  }
+
+  let disneyPlusId: string | null = null;
+  let disneyPlusUrl: string | null = null;
+  const resolvedDisneyPlusBrowse = pickFirst(primary, sorted, [
+    (c) => c.disneyPlusBrowse,
+    (c) => c.parentDisneyPlusBrowse,
+    (c) => c.childDisneyPlusBrowse,
+  ]);
+  if (resolvedDisneyPlusBrowse) {
+    disneyPlusId = resolvedDisneyPlusBrowse;
+    disneyPlusUrl = buildDisneyPlusBrowseUrl(resolvedDisneyPlusBrowse);
+  } else {
+    const resolvedDisneyPlusSeries = pickFirst(primary, sorted, [
+      (c) => c.disneyPlusSeries,
+      (c) => c.parentDisneyPlusSeries,
+    ]);
+    if (resolvedDisneyPlusSeries) {
+      disneyPlusId = resolvedDisneyPlusSeries;
+      disneyPlusUrl = buildDisneyPlusSeriesUrl(resolvedDisneyPlusSeries);
+    } else {
+      const resolvedDisneyPlusMovie = pickFirst(primary, sorted, [
+        (c) => c.disneyPlusMovie,
+        (c) => c.parentDisneyPlusMovie,
+      ]);
+      if (resolvedDisneyPlusMovie) {
+        disneyPlusId = resolvedDisneyPlusMovie;
+        disneyPlusUrl = buildDisneyPlusMovieUrl(resolvedDisneyPlusMovie);
+      }
     }
   }
 
@@ -528,6 +664,8 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
     myshowsUrl: resolvedMyshowsId ? buildMyShowsUrl(resolvedMyshowsId) : null,
     crunchyrollId,
     crunchyrollUrl,
+    disneyPlusId,
+    disneyPlusUrl,
     imdbId: resolvedImdbId,
     imdbUrl: resolvedImdbId ? buildImdbUrl(resolvedImdbId) : null,
     kinopoiskId: resolvedKinopoiskId,
@@ -552,18 +690,17 @@ export async function queryWikidataQLever(
     return { ...EMPTY_LOOKUP_RESULT };
   }
 
-  const url = new URL(QLEVER_SPARQL_ENDPOINT);
-  url.searchParams.set('query', query);
-
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const response = await fetchImpl(url.toString(), {
-      method: 'GET',
+    const response = await fetchImpl(QLEVER_SPARQL_ENDPOINT, {
+      method: 'POST',
       headers: {
         Accept: 'application/sparql-results+json',
+        'Content-Type': 'application/sparql-query; charset=utf-8',
       },
+      body: query,
       signal: controller.signal,
     });
 

@@ -1,8 +1,12 @@
 import type { WatchedEpisodeInfo } from '../../shared/types.ts';
 import { crunchyrollWatchAdapter } from './crunchyroll-watch.ts';
+import { disneyPlusWatchAdapter } from './disneyplus-watch.ts';
 import type { CinemaWatchAdapter } from './types.ts';
 
-export const CINEMA_WATCH_ADAPTERS: readonly CinemaWatchAdapter[] = [crunchyrollWatchAdapter];
+export const CINEMA_WATCH_ADAPTERS: readonly CinemaWatchAdapter[] = [
+  crunchyrollWatchAdapter,
+  disneyPlusWatchAdapter,
+];
 
 export function findCinemaWatchAdapter(hostname: string): CinemaWatchAdapter | null {
   for (const adapter of CINEMA_WATCH_ADAPTERS) {

@@ -42,6 +42,12 @@ const entryConfigs = [
   },
   {
     ...sharedOptions,
+    entryPoints: [path.join(rootDir, 'src/content/disneyplus-bridge.ts')],
+    outfile: path.join(distDir, 'disneyplus-bridge.js'),
+    format: 'iife',
+  },
+  {
+    ...sharedOptions,
     entryPoints: [path.join(rootDir, 'src/popup/popup.ts')],
     outfile: path.join(distDir, 'popup/popup.js'),
     format: 'iife',

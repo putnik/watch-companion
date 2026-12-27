@@ -60,7 +60,7 @@ test('anime genre helpers detect RU and EN anime markers accurately', () => {
 });
 
 test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and Crunchyroll states', () => {
-  // 1. Linked by MyShows P12035 + Crunchyroll linked -> both colored, direct URLs
+  // 1. Linked by MyShows P12035 + Crunchyroll linked -> Wikidata & Crunchyroll colored, Disney+ missing search
   const bothDirect = buildLinkDescriptors(
     {
       ...EMPTY_LOOKUP_RESULT,
@@ -74,11 +74,14 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
     },
     { isAnime: true, searchTitle: 'Frieren' },
   );
-  assert.equal(bothDirect.length, 2);
+  assert.equal(bothDirect.length, 3);
   assert.equal(bothDirect[0]?.isMissing, false);
   assert.equal(bothDirect[0]?.href, 'https://www.wikidata.org/wiki/Q111');
   assert.equal(bothDirect[1]?.isMissing, false);
   assert.equal(bothDirect[1]?.href, 'https://www.crunchyroll.com/series/GG5H5XQX4');
+  assert.equal(bothDirect[2]?.kind, 'disneyplus');
+  assert.equal(bothDirect[2]?.isMissing, true);
+  assert.equal(bothDirect[2]?.href, 'https://www.disneyplus.com/browse/search');
 
   // 2. Found via IMDb (no P12035) -> GRAY Wikidata icon, but DIRECT link to Q-item!
   const foundByImdb = buildLinkDescriptors(
@@ -90,11 +93,13 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
     },
     { isAnime: false, searchTitle: 'Breaking Bad', currentId: '198' },
   );
-  assert.equal(foundByImdb.length, 1);
+  assert.equal(foundByImdb.length, 2);
   assert.equal(foundByImdb[0]?.kind, 'wikidata');
   assert.equal(foundByImdb[0]?.isMissing, true);
   assert.equal(foundByImdb[0]?.href, 'https://www.wikidata.org/wiki/Q1079');
   assert.match(foundByImdb[0]?.title ?? '', /IMDb.*P12035/);
+  assert.equal(foundByImdb[1]?.kind, 'disneyplus');
+  assert.equal(foundByImdb[1]?.isMissing, true);
 
   // 2b. Matched via IMDb but Wikidata item has matching P12035 for current page -> colored Wikidata icon
   const matchedByImdbWithSameMyshowsId = buildLinkDescriptors(
@@ -126,7 +131,7 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
   assert.equal(matchedByImdbWithDifferentMyshowsId[0]?.kind, 'wikidata');
   assert.equal(matchedByImdbWithDifferentMyshowsId[0]?.isMissing, true);
 
-  // 3. Found via Kinopoisk (no P12035), Anime without Crunchyroll -> gray direct Wikidata + gray Crunchyroll search
+  // 3. Found via Kinopoisk (no P12035), Anime without Crunchyroll -> gray direct Wikidata + gray Crunchyroll search + gray Disney+
   const foundByKpAnime = buildLinkDescriptors(
     {
       ...EMPTY_LOOKUP_RESULT,
@@ -136,7 +141,7 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
     },
     { isAnime: true, searchTitle: 'Sousou no Frieren' },
   );
-  assert.equal(foundByKpAnime.length, 2);
+  assert.equal(foundByKpAnime.length, 3);
   assert.equal(foundByKpAnime[0]?.isMissing, true);
   assert.equal(foundByKpAnime[0]?.href, 'https://www.wikidata.org/wiki/Q222');
   assert.match(foundByKpAnime[0]?.title ?? '', /Кинопоиску.*P12035/);
@@ -145,8 +150,10 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
     foundByKpAnime[1]?.href,
     'https://www.crunchyroll.com/search?q=Sousou+no+Frieren',
   );
+  assert.equal(foundByKpAnime[2]?.kind, 'disneyplus');
+  assert.equal(foundByKpAnime[2]?.isMissing, true);
 
-  // 4. Linked by MyShows P12035, non-Anime without Crunchyroll -> colored Wikidata ONLY
+  // 4. Linked by MyShows P12035, non-Anime without Crunchyroll -> colored Wikidata + gray Disney+ (Crunchyroll omitted)
   const directNonAnime = buildLinkDescriptors(
     {
       ...EMPTY_LOOKUP_RESULT,
@@ -158,16 +165,18 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
     },
     { isAnime: false, searchTitle: 'Breaking Bad' },
   );
-  assert.equal(directNonAnime.length, 1);
+  assert.equal(directNonAnime.length, 2);
   assert.equal(directNonAnime[0]?.isMissing, false);
   assert.equal(directNonAnime[0]?.href, 'https://www.wikidata.org/wiki/Q1079');
+  assert.equal(directNonAnime[1]?.kind, 'disneyplus');
+  assert.equal(directNonAnime[1]?.isMissing, true);
 
-  // 5. Wikidata missing completely, Anime -> both gray search links
+  // 5. Wikidata missing completely, Anime -> gray search links
   const noneAnime = buildLinkDescriptors(
     { ...EMPTY_LOOKUP_RESULT },
     { isAnime: true, searchTitle: 'Unknown Anime' },
   );
-  assert.equal(noneAnime.length, 2);
+  assert.equal(noneAnime.length, 3);
   assert.equal(noneAnime[0]?.isMissing, true);
   assert.equal(
     noneAnime[0]?.href,
@@ -178,26 +187,30 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
     noneAnime[1]?.href,
     'https://www.crunchyroll.com/search?q=Unknown+Anime',
   );
+  assert.equal(noneAnime[2]?.kind, 'disneyplus');
+  assert.equal(noneAnime[2]?.isMissing, true);
 
-  // 6. Wikidata missing completely, non-Anime -> only gray Wikidata search
+  // 6. Wikidata missing completely, non-Anime -> gray Wikidata + Disney+ (Crunchyroll omitted)
   const noneNonAnime = buildLinkDescriptors(
     { ...EMPTY_LOOKUP_RESULT },
     { isAnime: false, searchTitle: 'Sleeper Cell' },
   );
-  assert.equal(noneNonAnime.length, 1);
+  assert.equal(noneNonAnime.length, 2);
   assert.equal(noneNonAnime[0]?.kind, 'wikidata');
   assert.equal(noneNonAnime[0]?.isMissing, true);
   assert.equal(
     noneNonAnime[0]?.href,
     'https://www.wikidata.org/w/index.php?search=Sleeper+Cell',
   );
+  assert.equal(noneNonAnime[1]?.kind, 'disneyplus');
+  assert.equal(noneNonAnime[1]?.isMissing, true);
 
   // 7. Long anime title -> Crunchyroll search link is truncated at space boundary (<= 32 chars)
   const longTitleAnime = buildLinkDescriptors(
     { ...EMPTY_LOOKUP_RESULT },
     { isAnime: true, searchTitle: 'Cultural Exchange with a Game Centre Girl' },
   );
-  assert.equal(longTitleAnime.length, 2);
+  assert.equal(longTitleAnime.length, 3);
   assert.equal(
     longTitleAnime[0]?.href,
     'https://www.wikidata.org/w/index.php?search=Cultural+Exchange+with+a+Game+Centre+Girl',

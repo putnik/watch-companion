@@ -73,12 +73,14 @@ function createMemoryStorage(): StorageAreaLike & { store: Map<string, unknown> 
 
 test('site roles distinguish cinemas and trackers and auto-track setting persists across cache clear', async () => {
   assert.equal(isCinemaSite('crunchyroll'), true);
+  assert.equal(isCinemaSite('disneyplus'), true);
   assert.equal(isCinemaSite('myshows'), false);
   assert.equal(isTrackerSite('myshows'), true);
   assert.equal(isTrackerSite('trakt'), true);
   assert.equal(isTrackerSite('mal'), true);
   assert.equal(isTrackerSite('crunchyroll'), false);
-  assert.deepEqual(getSitesByRole('cinema'), ['crunchyroll']);
+  assert.equal(isTrackerSite('disneyplus'), false);
+  assert.deepEqual(getSitesByRole('cinema'), ['crunchyroll', 'disneyplus']);
   assert.deepEqual(getSitesByRole('tracker'), ['myshows', 'trakt', 'mal']);
 
   const storage = createMemoryStorage();

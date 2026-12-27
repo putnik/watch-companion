@@ -3,11 +3,14 @@ export type MatchSource =
   | 'imdb'
   | 'kinopoisk'
   | 'crunchyroll'
-  | 'crunchyrollLegacy';
+  | 'crunchyrollLegacy'
+  | 'disneyPlus'
+  | 'disneyPlusSeries'
+  | 'disneyPlusMovie';
 
 export type SiteRole = 'cinema' | 'tracker' | 'database';
 
-export type CinemaId = 'crunchyroll';
+export type CinemaId = 'crunchyroll' | 'disneyplus';
 
 export type TrackerId = 'myshows';
 
@@ -17,6 +20,9 @@ export interface ExternalIds {
   kinopoiskId?: string;
   crunchyrollId?: string;
   crunchyrollLegacyId?: string;
+  disneyPlusId?: string;
+  disneyPlusSeriesId?: string;
+  disneyPlusMovieId?: string;
 }
 
 export interface WikidataLookupResult {
@@ -26,6 +32,8 @@ export interface WikidataLookupResult {
   myshowsUrl: string | null;
   crunchyrollId: string | null;
   crunchyrollUrl: string | null;
+  disneyPlusId: string | null;
+  disneyPlusUrl: string | null;
   imdbId: string | null;
   imdbUrl: string | null;
   kinopoiskId: string | null;

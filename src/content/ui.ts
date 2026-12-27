@@ -7,6 +7,7 @@ import {
 import type { WikidataLookupResult } from '../shared/types.ts';
 import {
   buildCrunchyrollSearchUrl,
+  buildDisneyPlusSearchUrl,
   buildImdbSearchUrl,
   buildKinopoiskSearchUrl,
   buildMalSearchUrl,
@@ -16,6 +17,7 @@ import {
   buildWikidataSearchUrl,
 } from '../shared/urls.ts';
 import type { CrunchyrollInjectionTarget } from './crunchyroll.ts';
+import type { DisneyPlusInjectionTarget } from './disneyplus.ts';
 import {
   findNativeTabPanels,
   findNextNativeElementSibling,
@@ -23,6 +25,7 @@ import {
 } from './myshows.ts';
 import {
   createCrunchyrollIcon,
+  createDisneyPlusIcon,
   createImdbIcon,
   createKinopoiskIcon,
   createMalIcon,
@@ -48,6 +51,10 @@ function formatMatchSourceLabel(matchedBy: WikidataLookupResult['matchedBy']): s
       return 'Кинопоиску';
     case 'crunchyrollLegacy':
       return 'старому ID Crunchyroll (P4110)';
+    case 'disneyPlusSeries':
+      return 'старому ID сериала Disney+ (P7596)';
+    case 'disneyPlusMovie':
+      return 'старому ID фильма Disney+ (P7595)';
     default:
       return 'другому ID';
   }
@@ -76,6 +83,23 @@ function buildDescriptorForSite(
             ariaLabel: isLinked
               ? `Открыть в Викиданных (${result.wikidataId})`
               : `Открыть в Викиданных (${result.wikidataId}), нет связи P12035`,
+            isMissing: !isLinked,
+          };
+        }
+
+        if (host === 'disneyplus') {
+          const isLinked =
+            result.matchedBy === 'disneyPlus' ||
+            Boolean(currentId && result.disneyPlusId?.toLowerCase() === currentId.toLowerCase());
+          return {
+            kind: 'wikidata',
+            href: result.wikidataUrl,
+            title: isLinked
+              ? `Викиданные (${result.wikidataId})`
+              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Disney+ (P13902)`,
+            ariaLabel: isLinked
+              ? `Открыть в Викиданных (${result.wikidataId})`
+              : `Открыть в Викиданных (${result.wikidataId}), нет связи P13902`,
             isMissing: !isLinked,
           };
         }
@@ -138,7 +162,7 @@ function buildDescriptorForSite(
           isMissing: false,
         };
       }
-      if (host === 'myshows' && !isAnime) {
+      if (host !== 'crunchyroll' && !isAnime) {
         return null;
       }
       return {
@@ -148,6 +172,27 @@ function buildDescriptorForSite(
           ? `Не привязано к Crunchyroll — искать «${searchTitle}»`
           : 'Поиск на Crunchyroll',
         ariaLabel: 'Поиск на Crunchyroll',
+        isMissing: true,
+      };
+    }
+
+    case 'disneyplus': {
+      if (result.disneyPlusUrl) {
+        return {
+          kind: 'disneyplus',
+          href: result.disneyPlusUrl,
+          title: 'Disney+',
+          ariaLabel: 'Открыть на Disney+',
+          isMissing: false,
+        };
+      }
+      return {
+        kind: 'disneyplus',
+        href: buildDisneyPlusSearchUrl(),
+        title: searchTitle
+          ? `Не привязано к Disney+ — открыть поиск («${searchTitle}»)`
+          : 'Поиск на Disney+',
+        ariaLabel: 'Поиск на Disney+',
         isMissing: true,
       };
     }
@@ -246,7 +291,7 @@ function buildDescriptorForSite(
           isMissing: false,
         };
       }
-      if (host === 'myshows' && !isAnime) {
+      if (host !== 'crunchyroll' && !isAnime) {
         return null;
       }
       return {
@@ -311,12 +356,41 @@ export function buildCrunchyrollLinkDescriptors(
   return links;
 }
 
+export function buildDisneyPlusLinkDescriptors(
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    enabledSites?: readonly SiteId[];
+    currentId?: string;
+  },
+): LinkDescriptor[] {
+  const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'disneyplus');
+  const links: LinkDescriptor[] = [];
+
+  for (const site of sites) {
+    const descriptor = buildDescriptorForSite(site, result, {
+      host: 'disneyplus',
+      isAnime: Boolean(options.isAnime),
+      searchTitle: options.searchTitle,
+      currentId: options.currentId,
+    });
+    if (descriptor) {
+      links.push(descriptor);
+    }
+  }
+
+  return links;
+}
+
 function createIconForKind(kind: LinkDescriptor['kind']): SVGSVGElement {
   switch (kind) {
     case 'wikidata':
       return createWikidataIcon();
     case 'crunchyroll':
       return createCrunchyrollIcon();
+    case 'disneyplus':
+      return createDisneyPlusIcon();
     case 'myshows':
       return createMyShowsIcon();
     case 'imdb':
@@ -612,6 +686,13 @@ export function hasRenderedCrunchyrollSignature(
   );
 }
 
+export function hasRenderedDisneyPlusSignature(
+  target: DisneyPlusInjectionTarget,
+  signature: string,
+): boolean {
+  return hasRenderedCrunchyrollSignature(target, signature);
+}
+
 export function renderWatchCompanionLinks(
   target: MyShowsTabsTarget,
   result: WikidataLookupResult,
@@ -872,6 +953,63 @@ export function renderCrunchyrollWatchCompanionLinks(
       anchor.className = item.isMissing
         ? 'watchcompanion-provider watchcompanion-cr-provider watchcompanion-provider--missing'
         : 'watchcompanion-provider watchcompanion-cr-provider';
+      anchor.href = item.href;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      anchor.title = item.title;
+      anchor.setAttribute('aria-label', item.ariaLabel);
+      anchor.dataset.watchcompanion = item.kind;
+      anchor.dataset.watchcompanionSignature = options.signature;
+
+      anchor.appendChild(createIconForKind(item.kind));
+      wrapper.appendChild(anchor);
+    }
+
+    if (target.placement === 'append') {
+      target.element.appendChild(wrapper);
+    } else {
+      target.element.insertAdjacentElement('afterend', wrapper);
+    }
+  });
+}
+
+export function renderDisneyPlusWatchCompanionLinks(
+  target: DisneyPlusInjectionTarget,
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    signature: string;
+    enabledSites: readonly SiteId[];
+    currentId?: string;
+  },
+): void {
+  const descriptors = buildDisneyPlusLinkDescriptors(result, {
+    isAnime: options.isAnime,
+    searchTitle: options.searchTitle,
+    enabledSites: options.enabledSites,
+    currentId: options.currentId,
+  });
+
+  requestAnimationFrame(() => {
+    if (!target.element.isConnected) return;
+
+    clearWatchCompanionLinks(document);
+
+    if (descriptors.length === 0) {
+      return;
+    }
+
+    const wrapper = document.createElement('div');
+    wrapper.className = `watchcompanion-dp-links watchcompanion-dp-links--${target.variant}`;
+    wrapper.dataset.watchcompanion = 'container';
+    wrapper.dataset.watchcompanionSignature = options.signature;
+
+    for (const item of descriptors) {
+      const anchor = document.createElement('a');
+      anchor.className = item.isMissing
+        ? 'watchcompanion-provider watchcompanion-dp-provider watchcompanion-provider--missing'
+        : 'watchcompanion-provider watchcompanion-dp-provider';
       anchor.href = item.href;
       anchor.target = '_blank';
       anchor.rel = 'noopener noreferrer';

@@ -12,6 +12,14 @@ import type {
   TrackerSyncResult,
   WikidataLookupResult,
 } from '../shared/types.ts';
+import {
+  DISNEYPLUS_BRIDGE_SOURCE,
+  captureDisneyPlusPlayDomSnapshot,
+  parseDisneyPlusPlayPath,
+  recordDisneyPlusApiMetadata,
+  rememberDisneyPlusBrowseContext,
+  type DisneyPlusPlayMetadata,
+} from './cinemas/disneyplus-watch.ts';
 import { extractCurrentWatchEpisode } from './cinemas/index.ts';
 import {
   extractCrunchyrollPageContext,
@@ -19,6 +27,12 @@ import {
   isCrunchyrollHostname,
   parseCrunchyrollPath,
 } from './crunchyroll.ts';
+import {
+  extractDisneyPlusPageContext,
+  findDisneyPlusInjectionTarget,
+  isDisneyPlusHostname,
+  parseDisneyPlusPath,
+} from './disneyplus.ts';
 import {
   extractMyShowsPageContext,
   findMyShowsTabsTarget,
@@ -28,8 +42,10 @@ import { showTrackSyncToast } from './toast.ts';
 import {
   clearWatchCompanionLinks,
   hasRenderedCrunchyrollSignature,
+  hasRenderedDisneyPlusSignature,
   hasRenderedSignature,
   renderCrunchyrollWatchCompanionLinks,
+  renderDisneyPlusWatchCompanionLinks,
   renderWatchCompanionLinks,
   wasRemovedByWatchCompanion,
 } from './ui.ts';
@@ -39,6 +55,7 @@ let lastResultForSignature: WikidataLookupResult | null = null;
 let lastPathname = window.location.pathname;
 let requestSeq = 0;
 let debounceTimer: number | null = null;
+let playCaptureTimer: number | null = null;
 let enabledSitesCache: SiteId[] | null = null;
 let isDisposed = false;
 let domObserver: MutationObserver | null = null;
@@ -60,6 +77,50 @@ function handleNavigationEvent(): void {
   scheduleCheck(120);
 }
 
+function stopPlayCaptureLoop(): void {
+  if (playCaptureTimer !== null) {
+    window.clearInterval(playCaptureTimer);
+    playCaptureTimer = null;
+  }
+}
+
+function startDisneyPlusPlayCaptureLoop(pathname: string): void {
+  stopPlayCaptureLoop();
+  if (!parseDisneyPlusPlayPath(pathname)) return;
+
+  const captureOnce = (): boolean => {
+    if (isDisposed || window.location.pathname !== pathname) {
+      stopPlayCaptureLoop();
+      return true;
+    }
+    const snapshot = captureDisneyPlusPlayDomSnapshot(document, new URL(window.location.href));
+    return Boolean(snapshot?.seriesTitle && (snapshot.episodeNumber !== null || snapshot.title));
+  };
+
+  if (captureOnce()) return;
+
+  let attempts = 0;
+  playCaptureTimer = window.setInterval(() => {
+    attempts++;
+    if (captureOnce() || attempts >= 15) {
+      stopPlayCaptureLoop();
+    }
+  }, 1000);
+}
+
+function handleBridgeMessage(event: MessageEvent): void {
+  if (event.source !== window || event.origin !== window.location.origin) return;
+  const payload = event.data as {
+    source?: string;
+    type?: string;
+    items?: DisneyPlusPlayMetadata[];
+  } | null;
+  if (!payload || payload.source !== DISNEYPLUS_BRIDGE_SOURCE) return;
+  if (payload.type === 'PLAY_METADATA' && Array.isArray(payload.items)) {
+    recordDisneyPlusApiMetadata(payload.items);
+  }
+}
+
 function teardown(): void {
   if (isDisposed) return;
   isDisposed = true;
@@ -69,12 +130,14 @@ function teardown(): void {
     window.clearTimeout(debounceTimer);
     debounceTimer = null;
   }
+  stopPlayCaptureLoop();
 
   domObserver?.disconnect();
   domObserver = null;
 
   window.removeEventListener('popstate', handleNavigationEvent);
   window.removeEventListener('hashchange', handleNavigationEvent);
+  window.removeEventListener('message', handleBridgeMessage);
 }
 
 async function ensureEnabledSites(): Promise<SiteId[] | null> {
@@ -276,6 +339,102 @@ async function processCrunchyrollPage(pathname: string, forceRefresh: boolean): 
   });
 }
 
+async function processDisneyPlusPage(pathname: string, forceRefresh: boolean): Promise<void> {
+  if (parseDisneyPlusPlayPath(pathname)) {
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    startDisneyPlusPlayCaptureLoop(pathname);
+    return;
+  }
+
+  stopPlayCaptureLoop();
+
+  const parsedPath = parseDisneyPlusPath(pathname);
+  if (!parsedPath) {
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const enabledSites = await ensureEnabledSites();
+  if (!enabledSites || isDisposed || window.location.pathname !== pathname) {
+    return;
+  }
+
+  const context = extractDisneyPlusPageContext(document, pathname, enabledSites);
+  if (parsedPath.entityId) {
+    rememberDisneyPlusBrowseContext(
+      document,
+      parsedPath.entityId,
+      context?.searchTitle,
+      parsedPath.legacySeriesId,
+    );
+  }
+
+  const hostSites = getSitesForHost(enabledSites, 'disneyplus');
+  if (hostSites.length === 0) {
+    requestSeq++;
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  if (!context) {
+    return;
+  }
+
+  if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
+    if (!hasRenderedDisneyPlusSignature(context.target, context.signature)) {
+      renderDisneyPlusWatchCompanionLinks(context.target, lastResultForSignature, {
+        isAnime: context.isAnime,
+        searchTitle: context.searchTitle,
+        signature: context.signature,
+        enabledSites,
+        currentId: context.currentId,
+      });
+    }
+    return;
+  }
+
+  const token = ++requestSeq;
+  lastProcessedSignature = context.signature;
+  lastResultForSignature = null;
+
+  const response = await requestLookup(context.ids, forceRefresh);
+
+  if (token !== requestSeq) {
+    return;
+  }
+
+  if (!response || !response.ok) {
+    lastProcessedSignature = null;
+    return;
+  }
+
+  if (window.location.pathname !== pathname) {
+    return;
+  }
+
+  const activeTarget =
+    findDisneyPlusInjectionTarget(document) ??
+    (context.target.element.isConnected ? context.target : null);
+  if (!activeTarget) {
+    return;
+  }
+
+  lastResultForSignature = response.data;
+  renderDisneyPlusWatchCompanionLinks(activeTarget, response.data, {
+    isAnime: context.isAnime,
+    searchTitle: context.searchTitle,
+    signature: context.signature,
+    enabledSites,
+    currentId: context.currentId,
+  });
+}
+
 async function processCurrentPage(forceRefresh = false): Promise<void> {
   if (isDisposed || !isExtensionContextValid()) {
     teardown();
@@ -294,6 +453,8 @@ async function processCurrentPage(forceRefresh = false): Promise<void> {
 
   if (isCrunchyrollHostname(window.location.hostname)) {
     await processCrunchyrollPage(pathname, forceRefresh);
+  } else if (isDisneyPlusHostname(window.location.hostname)) {
+    await processDisneyPlusPage(pathname, forceRefresh);
   } else {
     await processMyShowsPage(pathname, forceRefresh);
   }
@@ -368,6 +529,13 @@ function init(): void {
 
   window.addEventListener('popstate', handleNavigationEvent);
   window.addEventListener('hashchange', handleNavigationEvent);
+  if (isDisneyPlusHostname(window.location.hostname)) {
+    window.addEventListener('message', handleBridgeMessage);
+    window.postMessage(
+      { source: DISNEYPLUS_BRIDGE_SOURCE, type: 'REQUEST_BUFFERED_METADATA' },
+      window.location.origin,
+    );
+  }
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (isDisposed || !isExtensionContextValid()) {
