@@ -1,19 +1,28 @@
 import {
+  DEBUG_LOGS_STORAGE_KEY,
+  clearDebugLogs,
+  getDebugLogs,
+  type DebugLogEntry,
+} from '../shared/debug-log.ts';
+import {
   WATCH_HISTORY_STORAGE_KEY,
   clearWatchHistory,
   getWatchHistory,
 } from '../shared/history.ts';
 import {
   DEFAULT_AUTO_TRACK_ENABLED,
+  DEFAULT_DEBUG_MODE_ENABLED,
   DEFAULT_ENABLED_SITES,
   DEFAULT_SITE_ORDER,
   SUPPORTED_SITES,
   getAutoTrackEnabled,
+  getDebugModeEnabled,
   getSiteOption,
   getSiteSettings,
   moveSiteRelative,
   reorderSiteList,
   setAutoTrackEnabled,
+  setDebugModeEnabled,
   setSiteSettings,
   type SiteId,
 } from '../shared/settings.ts';
@@ -29,6 +38,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const cacheCountEl = document.getElementById('cache-count') as HTMLSpanElement | null;
 const autoTrackToggleEl = document.getElementById('auto-track-toggle') as HTMLInputElement | null;
+const debugModeToggleEl = document.getElementById('debug-mode-toggle') as HTMLInputElement | null;
 const toggleSitesBtn = document.getElementById('toggle-sites') as HTMLButtonElement | null;
 const sitesCountEl = document.getElementById('sites-count') as HTMLSpanElement | null;
 const sitesPanelEl = document.getElementById('sites-panel') as HTMLElement | null;
@@ -40,12 +50,22 @@ const historyToolbarEl = document.getElementById('history-toolbar') as HTMLEleme
 const clearHistoryBtn = document.getElementById('clear-history') as HTMLButtonElement | null;
 const historyEmptyEl = document.getElementById('history-empty') as HTMLParagraphElement | null;
 const historyListEl = document.getElementById('history-list') as HTMLOListElement | null;
+const toggleDebugLogsBtn = document.getElementById('toggle-debug-logs') as HTMLButtonElement | null;
+const debugLogsCountEl = document.getElementById('debug-logs-count') as HTMLSpanElement | null;
+const debugLogsPanelEl = document.getElementById('debug-logs-panel') as HTMLElement | null;
+const debugLogsToolbarEl = document.getElementById('debug-logs-toolbar') as HTMLElement | null;
+const copyDebugLogsBtn = document.getElementById('copy-debug-logs') as HTMLButtonElement | null;
+const clearDebugLogsBtn = document.getElementById('clear-debug-logs') as HTMLButtonElement | null;
+const debugLogsEmptyEl = document.getElementById('debug-logs-empty') as HTMLParagraphElement | null;
+const debugLogsListEl = document.getElementById('debug-logs-list') as HTMLOListElement | null;
 const refreshBtn = document.getElementById('refresh-page') as HTMLButtonElement | null;
 const clearBtn = document.getElementById('clear-cache') as HTMLButtonElement | null;
 const statusEl = document.getElementById('status') as HTMLParagraphElement | null;
 
 let siteOrder: SiteId[] = [...DEFAULT_SITE_ORDER];
 let selectedSites = new Set<SiteId>();
+let debugModeEnabled = DEFAULT_DEBUG_MODE_ENABLED;
+let cachedDebugLogs: DebugLogEntry[] = [];
 let isSaving = false;
 let pendingSaveStatus: string | null = null;
 
@@ -408,6 +428,7 @@ function toggleSitesPanel(): void {
   setPanelOpen(toggleSitesBtn, sitesPanelEl, shouldOpen);
   if (shouldOpen) {
     setPanelOpen(toggleHistoryBtn, historyPanelEl, false);
+    setPanelOpen(toggleDebugLogsBtn, debugLogsPanelEl, false);
   }
 }
 
@@ -417,6 +438,17 @@ function toggleHistoryPanel(): void {
   setPanelOpen(toggleHistoryBtn, historyPanelEl, shouldOpen);
   if (shouldOpen) {
     setPanelOpen(toggleSitesBtn, sitesPanelEl, false);
+    setPanelOpen(toggleDebugLogsBtn, debugLogsPanelEl, false);
+  }
+}
+
+function toggleDebugLogsPanel(): void {
+  if (!toggleDebugLogsBtn || !debugLogsPanelEl) return;
+  const shouldOpen = Boolean(debugLogsPanelEl.hidden);
+  setPanelOpen(toggleDebugLogsBtn, debugLogsPanelEl, shouldOpen);
+  if (shouldOpen) {
+    setPanelOpen(toggleSitesBtn, sitesPanelEl, false);
+    setPanelOpen(toggleHistoryBtn, historyPanelEl, false);
   }
 }
 
@@ -605,6 +637,107 @@ async function handleClearHistory(): Promise<void> {
   }
 }
 
+function formatDebugTime(timestamp: number): string {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n: number, len = 2) => String(n).padStart(len, '0');
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
+}
+
+function updateDebugLogsVisibility(): void {
+  const shouldShowToggle = debugModeEnabled || cachedDebugLogs.length > 0;
+  if (toggleDebugLogsBtn) {
+    toggleDebugLogsBtn.hidden = !shouldShowToggle;
+  }
+  if (!shouldShowToggle) {
+    setPanelOpen(toggleDebugLogsBtn, debugLogsPanelEl, false);
+  }
+}
+
+function renderDebugLogs(entries: readonly DebugLogEntry[]): void {
+  cachedDebugLogs = [...entries];
+  if (debugLogsCountEl) {
+    debugLogsCountEl.textContent = String(entries.length);
+  }
+  updateDebugLogsVisibility();
+  if (!debugLogsListEl) return;
+
+  debugLogsListEl.textContent = '';
+
+  const isEmpty = entries.length === 0;
+  if (debugLogsEmptyEl) debugLogsEmptyEl.hidden = !isEmpty;
+  if (debugLogsToolbarEl) debugLogsToolbarEl.hidden = isEmpty;
+
+  if (isEmpty) return;
+
+  const fragment = document.createDocumentFragment();
+  const newestFirst = [...entries].reverse().slice(0, 60);
+
+  for (const entry of newestFirst) {
+    const item = document.createElement('li');
+    item.className = 'popup__debug-item';
+
+    const head = document.createElement('div');
+    head.className = 'popup__debug-head';
+
+    const evSpan = document.createElement('span');
+    evSpan.className = 'popup__debug-event';
+    evSpan.textContent = `[${entry.source}] ${entry.event}`;
+
+    const tsSpan = document.createElement('span');
+    tsSpan.textContent = formatDebugTime(entry.ts);
+
+    head.appendChild(evSpan);
+    head.appendChild(tsSpan);
+    item.appendChild(head);
+
+    if (entry.data && Object.keys(entry.data).length > 0) {
+      const dataEl = document.createElement('div');
+      dataEl.className = 'popup__debug-data';
+      dataEl.textContent = JSON.stringify(entry.data);
+      item.appendChild(dataEl);
+    }
+
+    fragment.appendChild(item);
+  }
+
+  debugLogsListEl.appendChild(fragment);
+}
+
+async function loadDebugLogs(): Promise<void> {
+  try {
+    const entries = await getDebugLogs();
+    renderDebugLogs(entries);
+  } catch {
+    renderDebugLogs([]);
+  }
+}
+
+async function handleCopyDebugLogs(): Promise<void> {
+  if (!copyDebugLogsBtn) return;
+  try {
+    const entries = await getDebugLogs();
+    await navigator.clipboard.writeText(JSON.stringify(entries, null, 2));
+    setStatus(`Скопировано логов: ${entries.length}`);
+  } catch {
+    setStatus('Не удалось скопировать логи');
+  }
+}
+
+async function handleClearDebugLogs(): Promise<void> {
+  if (!clearDebugLogsBtn) return;
+  clearDebugLogsBtn.disabled = true;
+  try {
+    const removed = await clearDebugLogs();
+    renderDebugLogs([]);
+    setStatus(`Логи очищены (удалено: ${removed})`);
+  } catch {
+    setStatus('Не удалось очистить логи');
+  } finally {
+    clearDebugLogsBtn.disabled = false;
+  }
+}
+
 async function loadCacheStats(): Promise<void> {
   if (!cacheCountEl) return;
   try {
@@ -677,11 +810,34 @@ async function loadAutoTrackSetting(): Promise<void> {
   }
 }
 
+async function loadDebugModeSetting(): Promise<void> {
+  try {
+    debugModeEnabled = await getDebugModeEnabled();
+  } catch {
+    debugModeEnabled = DEFAULT_DEBUG_MODE_ENABLED;
+  }
+  if (debugModeToggleEl) {
+    debugModeToggleEl.checked = debugModeEnabled;
+  }
+  updateDebugLogsVisibility();
+}
+
 autoTrackToggleEl?.addEventListener('change', async () => {
   const nextValue = Boolean(autoTrackToggleEl.checked);
   try {
     await setAutoTrackEnabled(nextValue);
     setStatus(nextValue ? 'Автоотметка серий включена' : 'Автоотметка серий выключена');
+  } catch {
+    setStatus('Не удалось сохранить настройку');
+  }
+});
+
+debugModeToggleEl?.addEventListener('change', async () => {
+  const nextValue = Boolean(debugModeToggleEl.checked);
+  try {
+    debugModeEnabled = await setDebugModeEnabled(nextValue);
+    updateDebugLogsVisibility();
+    setStatus(nextValue ? 'Debug-режим включён' : 'Debug-режим выключен');
   } catch {
     setStatus('Не удалось сохранить настройку');
   }
@@ -695,8 +851,20 @@ toggleHistoryBtn?.addEventListener('click', () => {
   toggleHistoryPanel();
 });
 
+toggleDebugLogsBtn?.addEventListener('click', () => {
+  toggleDebugLogsPanel();
+});
+
 clearHistoryBtn?.addEventListener('click', () => {
   void handleClearHistory();
+});
+
+copyDebugLogsBtn?.addEventListener('click', () => {
+  void handleCopyDebugLogs();
+});
+
+clearDebugLogsBtn?.addEventListener('click', () => {
+  void handleClearDebugLogs();
 });
 
 clearBtn?.addEventListener('click', () => {
@@ -712,9 +880,14 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (changes[WATCH_HISTORY_STORAGE_KEY]) {
     void loadWatchHistory();
   }
+  if (changes[DEBUG_LOGS_STORAGE_KEY]) {
+    void loadDebugLogs();
+  }
 });
 
 void loadSiteSettings();
 void loadAutoTrackSetting();
+void loadDebugModeSetting();
 void loadWatchHistory();
+void loadDebugLogs();
 void loadCacheStats();

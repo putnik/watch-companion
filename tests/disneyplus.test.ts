@@ -561,6 +561,7 @@ test('extractDisneyPlusApiMetadata parses Explore v1.x entity pages and DMC play
                   episodeNumber: '1',
                   episodeTitle: 'AKA Ladies Night',
                   releaseDate: '2015-11-20',
+                  durationMs: 3180000,
                 },
               },
             ],
@@ -583,6 +584,7 @@ test('extractDisneyPlusApiMetadata parses Explore v1.x entity pages and DMC play
       episodeNumber: 1,
       title: 'AKA Ladies Night',
       airDate: '2015-11-20',
+      durationSeconds: 3180,
     },
   ]);
 

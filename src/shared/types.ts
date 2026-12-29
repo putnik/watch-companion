@@ -68,6 +68,7 @@ export interface WatchedEpisodeInfo {
   title?: string | null;
   slugTitle?: string | null;
   airDate?: string | null;
+  expectedDurationSeconds?: number | null;
   isSpecial?: boolean;
   url: string;
 }
@@ -144,12 +145,21 @@ export type ExtensionMessage =
       progress: number;
       ended: boolean;
       mediaKey: string;
+      sourceUrl?: string;
     }
-  | { type: 'GET_WATCH_CONTEXT' }
+  | { type: 'GET_WATCH_CONTEXT'; targetUrl?: string }
   | {
       type: 'TRACK_EPISODE_RESULT';
       episode: WatchedEpisodeInfo;
       results: TrackerSyncResult[];
+    }
+  | {
+      type: 'DEBUG_LOG';
+      source: 'player' | 'content' | 'sw';
+      event: string;
+      url?: string;
+      data?: Record<string, unknown>;
+      ts?: number;
     };
 
 export type LookupResponse =

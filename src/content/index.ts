@@ -1,6 +1,9 @@
 import {
+  DEBUG_MODE_STORAGE_KEY,
+  DEFAULT_DEBUG_MODE_ENABLED,
   DEFAULT_ENABLED_SITES,
   SETTINGS_STORAGE_KEY,
+  getDebugModeEnabled,
   getEnabledSites,
   getSitesForHost,
   normalizeEnabledSites,
@@ -57,8 +60,36 @@ let requestSeq = 0;
 let debounceTimer: number | null = null;
 let playCaptureTimer: number | null = null;
 let enabledSitesCache: SiteId[] | null = null;
+let debugEnabled = DEFAULT_DEBUG_MODE_ENABLED;
 let isDisposed = false;
 let domObserver: MutationObserver | null = null;
+
+function emitDebugLog(event: string, data: Record<string, unknown>): void {
+  if (!debugEnabled || isDisposed || !isExtensionContextValid()) return;
+  const ts = Date.now();
+  const url = window.location.pathname;
+  console.debug('[WatchCompanion:content]', event, { url, ...data });
+  try {
+    void chrome.runtime
+      .sendMessage({
+        type: 'DEBUG_LOG',
+        source: 'content',
+        event,
+        url,
+        data,
+        ts,
+      })
+      .catch((err) => {
+        if (isContextInvalidatedError(err) || !isExtensionContextValid()) {
+          teardown();
+        }
+      });
+  } catch (err) {
+    if (isContextInvalidatedError(err) || !isExtensionContextValid()) {
+      teardown();
+    }
+  }
+}
 
 function isExtensionContextValid(): boolean {
   try {
@@ -118,6 +149,18 @@ function handleBridgeMessage(event: MessageEvent): void {
   if (!payload || payload.source !== DISNEYPLUS_BRIDGE_SOURCE) return;
   if (payload.type === 'PLAY_METADATA' && Array.isArray(payload.items)) {
     recordDisneyPlusApiMetadata(payload.items);
+    emitDebugLog('bridge_metadata', {
+      count: payload.items.length,
+      items: payload.items.slice(0, 10).map((it) => ({
+        playId: it.playId,
+        entityId: it.entityId ?? null,
+        seriesTitle: it.seriesTitle ?? null,
+        s: it.seasonNumber ?? null,
+        e: it.episodeNumber ?? null,
+        title: it.title ?? null,
+        dur: it.durationSeconds ?? null,
+      })),
+    });
   }
 }
 
@@ -444,11 +487,13 @@ async function processCurrentPage(forceRefresh = false): Promise<void> {
   const pathname = window.location.pathname;
 
   if (pathname !== lastPathname) {
+    const prevPathname = lastPathname;
     lastPathname = pathname;
     lastProcessedSignature = null;
     lastResultForSignature = null;
     requestSeq++;
     clearWatchCompanionLinks(document);
+    emitDebugLog('route_change', { from: prevPathname, to: pathname });
   }
 
   if (isCrunchyrollHostname(window.location.hostname)) {
@@ -509,6 +554,14 @@ function init(): void {
     return;
   }
 
+  void (async () => {
+    try {
+      debugEnabled = await getDebugModeEnabled();
+    } catch {
+      debugEnabled = DEFAULT_DEBUG_MODE_ENABLED;
+    }
+  })();
+
   void processCurrentPage(false);
 
   domObserver = new MutationObserver((records) => {
@@ -543,6 +596,12 @@ function init(): void {
       return;
     }
     if (areaName !== 'local') return;
+
+    const debugChange = changes[DEBUG_MODE_STORAGE_KEY];
+    if (debugChange) {
+      debugEnabled = Boolean(debugChange.newValue);
+    }
+
     const change = changes[SETTINGS_STORAGE_KEY];
     if (!change) return;
 
@@ -552,7 +611,7 @@ function init(): void {
 
   chrome.runtime.onMessage.addListener(
     (
-      message: { type?: string; results?: TrackerSyncResult[] },
+      message: { type?: string; results?: TrackerSyncResult[]; targetUrl?: string },
       _sender,
       sendResponse,
     ) => {
@@ -571,7 +630,28 @@ function init(): void {
       }
       if (message?.type === 'GET_WATCH_CONTEXT') {
         try {
-          const context = extractCurrentWatchEpisode(document, new URL(window.location.href));
+          const resolvedUrl =
+            typeof message.targetUrl === 'string' && message.targetUrl
+              ? new URL(message.targetUrl, window.location.href)
+              : new URL(window.location.href);
+          const context = extractCurrentWatchEpisode(document, resolvedUrl);
+          emitDebugLog('watch_context', {
+            targetUrl: message.targetUrl ?? null,
+            currentHref: window.location.href,
+            resolvedPathname: resolvedUrl.pathname,
+            found: Boolean(context),
+            ...(context
+              ? {
+                  episodeKey: context.episodeKey,
+                  seriesTitle: context.seriesTitle ?? null,
+                  s: context.seasonNumber ?? null,
+                  e: context.episodeNumber ?? null,
+                  title: context.title ?? null,
+                  expectedDur: context.expectedDurationSeconds ?? null,
+                  seriesIds: context.seriesIds,
+                }
+              : {}),
+          });
           sendResponse({ ok: true, context });
         } catch (err) {
           sendResponse({

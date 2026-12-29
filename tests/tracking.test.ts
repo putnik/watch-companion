@@ -13,6 +13,12 @@ import {
 } from '../src/content/cinemas/crunchyroll-watch.ts';
 import { clearLookupCache, type StorageAreaLike } from '../src/shared/cache.ts';
 import {
+  DEBUG_LOGS_MAX_ENTRIES,
+  appendDebugLogEntry,
+  clearDebugLogs,
+  getDebugLogs,
+} from '../src/shared/debug-log.ts';
+import {
   WATCH_HISTORY_MAX_ENTRIES,
   appendWatchHistoryEntry,
   buildWatchHistoryEntry,
@@ -29,15 +35,19 @@ import {
 import {
   createPlaybackTrackerState,
   evaluatePlaybackProgress,
+  isValidPlaybackCompletionForEpisode,
   resetPlaybackTrackerState,
 } from '../src/shared/playback.ts';
 import {
   DEFAULT_AUTO_TRACK_ENABLED,
+  DEFAULT_DEBUG_MODE_ENABLED,
   getAutoTrackEnabled,
+  getDebugModeEnabled,
   getSitesByRole,
   isCinemaSite,
   isTrackerSite,
   setAutoTrackEnabled,
+  setDebugModeEnabled,
 } from '../src/shared/settings.ts';
 import { EMPTY_LOOKUP_RESULT } from '../src/shared/sparql.ts';
 import type { TrackerEpisode, WatchedEpisodeInfo } from '../src/shared/types.ts';
@@ -541,6 +551,160 @@ test('evaluatePlaybackProgress enforces 90% threshold, ignores short clips/pause
   );
 });
 
+test('evaluatePlaybackProgress resists MSE duration jitter/growth, shifted seekable timelines, and short pre-rolls', () => {
+  const src = 'blob:https://www.disneyplus.com/3bb28ef7-1f80-4a8c-bede-986a899c63fc';
+
+  // 1. Duration jitter on the same blob stream after 90% MUST NOT re-trigger every 10s
+  const jitterState = createPlaybackTrackerState();
+  assert.equal(
+    evaluatePlaybackProgress(
+      jitterState,
+      { currentTime: 1300, duration: 1404.79, paused: false, ended: false, mediaSrc: src },
+      1000,
+    ).shouldReport,
+    true,
+  );
+  // 11 seconds later, duration shifted by 1.3s -> still same stream, MUST NOT report again!
+  assert.equal(
+    evaluatePlaybackProgress(
+      jitterState,
+      { currentTime: 1311, duration: 1406.1, paused: false, ended: false, mediaSrc: src },
+      12_000,
+    ).shouldReport,
+    false,
+  );
+  assert.equal(
+    evaluatePlaybackProgress(
+      jitterState,
+      { currentTime: 1322, duration: 1407.4, paused: false, ended: false, mediaSrc: src },
+      23_000,
+    ).shouldReport,
+    false,
+  );
+
+  // 2. Actively growing MSE duration near the start of an episode MUST NOT falsely trigger 90%
+  const mseState = createPlaybackTrackerState();
+  assert.equal(
+    evaluatePlaybackProgress(
+      mseState,
+      { currentTime: 25, duration: 32, paused: false, ended: false, mediaSrc: src },
+      1000,
+    ).shouldReport,
+    false,
+  );
+  assert.equal(
+    evaluatePlaybackProgress(
+      mseState,
+      { currentTime: 36, duration: 38, paused: false, ended: false, mediaSrc: src },
+      5000,
+    ).shouldReport,
+    false,
+  );
+  assert.equal(
+    evaluatePlaybackProgress(
+      mseState,
+      { currentTime: 44, duration: 46, paused: false, ended: false, mediaSrc: src },
+      11_000,
+    ).shouldReport,
+    false,
+  );
+
+  // 2b. Minor adaptive-streaming duration adjustment (<2%) on a full episode MUST NOT block 90% tracking
+  const minorAdjustState = createPlaybackTrackerState();
+  assert.equal(
+    evaluatePlaybackProgress(
+      minorAdjustState,
+      { currentTime: 1200, duration: 1404.79, paused: false, ended: false, mediaSrc: src },
+      1000,
+    ).shouldReport,
+    false,
+  );
+  assert.equal(
+    evaluatePlaybackProgress(
+      minorAdjustState,
+      { currentTime: 1270, duration: 1408.5, paused: false, ended: false, mediaSrc: src },
+      5000,
+    ).shouldReport,
+    true,
+  );
+
+  // 3. Shifted HLS/DASH seekable timeline (e.g. seekable [86400, 89400]) normalizes progress
+  const shiftedState = createPlaybackTrackerState();
+  const earlyShifted = evaluatePlaybackProgress(
+    shiftedState,
+    {
+      currentTime: 86430,
+      duration: 89400,
+      seekableStart: 86400,
+      seekableEnd: 89400,
+      paused: false,
+      ended: false,
+      mediaSrc: src,
+    },
+    1000,
+  );
+  assert.equal(earlyShifted.shouldReport, false);
+  assert.ok(earlyShifted.progress < 0.02);
+
+  const lateShifted = evaluatePlaybackProgress(
+    shiftedState,
+    {
+      currentTime: 89150,
+      duration: 89400,
+      seekableStart: 86400,
+      seekableEnd: 89400,
+      paused: false,
+      ended: false,
+      mediaSrc: src,
+    },
+    20_000,
+  );
+  assert.equal(lateShifted.shouldReport, true);
+  assert.ok(lateShifted.progress >= 0.9);
+
+  // 4. Expected episode runtime rejects short pre-roll/ad clips (< 3 min) while allowing real MSE periods
+  assert.equal(
+    isValidPlaybackCompletionForEpisode(
+      { expectedDurationSeconds: 3120 },
+      45,
+      45,
+      1,
+      true,
+    ),
+    false,
+  );
+  assert.equal(
+    isValidPlaybackCompletionForEpisode(
+      { expectedDurationSeconds: 3120 },
+      120,
+      130,
+      0.92,
+      false,
+    ),
+    false,
+  );
+  assert.equal(
+    isValidPlaybackCompletionForEpisode(
+      { expectedDurationSeconds: 3300 },
+      1280,
+      1404.79,
+      0.911,
+      false,
+    ),
+    true,
+  );
+  assert.equal(
+    isValidPlaybackCompletionForEpisode(
+      { expectedDurationSeconds: 3120 },
+      2850,
+      3120,
+      0.913,
+      false,
+    ),
+    true,
+  );
+});
+
 test('MyShows tracker and syncWatchedEpisode mark episode 18822836, refresh token on 401, and deduplicate', async () => {
   const tokenStorage = createMemoryStorage();
   const syncStorage = createMemoryStorage();
@@ -871,4 +1035,48 @@ test('watch history stores newest-first entries with nested tracker records, fal
   const removed = await clearWatchHistory(storage);
   assert.equal(removed, WATCH_HISTORY_MAX_ENTRIES);
   assert.deepEqual(await getWatchHistory(storage), []);
+});
+
+test('debug mode defaults to false, persists across cache clear, and debug logs enforce ring-buffer cap', async () => {
+  const storage = createMemoryStorage();
+
+  assert.equal(DEFAULT_DEBUG_MODE_ENABLED, false);
+  assert.equal(await getDebugModeEnabled(storage), false);
+
+  await setDebugModeEnabled(true, storage);
+  assert.equal(await getDebugModeEnabled(storage), true);
+
+  await appendDebugLogEntry(
+    {
+      ts: 1_700_000_000_000,
+      source: 'player',
+      event: 'progress_reported',
+      url: '/play/ep4',
+      data: { t: 1300, d: 1400, progress: 0.93 },
+    },
+    storage,
+  );
+
+  // Debug setting & logs survive Wikidata cache clear
+  await clearLookupCache(storage);
+  assert.equal(await getDebugModeEnabled(storage), true);
+  const loaded = await getDebugLogs(storage);
+  assert.equal(loaded.length, 1);
+  assert.equal(loaded[0]?.event, 'progress_reported');
+  assert.deepEqual(loaded[0]?.data, { t: 1300, d: 1400, progress: 0.93 });
+
+  // Ring buffer keeps newest DEBUG_LOGS_MAX_ENTRIES entries
+  for (let i = 0; i < DEBUG_LOGS_MAX_ENTRIES + 5; i++) {
+    await appendDebugLogEntry(
+      { ts: 1_700_000_000_001 + i, source: 'sw', event: `ev_${i}` },
+      storage,
+    );
+  }
+  const capped = await getDebugLogs(storage);
+  assert.equal(capped.length, DEBUG_LOGS_MAX_ENTRIES);
+  assert.equal(capped[capped.length - 1]?.event, `ev_${DEBUG_LOGS_MAX_ENTRIES + 4}`);
+
+  const cleared = await clearDebugLogs(storage);
+  assert.equal(cleared, DEBUG_LOGS_MAX_ENTRIES);
+  assert.deepEqual(await getDebugLogs(storage), []);
 });

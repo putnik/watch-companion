@@ -534,3 +534,47 @@ body {
   font-size: 11px;
   color: var(--wc-muted);
 }
+
+.popup__sites-toggle[hidden] {
+  display: none;
+}
+
+.popup__debug-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.popup__debug-item {
+  background: var(--wc-bg);
+  border: 1px solid var(--wc-border);
+  border-radius: 5px;
+  padding: 4px 6px;
+  word-break: break-word;
+}
+
+.popup__debug-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--wc-muted);
+}
+
+.popup__debug-event {
+  color: var(--wc-text);
+  font-weight: 600;
+}
+
+.popup__debug-data {
+  margin-top: 2px;
+  color: var(--wc-muted);
+  white-space: pre-wrap;
+}

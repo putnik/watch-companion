@@ -15,10 +15,6 @@
 
       <section class="popup__card" aria-label="Состояние кеша">
         <div class="popup__row">
-          <span class="popup__label">Источник</span>
-          <span class="popup__value">Wikidata QLever</span>
-        </div>
-        <div class="popup__row">
           <span class="popup__label">Кеш (24 ч)</span>
           <span class="popup__value" id="cache-count">Загрузка…</span>
         </div>
@@ -29,6 +25,14 @@
             class="popup__site-checkbox"
             id="auto-track-toggle"
             checked
+          />
+        </label>
+        <label class="popup__row popup__toggle-row" for="debug-mode-toggle">
+          <span class="popup__label">Debug-режим (логи)</span>
+          <input
+            type="checkbox"
+            class="popup__site-checkbox"
+            id="debug-mode-toggle"
           />
         </label>
       </section>
@@ -86,6 +90,39 @@
           </div>
           <p class="popup__history-empty" id="history-empty">Просмотренных серий пока нет</p>
           <ol class="popup__history-list" id="history-list"></ol>
+        </section>
+
+        <button
+          type="button"
+          class="popup__button popup__sites-toggle"
+          id="toggle-debug-logs"
+          aria-expanded="false"
+          aria-controls="debug-logs-panel"
+          hidden
+        >
+          <span>Логи отладки</span>
+          <span class="popup__sites-meta">
+            <span class="popup__sites-count" id="debug-logs-count">0</span>
+            <span class="popup__chevron" aria-hidden="true">▾</span>
+          </span>
+        </button>
+
+        <section
+          class="popup__card popup__history-panel"
+          id="debug-logs-panel"
+          aria-label="Логи отладки"
+          hidden
+        >
+          <div class="popup__history-toolbar" id="debug-logs-toolbar" hidden>
+            <button type="button" class="popup__history-clear" id="copy-debug-logs">
+              Копировать JSON
+            </button>
+            <button type="button" class="popup__history-clear" id="clear-debug-logs">
+              Очистить
+            </button>
+          </div>
+          <p class="popup__history-empty" id="debug-logs-empty">Логов пока нет</p>
+          <ol class="popup__debug-list" id="debug-logs-list"></ol>
         </section>
 
         <button type="button" class="popup__button popup__button--primary" id="refresh-page">

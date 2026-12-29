@@ -5,9 +5,20 @@ import {
   pruneExpiredCache,
   setCachedLookup,
 } from '../shared/cache.ts';
-import { appendWatchHistoryEntry, buildWatchHistoryEntry } from '../shared/history.ts';
-import { WATCH_COMPLETION_THRESHOLD } from '../shared/playback.ts';
-import { getAutoTrackEnabled } from '../shared/settings.ts';
+import {
+  appendDebugLogEntry,
+  type DebugLogEntry,
+} from '../shared/debug-log.ts';
+import {
+  appendWatchHistoryEntry,
+  buildWatchHistoryEntry,
+  getWatchHistory,
+} from '../shared/history.ts';
+import {
+  WATCH_COMPLETION_THRESHOLD,
+  isValidPlaybackCompletionForEpisode,
+} from '../shared/playback.ts';
+import { getAutoTrackEnabled, getDebugModeEnabled } from '../shared/settings.ts';
 import {
   EMPTY_LOOKUP_RESULT,
   buildLookupCacheKey,
@@ -30,9 +41,36 @@ import { syncWatchedEpisode } from './trackers/index.ts';
 
 const PRUNE_ALARM_NAME = 'watchcompanion-prune-cache';
 const PRUNE_PERIOD_MINUTES = 24 * 60;
+const RECENT_HISTORY_DEDUP_WINDOW_MS = 30 * 60 * 1000; // 30 minutes
 
 // Ephemeral deduplication for simultaneous lookups while the SW is awake.
 const inFlightLookups = new Map<string, Promise<WikidataLookupResult>>();
+
+// Serialize debug log appends to avoid lost writes when multiple frames log concurrently.
+let debugLogQueue: Promise<void> = Promise.resolve();
+
+function enqueueDebugLog(entry: DebugLogEntry): void {
+  debugLogQueue = debugLogQueue
+    .then(async () => {
+      const enabled = await getDebugModeEnabled();
+      if (!enabled) return;
+      console.debug('[WatchCompanion:sw]', entry.source, entry.event, entry.data ?? {});
+      await appendDebugLogEntry(entry);
+    })
+    .catch(() => {
+      // Debug logging must never fail extension operations.
+    });
+}
+
+function logSwDebug(event: string, data: Record<string, unknown>, url?: string): void {
+  enqueueDebugLog({
+    ts: Date.now(),
+    source: 'sw',
+    event,
+    ...(url ? { url } : {}),
+    data,
+  });
+}
 
 async function ensurePruneAlarm(): Promise<void> {
   const existing = await chrome.alarms.get(PRUNE_ALARM_NAME);
@@ -125,9 +163,29 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 
 async function handlePlayerProgress(
   tabId: number | undefined,
+  frameId: number | undefined,
+  currentTime: number,
+  duration: number,
   progress: number,
   ended: boolean,
+  mediaKey: string,
+  sourceUrl?: string,
 ): Promise<PlayerProgressResponse> {
+  logSwDebug(
+    'progress_received',
+    {
+      tabId: tabId ?? null,
+      frameId: frameId ?? null,
+      t: Math.round(currentTime * 100) / 100,
+      d: Math.round(duration * 100) / 100,
+      progress: Math.round(progress * 1000) / 1000,
+      ended,
+      mediaKey: mediaKey.slice(0, 80),
+      sourceUrl: sourceUrl ?? null,
+    },
+    sourceUrl,
+  );
+
   if (typeof tabId !== 'number') {
     return { ok: true, handled: false };
   }
@@ -141,18 +199,40 @@ async function handlePlayerProgress(
     try {
       watchContextResp = (await chrome.tabs.sendMessage(
         tabId,
-        { type: 'GET_WATCH_CONTEXT' },
+        { type: 'GET_WATCH_CONTEXT', ...(sourceUrl ? { targetUrl: sourceUrl } : {}) },
         { frameId: 0 },
       )) as WatchContextResponse | undefined;
-    } catch {
+    } catch (err) {
+      logSwDebug('watch_context_error', {
+        tabId,
+        sourceUrl: sourceUrl ?? null,
+        error: err instanceof Error ? err.message : String(err),
+      });
       return { ok: true, handled: false };
     }
 
     if (!watchContextResp?.ok || !watchContextResp.context) {
+      logSwDebug('watch_context_empty', {
+        tabId,
+        sourceUrl: sourceUrl ?? null,
+        ok: watchContextResp?.ok ?? false,
+      });
       return { ok: true, handled: false };
     }
 
     const episode = watchContextResp.context;
+    if (!isValidPlaybackCompletionForEpisode(episode, currentTime, duration, progress, ended)) {
+      logSwDebug('validation_rejected', {
+        episodeKey: episode.episodeKey,
+        t: Math.round(currentTime * 100) / 100,
+        d: Math.round(duration * 100) / 100,
+        progress: Math.round(progress * 1000) / 1000,
+        ended,
+        expectedDurationSeconds: episode.expectedDurationSeconds ?? null,
+      });
+      return { ok: true, handled: false };
+    }
+
     const autoTrackEnabled = await getAutoTrackEnabled();
     let results: TrackerSyncResult[] = [];
 
@@ -173,12 +253,42 @@ async function handlePlayerProgress(
       }
     }
 
+    let historyAppended = false;
     try {
-      const historyEntry = buildWatchHistoryEntry(episode, results);
-      await appendWatchHistoryEntry(historyEntry);
+      const now = Date.now();
+      const recentHistory = await getWatchHistory();
+      const recentlyLogged = recentHistory.some(
+        (entry) =>
+          entry.episodeKey === episode.episodeKey &&
+          now - entry.watchedAt < RECENT_HISTORY_DEDUP_WINDOW_MS,
+      );
+      const hasNewlyMarked = results.some((r) => r.status === 'marked');
+
+      if (!recentlyLogged || hasNewlyMarked) {
+        const historyEntry = buildWatchHistoryEntry(episode, results, now);
+        await appendWatchHistoryEntry(historyEntry);
+        historyAppended = true;
+      }
     } catch (historyErr) {
       console.warn('[WatchCompanion] Failed to persist watch history:', historyErr);
     }
+
+    logSwDebug('sync_completed', {
+      episodeKey: episode.episodeKey,
+      seriesTitle: episode.seriesTitle ?? null,
+      s: episode.seasonNumber ?? null,
+      e: episode.episodeNumber ?? null,
+      title: episode.title ?? null,
+      autoTrackEnabled,
+      historyAppended,
+      results: results.map((r) => ({
+        tracker: r.tracker,
+        status: r.status,
+        episodeLabel: r.episodeLabel ?? null,
+        episodeId: r.episodeId ?? null,
+        error: r.error ?? null,
+      })),
+    });
 
     if (results.length > 0) {
       try {
@@ -221,12 +331,29 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
     (async () => {
       const response = await handlePlayerProgress(
         sender.tab?.id,
+        sender.frameId,
+        Number(message.currentTime ?? 0),
+        Number(message.duration ?? 0),
         Number(message.progress ?? 0),
         Boolean(message.ended),
+        String(message.mediaKey ?? ''),
+        typeof message.sourceUrl === 'string' ? message.sourceUrl : undefined,
       );
       sendResponse(response);
     })();
     return true;
+  }
+
+  if (message.type === 'DEBUG_LOG') {
+    enqueueDebugLog({
+      ts: typeof message.ts === 'number' && Number.isFinite(message.ts) ? message.ts : Date.now(),
+      source: message.source,
+      event: message.event,
+      ...(typeof message.url === 'string' ? { url: message.url } : {}),
+      ...(message.data && typeof message.data === 'object' ? { data: message.data } : {}),
+    });
+    sendResponse({ ok: true });
+    return false;
   }
 
   if (message.type === 'GET_CACHE_STATS') {

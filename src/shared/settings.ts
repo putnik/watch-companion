@@ -42,10 +42,12 @@ export const DEFAULT_ENABLED_SITES: readonly SiteId[] = [
 ];
 
 export const DEFAULT_AUTO_TRACK_ENABLED = true;
+export const DEFAULT_DEBUG_MODE_ENABLED = false;
 
 export const SETTINGS_STORAGE_KEY = 'wc_settings:enabled_sites:v1';
 export const SITE_ORDER_STORAGE_KEY = 'wc_settings:site_order:v1';
 export const AUTO_TRACK_STORAGE_KEY = 'wc_settings:auto_track:v1';
+export const DEBUG_MODE_STORAGE_KEY = 'wc_settings:debug_mode:v1';
 
 export interface SiteSettings {
   enabledSites: SiteId[];
@@ -266,5 +268,22 @@ export async function setAutoTrackEnabled(
 ): Promise<boolean> {
   const value = Boolean(enabled);
   await storage.set({ [AUTO_TRACK_STORAGE_KEY]: value });
+  return value;
+}
+
+export async function getDebugModeEnabled(
+  storage: StorageAreaLike = getDefaultStorage(),
+): Promise<boolean> {
+  const stored = await storage.get(DEBUG_MODE_STORAGE_KEY);
+  const raw = stored[DEBUG_MODE_STORAGE_KEY];
+  return typeof raw === 'boolean' ? raw : DEFAULT_DEBUG_MODE_ENABLED;
+}
+
+export async function setDebugModeEnabled(
+  enabled: boolean,
+  storage: StorageAreaLike = getDefaultStorage(),
+): Promise<boolean> {
+  const value = Boolean(enabled);
+  await storage.set({ [DEBUG_MODE_STORAGE_KEY]: value });
   return value;
 }

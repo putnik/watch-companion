@@ -32,6 +32,7 @@ export interface DisneyPlusPlayMetadata {
   episodeNumber?: number;
   title?: string;
   airDate?: string;
+  durationSeconds?: number;
   isSpecial?: boolean;
   updatedAt?: number;
 }
@@ -176,6 +177,7 @@ function mergePlayMetadata(incoming: DisneyPlusPlayMetadata): void {
     ...(incoming.episodeNumber !== undefined ? { episodeNumber: incoming.episodeNumber } : {}),
     ...(incoming.title ? { title: incoming.title } : {}),
     ...(incoming.airDate ? { airDate: incoming.airDate } : {}),
+    ...(incoming.durationSeconds !== undefined ? { durationSeconds: incoming.durationSeconds } : {}),
     ...(incoming.isSpecial !== undefined ? { isSpecial: incoming.isSpecial } : {}),
     updatedAt: incoming.updatedAt ?? Date.now(),
   };
@@ -394,6 +396,51 @@ function extractReleaseDateFromNode(node: Record<string, unknown>, visuals: Reco
   return undefined;
 }
 
+function parseDurationSecondsValue(raw: unknown, isMillisHint = false): number | undefined {
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+    const seconds = isMillisHint || raw > 36_000 ? Math.round(raw / 1000) : Math.round(raw);
+    if (seconds >= 60 && seconds <= 36_000) return seconds;
+    return undefined;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (/^\d+$/.test(trimmed)) {
+      return parseDurationSecondsValue(Number(trimmed), isMillisHint);
+    }
+    const hmMatch = trimmed.match(/^(?:(\d+)\s*h\s*)?(\d+)\s*m$/i);
+    if (hmMatch) {
+      const hours = hmMatch[1] ? Number(hmMatch[1]) : 0;
+      const mins = Number(hmMatch[2]);
+      const seconds = hours * 3600 + mins * 60;
+      if (seconds >= 60 && seconds <= 36_000) return seconds;
+    }
+  }
+  return undefined;
+}
+
+function extractDurationSecondsFromNode(
+  node: Record<string, unknown>,
+  visuals: Record<string, unknown> | null,
+): number | undefined {
+  const mediaMetadata = asRecord(node.mediaMetadata);
+  const metastringParts = asRecord(visuals?.metastringParts);
+  const runtimeObj = asRecord(metastringParts?.runtime);
+
+  return (
+    parseDurationSecondsValue(node.runtimeMillis, true) ??
+    parseDurationSecondsValue(node.durationMs, true) ??
+    parseDurationSecondsValue(mediaMetadata?.runtimeMillis, true) ??
+    parseDurationSecondsValue(mediaMetadata?.durationMs, true) ??
+    parseDurationSecondsValue(visuals?.durationMs, true) ??
+    parseDurationSecondsValue(visuals?.runtimeMillis, true) ??
+    parseDurationSecondsValue(runtimeObj?.runtimeMs, true) ??
+    parseDurationSecondsValue(runtimeObj?.runtimeMillis, true) ??
+    parseDurationSecondsValue(metastringParts?.runtime, false) ??
+    parseDurationSecondsValue(node.runtimeSeconds, false) ??
+    parseDurationSecondsValue(node.durationSeconds, false)
+  );
+}
+
 function extractSeasonFromContainerLabel(node: Record<string, unknown>, visuals: Record<string, unknown> | null): number | undefined {
   const direct =
     parsePositiveInt(node.seasonNumber) ??
@@ -465,6 +512,7 @@ export function extractDisneyPlusApiMetadata(
       ...(item.episodeNumber !== undefined ? { episodeNumber: item.episodeNumber } : {}),
       ...(item.title ? { title: item.title } : {}),
       ...(item.airDate ? { airDate: item.airDate } : {}),
+      ...(item.durationSeconds !== undefined ? { durationSeconds: item.durationSeconds } : {}),
       ...(item.isSpecial !== undefined ? { isSpecial: item.isSpecial } : {}),
     });
   }
@@ -574,6 +622,7 @@ export function extractDisneyPlusApiMetadata(
       const seasonNumber = rawSeasonNum ?? parsedTitle?.seasonNumber ?? undefined;
       const cleanTitle = parsedTitle?.title ?? rawEpisodeTitle;
       const airDate = extractReleaseDateFromNode(node, visuals);
+      const durationSeconds = extractDurationSecondsFromNode(node, visuals);
 
       recordItem({
         playId: resolvedPlayId,
@@ -584,6 +633,7 @@ export function extractDisneyPlusApiMetadata(
         ...(episodeNumber !== undefined ? { episodeNumber } : {}),
         ...(cleanTitle ? { title: cleanTitle } : {}),
         ...(airDate ? { airDate } : {}),
+        ...(durationSeconds !== undefined ? { durationSeconds } : {}),
         ...(parsedTitle?.isSpecial ? { isSpecial: true } : {}),
       });
     }
@@ -678,12 +728,31 @@ function extractSeriesEntityFromDomDeep(
   return null;
 }
 
+function extractOverlayHeadingFallbackDeep(roots: readonly ParentNode[]): string | null {
+  const pattern = /^(?:Season|Сезон|S|С)\s*\d+\s*[:\s·•\-–—]+\s*(?:Episode|Ep\.?|E|Серия|Эпизод|Э)\s*\d+\b/i;
+  for (const root of roots) {
+    if (typeof root.querySelectorAll !== 'function') continue;
+    const nodes = root.querySelectorAll('h1, h2, h3, p, span, div');
+    for (const el of Array.from(nodes)) {
+      if (el.children && el.children.length > 1) continue;
+      const text = el.textContent?.replace(/\s+/g, ' ').trim();
+      if (!text || text.length > 140) continue;
+      if (pattern.test(text)) {
+        return text;
+      }
+    }
+  }
+  return null;
+}
+
 function extractPlayDomSnapshot(doc: Document, url: URL): DomPlaySnapshot {
   const roots = collectDocumentRoots(doc);
   const domSeries = extractSeriesEntityFromDomDeep(roots, url.toString());
 
   const rawTitleField = queryFirstTextDeep(roots, TITLE_FIELD_SELECTORS);
-  const rawSubtitleField = queryFirstTextDeep(roots, SUBTITLE_FIELD_SELECTORS);
+  const rawSubtitleField =
+    queryFirstTextDeep(roots, SUBTITLE_FIELD_SELECTORS) ??
+    extractOverlayHeadingFallbackDeep(roots);
   const cleanedDocTitle = cleanDisneyPlusDocumentTitle(doc.title ?? '');
 
   // If title-field itself contains S1:E1 format (unusual), parse it; otherwise treat as seriesTitle.
@@ -775,7 +844,14 @@ export function extractDisneyPlusWatchEpisode(
     return null;
   }
 
-  const domSnapshot = captureDisneyPlusPlayDomSnapshot(doc, url);
+  const isCurrentBrowserUrl =
+    typeof window === 'undefined' ||
+    !window.location?.pathname ||
+    window.location.pathname.toLowerCase() === url.pathname.toLowerCase();
+
+  const domSnapshot = isCurrentBrowserUrl
+    ? captureDisneyPlusPlayDomSnapshot(doc, url)
+    : (domSnapshotCache.get(parsedPlay.playId) ?? null);
   const apiMeta = playMetadataCache.get(parsedPlay.playId);
 
   const resolvedSeriesTitle = domSnapshot?.seriesTitle ?? apiMeta?.seriesTitle ?? null;
@@ -801,6 +877,7 @@ export function extractDisneyPlusWatchEpisode(
   const episodeNumber = domSnapshot?.episodeNumber ?? apiMeta?.episodeNumber ?? null;
   const title = domSnapshot?.title ?? apiMeta?.title ?? null;
   const airDate = domSnapshot?.airDate ?? apiMeta?.airDate ?? null;
+  const expectedDurationSeconds = apiMeta?.durationSeconds ?? null;
   const isSpecial = Boolean(domSnapshot?.isSpecial || apiMeta?.isSpecial);
 
   return {
@@ -813,6 +890,7 @@ export function extractDisneyPlusWatchEpisode(
     title,
     slugTitle: null,
     airDate,
+    ...(expectedDurationSeconds !== null ? { expectedDurationSeconds } : {}),
     isSpecial,
     url: url.toString(),
   };
