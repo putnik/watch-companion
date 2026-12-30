@@ -1,4 +1,4 @@
-export const WATCH_COMPLETION_THRESHOLD = 0.9;
+export const WATCH_COMPLETION_THRESHOLD = 0.85;
 export const WATCH_RESET_THRESHOLD = 0.5;
 export const MIN_EPISODE_DURATION_SECONDS = 30;
 export const PROGRESS_REPORT_COOLDOWN_MS = 10_000;
@@ -139,7 +139,7 @@ export function evaluatePlaybackProgress(
   }
 
   // If playback jumped back to the first half (e.g., new episode started in reused <video>),
-  // allow the next 90% crossing to report again.
+  // allow the next 85% crossing to report again.
   if (progress < WATCH_RESET_THRESHOLD) {
     state.reportedMediaKey = null;
     return {
@@ -174,7 +174,7 @@ export function evaluatePlaybackProgress(
     };
   }
 
-  // Do not trigger a non-ended 90% report while MSE duration is actively expanding.
+  // Do not trigger a non-ended 85% report while MSE duration is actively expanding.
   if (
     !ended &&
     state.lastDurationGrowthAt > 0 &&

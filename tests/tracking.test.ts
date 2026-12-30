@@ -456,7 +456,7 @@ test('parseCrunchyrollWatchPath and extractCrunchyrollWatchEpisode parse DOM and
   });
 });
 
-test('evaluatePlaybackProgress enforces 90% threshold, ignores short clips/paused, deduplicates, and resets on next episode', () => {
+test('evaluatePlaybackProgress enforces 85% threshold, ignores short clips/paused, deduplicates, and resets on next episode', () => {
   const state = createPlaybackTrackerState();
   const src = 'blob:https://static.crunchyroll.com/ep9';
 
@@ -470,34 +470,34 @@ test('evaluatePlaybackProgress enforces 90% threshold, ignores short clips/pause
     false,
   );
 
-  // Below 90% (e.g. 85%) does not report
+  // Below 85% (e.g. 80%) does not report
   assert.equal(
     evaluatePlaybackProgress(
       state,
-      { currentTime: 1224, duration: 1440, paused: false, ended: false, mediaSrc: src },
+      { currentTime: 1152, duration: 1440, paused: false, ended: false, mediaSrc: src },
       2000,
     ).shouldReport,
     false,
   );
 
-  // At 90% while paused does not report until playing or ended
+  // At 85% while paused does not report until playing or ended
   assert.equal(
     evaluatePlaybackProgress(
       state,
-      { currentTime: 1300, duration: 1440, paused: true, ended: false, mediaSrc: src },
+      { currentTime: 1224, duration: 1440, paused: true, ended: false, mediaSrc: src },
       3000,
     ).shouldReport,
     false,
   );
 
-  // Crossing 90% while playing reports once
+  // Crossing 85% while playing reports once
   const trigger = evaluatePlaybackProgress(
     state,
-    { currentTime: 1296, duration: 1440, paused: false, ended: false, mediaSrc: src },
+    { currentTime: 1224, duration: 1440, paused: false, ended: false, mediaSrc: src },
     4000,
   );
   assert.equal(trigger.shouldReport, true);
-  assert.equal(trigger.progress, 0.9);
+  assert.equal(trigger.progress, 0.85);
 
   // Subsequent ticks at 95% and ended for same media do not double-report
   assert.equal(
@@ -558,7 +558,7 @@ test('evaluatePlaybackProgress enforces 90% threshold, ignores short clips/pause
 test('evaluatePlaybackProgress resists MSE duration jitter/growth, shifted seekable timelines, and short pre-rolls', () => {
   const src = 'blob:https://www.disneyplus.com/3bb28ef7-1f80-4a8c-bede-986a899c63fc';
 
-  // 1. Duration jitter on the same blob stream after 90% MUST NOT re-trigger every 10s
+  // 1. Duration jitter on the same blob stream after 85% MUST NOT re-trigger every 10s
   const jitterState = createPlaybackTrackerState();
   assert.equal(
     evaluatePlaybackProgress(
@@ -586,7 +586,7 @@ test('evaluatePlaybackProgress resists MSE duration jitter/growth, shifted seeka
     false,
   );
 
-  // 2. Actively growing MSE duration near the start of an episode MUST NOT falsely trigger 90%
+  // 2. Actively growing MSE duration near the start of an episode MUST NOT falsely trigger 85%
   const mseState = createPlaybackTrackerState();
   assert.equal(
     evaluatePlaybackProgress(
@@ -613,12 +613,12 @@ test('evaluatePlaybackProgress resists MSE duration jitter/growth, shifted seeka
     false,
   );
 
-  // 2b. Minor adaptive-streaming duration adjustment (<2%) on a full episode MUST NOT block 90% tracking
+  // 2b. Minor adaptive-streaming duration adjustment (<2%) on a full episode MUST NOT block 85% tracking
   const minorAdjustState = createPlaybackTrackerState();
   assert.equal(
     evaluatePlaybackProgress(
       minorAdjustState,
-      { currentTime: 1200, duration: 1404.79, paused: false, ended: false, mediaSrc: src },
+      { currentTime: 1100, duration: 1404.79, paused: false, ended: false, mediaSrc: src },
       1000,
     ).shouldReport,
     false,
@@ -626,7 +626,7 @@ test('evaluatePlaybackProgress resists MSE duration jitter/growth, shifted seeka
   assert.equal(
     evaluatePlaybackProgress(
       minorAdjustState,
-      { currentTime: 1270, duration: 1408.5, paused: false, ended: false, mediaSrc: src },
+      { currentTime: 1210, duration: 1408.5, paused: false, ended: false, mediaSrc: src },
       5000,
     ).shouldReport,
     true,
@@ -664,7 +664,7 @@ test('evaluatePlaybackProgress resists MSE duration jitter/growth, shifted seeka
     20_000,
   );
   assert.equal(lateShifted.shouldReport, true);
-  assert.ok(lateShifted.progress >= 0.9);
+  assert.ok(lateShifted.progress >= 0.85);
 
   // 4. Expected episode runtime rejects short pre-roll/ad clips (< 3 min) while allowing real MSE periods
   assert.equal(
@@ -693,6 +693,26 @@ test('evaluatePlaybackProgress resists MSE duration jitter/growth, shifted seeka
       1280,
       1404.79,
       0.911,
+      false,
+    ),
+    true,
+  );
+  assert.equal(
+    isValidPlaybackCompletionForEpisode(
+      { expectedDurationSeconds: 3120 },
+      2620,
+      3120,
+      0.84,
+      false,
+    ),
+    false,
+  );
+  assert.equal(
+    isValidPlaybackCompletionForEpisode(
+      { expectedDurationSeconds: 3120 },
+      2652,
+      3120,
+      0.85,
       false,
     ),
     true,

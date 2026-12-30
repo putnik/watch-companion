@@ -27,7 +27,7 @@ A Chrome extension (Manifest V3) that connects movie and TV show pages across on
 
 - **Cross-links via Wikidata**: looks up external identifiers through QLever (`query-next.wikidata.org`) with 24-hour caching and parent/part relation traversal (`P361`, `P179`).
 - **Customizable sites**: toggle supported sites on/off and reorder links on the extension settings page (accessible via the gear button in the popup).
-- **Automatic watch tracking**: when playback reaches ≥ 90% (or finishes) on a supported online cinema, the item is recorded in watch history and automatically marked as watched on MyShows (when signed in).
+- **Automatic watch tracking**: when playback reaches ≥ 85% (or finishes) on a supported online cinema, the item is recorded in watch history and automatically marked as watched on MyShows (when signed in).
 - **Debug mode**: optional tracking log collection with JSON export on the settings page.
 
 ## Build & Installation

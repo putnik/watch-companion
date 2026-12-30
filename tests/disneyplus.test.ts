@@ -659,7 +659,7 @@ test('extractDisneyPlusWatchEpisode reads Shadow DOM, caches snapshot, guards br
   // Snapshot captured early while overlay was visible
   captureDisneyPlusPlayDomSnapshot(playDocVisibleOverlay, playUrl);
 
-  // Later at 90%, overlay is hidden/unmounted -> cached snapshot still provides S1:E1 + title!
+  // Later at 85%, overlay is hidden/unmounted -> cached snapshot still provides S1:E1 + title!
   const playDocEmptyOverlay = {
     title: 'Watch Jessica Jones | Disney+',
     querySelectorAll: () => [],

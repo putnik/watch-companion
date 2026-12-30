@@ -885,7 +885,7 @@ test('Plex movie watch tracking supports watch.plex.tv and app.plex.tv playback 
 
   // Rejects short trailer/ad (< 3 min) when movie is 105 min
   assert.equal(isValidPlaybackCompletionForEpisode(watchEpisode, 90, 95, 0.95, true), false);
-  // Accepts actual movie completion (>= 90%)
+  // Accepts actual movie completion (>= 85%)
   assert.equal(isValidPlaybackCompletionForEpisode(watchEpisode, 5900, 6348, 0.93, false), true);
 
   // Step 3: Playback on app.plex.tv movie VOD URL resolves movie context
