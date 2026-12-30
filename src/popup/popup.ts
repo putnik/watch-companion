@@ -789,7 +789,7 @@ async function handleRefreshPage(): Promise<void> {
     setStatus('Страница обновлена');
     await loadCacheStats();
   } catch {
-    setStatus('Откройте страницу сериала на MyShows.me, Crunchyroll или Disney+');
+    setStatus('Откройте поддерживаемую страницу на MyShows.me, Crunchyroll, Disney+ или IMDb');
   } finally {
     refreshBtn.disabled = false;
   }

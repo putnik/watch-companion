@@ -37,6 +37,12 @@ import {
   parseDisneyPlusPath,
 } from './disneyplus.ts';
 import {
+  extractImdbPageContext,
+  findImdbInjectionTarget,
+  isImdbHostname,
+  parseImdbPath,
+} from './imdb.ts';
+import {
   extractMyShowsPageContext,
   findMyShowsTabsTarget,
   parseMyShowsPath,
@@ -46,9 +52,11 @@ import {
   clearWatchCompanionLinks,
   hasRenderedCrunchyrollSignature,
   hasRenderedDisneyPlusSignature,
+  hasRenderedImdbSignature,
   hasRenderedSignature,
   renderCrunchyrollWatchCompanionLinks,
   renderDisneyPlusWatchCompanionLinks,
+  renderImdbWatchCompanionLinks,
   renderWatchCompanionLinks,
   wasRemovedByWatchCompanion,
 } from './ui.ts';
@@ -478,6 +486,82 @@ async function processDisneyPlusPage(pathname: string, forceRefresh: boolean): P
   });
 }
 
+async function processImdbPage(pathname: string, forceRefresh: boolean): Promise<void> {
+  if (!parseImdbPath(pathname)) {
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const enabledSites = await ensureEnabledSites();
+  if (!enabledSites || isDisposed || window.location.pathname !== pathname) {
+    return;
+  }
+
+  const hostSites = getSitesForHost(enabledSites, 'imdb');
+  if (hostSites.length === 0) {
+    requestSeq++;
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const context = extractImdbPageContext(document, pathname, enabledSites);
+  if (!context) {
+    return;
+  }
+
+  if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
+    if (!hasRenderedImdbSignature(context.target, context.signature)) {
+      renderImdbWatchCompanionLinks(context.target, lastResultForSignature, {
+        isAnime: context.isAnime,
+        searchTitle: context.searchTitle,
+        signature: context.signature,
+        enabledSites,
+        currentId: context.imdbId,
+      });
+    }
+    return;
+  }
+
+  const token = ++requestSeq;
+  lastProcessedSignature = context.signature;
+  lastResultForSignature = null;
+
+  const response = await requestLookup(context.ids, forceRefresh);
+
+  if (token !== requestSeq) {
+    return;
+  }
+
+  if (!response || !response.ok) {
+    lastProcessedSignature = null;
+    return;
+  }
+
+  if (window.location.pathname !== pathname) {
+    return;
+  }
+
+  const activeTarget =
+    findImdbInjectionTarget(document) ??
+    (context.target.element.isConnected ? context.target : null);
+  if (!activeTarget) {
+    return;
+  }
+
+  lastResultForSignature = response.data;
+  renderImdbWatchCompanionLinks(activeTarget, response.data, {
+    isAnime: context.isAnime,
+    searchTitle: context.searchTitle,
+    signature: context.signature,
+    enabledSites,
+    currentId: context.imdbId,
+  });
+}
+
 async function processCurrentPage(forceRefresh = false): Promise<void> {
   if (isDisposed || !isExtensionContextValid()) {
     teardown();
@@ -500,6 +584,8 @@ async function processCurrentPage(forceRefresh = false): Promise<void> {
     await processCrunchyrollPage(pathname, forceRefresh);
   } else if (isDisneyPlusHostname(window.location.hostname)) {
     await processDisneyPlusPage(pathname, forceRefresh);
+  } else if (isImdbHostname(window.location.hostname)) {
+    await processImdbPage(pathname, forceRefresh);
   } else {
     await processMyShowsPage(pathname, forceRefresh);
   }

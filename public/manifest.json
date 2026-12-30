@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "WatchCompanion — MyShows, Crunchyroll, Disney+ & Wikidata",
+  "name": "WatchCompanion — MyShows, Crunchyroll, Disney+, IMDb & Wikidata",
   "version": "1.0.0",
-  "description": "Показывает на страницах MyShows.me, Crunchyroll и Disney+ ссылки между сервисами через Wikidata и автоматически отмечает просмотренные эпизоды в трекерах.",
+  "description": "Показывает на страницах MyShows.me, Crunchyroll, Disney+ и IMDb ссылки между сервисами через Wikidata и автоматически отмечает просмотренные эпизоды в трекерах.",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
@@ -46,7 +46,10 @@
         "https://www.crunchyroll.com/*",
         "https://crunchyroll.com/*",
         "https://www.disneyplus.com/*",
-        "https://disneyplus.com/*"
+        "https://disneyplus.com/*",
+        "https://www.imdb.com/*",
+        "https://imdb.com/*",
+        "https://m.imdb.com/*"
       ],
       "js": ["content.js"],
       "css": ["content.css"],

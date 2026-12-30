@@ -30,13 +30,15 @@
 
 .dark-mode .watchcompanion-kp-icon--light,
 .watchcompanion-cr-provider .watchcompanion-kp-icon--light,
-.watchcompanion-dp-provider .watchcompanion-kp-icon--light {
+.watchcompanion-dp-provider .watchcompanion-kp-icon--light,
+.watchcompanion-imdb-provider .watchcompanion-kp-icon--light {
   display: none;
 }
 
 .dark-mode .watchcompanion-kp-icon--dark,
 .watchcompanion-cr-provider .watchcompanion-kp-icon--dark,
-.watchcompanion-dp-provider .watchcompanion-kp-icon--dark {
+.watchcompanion-dp-provider .watchcompanion-kp-icon--dark,
+.watchcompanion-imdb-provider .watchcompanion-kp-icon--dark {
   display: inline;
 }
 
@@ -184,6 +186,7 @@
 }
 
 .watchcompanion-cr-provider .watchcompanion-provider__icon--disneyplus,
+.watchcompanion-imdb-provider .watchcompanion-provider__icon--disneyplus,
 .dark-mode .watchcompanion-provider__icon--disneyplus {
   filter: brightness(1.45);
 }
@@ -266,6 +269,75 @@
   filter: grayscale(1) brightness(1.5);
   opacity: 0.85;
   border-color: rgba(249, 249, 249, 0.35);
+}
+
+.watchcompanion-imdb-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+.watchcompanion-imdb-links--inline {
+  margin-left: 8px;
+  align-self: center;
+}
+
+.watchcompanion-imdb-links--block {
+  display: flex;
+  width: 100%;
+  margin-top: 8px;
+  margin-bottom: 12px;
+}
+
+.watchcompanion-imdb-provider {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-sizing: border-box;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    filter 0.15s ease;
+}
+
+.watchcompanion-imdb-provider:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: #f5c518;
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.watchcompanion-imdb-provider:focus-visible {
+  outline: 2px solid #f5c518;
+  outline-offset: 2px;
+}
+
+.watchcompanion-imdb-provider .watchcompanion-provider__icon--wikidata {
+  width: 24px;
+  height: 16px;
+  filter: brightness(1.2);
+}
+
+.watchcompanion-imdb-provider.watchcompanion-provider--missing {
+  filter: grayscale(1) brightness(1.35);
+  opacity: 0.5;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.watchcompanion-imdb-provider.watchcompanion-provider--missing:hover {
+  filter: grayscale(1) brightness(1.5);
+  opacity: 0.85;
+  border-color: rgba(255, 255, 255, 0.35);
 }
 
 .watchcompanion-toast {
