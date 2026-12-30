@@ -7,134 +7,83 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <main class="popup">
+    <div class="popup">
       <header class="popup__header">
-        <img src="../icons/icon-48.png" width="24" height="24" alt="" class="popup__logo" />
-        <h1 class="popup__title">WatchCompanion</h1>
+        <div class="popup__brand">
+          <img src="../icons/icon-48.png" width="24" height="24" alt="" class="popup__logo" />
+          <h1 class="popup__title">WatchCompanion</h1>
+        </div>
+        <div class="popup__header-actions">
+          <button
+            type="button"
+            class="popup__icon-button"
+            id="refresh-page"
+            aria-label="Обновить текущую страницу"
+            title="Обновить текущую страницу"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <path d="M21 3v6h-6" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="popup__icon-button"
+            id="open-settings"
+            aria-label="Настройки"
+            title="Настройки"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="3.2" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
+              />
+            </svg>
+          </button>
+        </div>
       </header>
 
-      <section class="popup__card" aria-label="Состояние кеша">
-        <div class="popup__row">
-          <span class="popup__label">Кеш (24 ч)</span>
-          <span class="popup__value" id="cache-count">Загрузка…</span>
-        </div>
-        <label class="popup__row popup__toggle-row" for="auto-track-toggle">
-          <span class="popup__label">Автоотметка серий (≥ 90%)</span>
-          <input
-            type="checkbox"
-            class="popup__site-checkbox"
-            id="auto-track-toggle"
-            checked
-          />
-        </label>
-        <label class="popup__row popup__toggle-row" for="debug-mode-toggle">
-          <span class="popup__label">Debug-режим (логи)</span>
-          <input
-            type="checkbox"
-            class="popup__site-checkbox"
-            id="debug-mode-toggle"
-          />
-        </label>
-      </section>
-
-      <div class="popup__actions">
-        <button
-          type="button"
-          class="popup__button popup__sites-toggle"
-          id="toggle-sites"
-          aria-expanded="false"
-          aria-controls="sites-panel"
-        >
-          <span>Выбор сайтов</span>
-          <span class="popup__sites-meta">
-            <span class="popup__sites-count" id="sites-count">5 / 10</span>
-            <span class="popup__chevron" aria-hidden="true">▾</span>
-          </span>
-        </button>
-
-        <section
-          class="popup__card popup__sites-panel"
-          id="sites-panel"
-          aria-label="Сайты и порядок отображения ссылок"
-          hidden
-        >
-          <p class="popup__sites-hint">Перетащите или используйте ↑↓ для порядка</p>
-          <ol class="popup__sites-list" id="sites-list"></ol>
-        </section>
-
-        <button
-          type="button"
-          class="popup__button popup__sites-toggle"
-          id="toggle-history"
-          aria-expanded="false"
-          aria-controls="history-panel"
-        >
-          <span>История просмотров</span>
-          <span class="popup__sites-meta">
-            <span class="popup__sites-count" id="history-count">0</span>
-            <span class="popup__chevron" aria-hidden="true">▾</span>
-          </span>
-        </button>
-
-        <section
-          class="popup__card popup__history-panel"
-          id="history-panel"
-          aria-label="История просмотренных серий"
-          hidden
-        >
-          <div class="popup__history-toolbar" id="history-toolbar" hidden>
-            <span class="popup__history-hint">Клик открывает серию или сериал</span>
-            <button type="button" class="popup__history-clear" id="clear-history">
+      <main class="popup__main">
+        <section class="popup__card popup__history-panel" id="history-panel">
+          <div class="popup__history-header">
+            <div class="popup__history-title-group">
+              <h2 class="popup__section-title">История просмотров</h2>
+              <span class="popup__history-count" id="history-count">0</span>
+            </div>
+            <button type="button" class="popup__history-clear" id="clear-history" hidden>
               Очистить
             </button>
           </div>
+          <p class="popup__history-hint" id="history-hint" hidden>
+            Клик открывает серию или сериал
+          </p>
           <p class="popup__history-empty" id="history-empty">Просмотренных серий пока нет</p>
           <ol class="popup__history-list" id="history-list"></ol>
         </section>
 
-        <button
-          type="button"
-          class="popup__button popup__sites-toggle"
-          id="toggle-debug-logs"
-          aria-expanded="false"
-          aria-controls="debug-logs-panel"
-          hidden
-        >
-          <span>Логи отладки</span>
-          <span class="popup__sites-meta">
-            <span class="popup__sites-count" id="debug-logs-count">0</span>
-            <span class="popup__chevron" aria-hidden="true">▾</span>
-          </span>
-        </button>
-
-        <section
-          class="popup__card popup__history-panel"
-          id="debug-logs-panel"
-          aria-label="Логи отладки"
-          hidden
-        >
-          <div class="popup__history-toolbar" id="debug-logs-toolbar" hidden>
-            <button type="button" class="popup__history-clear" id="copy-debug-logs">
-              Копировать JSON
-            </button>
-            <button type="button" class="popup__history-clear" id="clear-debug-logs">
-              Очистить
-            </button>
-          </div>
-          <p class="popup__history-empty" id="debug-logs-empty">Логов пока нет</p>
-          <ol class="popup__debug-list" id="debug-logs-list"></ol>
-        </section>
-
-        <button type="button" class="popup__button popup__button--primary" id="refresh-page">
-          Обновить текущую страницу
-        </button>
-        <button type="button" class="popup__button" id="clear-cache">
-          Очистить кеш
-        </button>
-      </div>
-
-      <p class="popup__status" id="status" role="status" aria-live="polite"></p>
-    </main>
+        <p class="popup__status" id="status" role="status" aria-live="polite"></p>
+      </main>
+    </div>
     <script src="popup.js"></script>
   </body>
 </html>

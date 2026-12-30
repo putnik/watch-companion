@@ -52,6 +52,12 @@ const entryConfigs = [
     outfile: path.join(distDir, 'popup/popup.js'),
     format: 'iife',
   },
+  {
+    ...sharedOptions,
+    entryPoints: [path.join(rootDir, 'src/options/options.ts')],
+    outfile: path.join(distDir, 'options/options.js'),
+    format: 'iife',
+  },
 ];
 
 async function build() {
