@@ -584,6 +584,20 @@ test('buildTraktLinkDescriptors excludes Trakt, handles P8013 Wikidata state, an
     [
       { kind: 'wikidata', isMissing: false },
       { kind: 'myshows', isMissing: false },
+    ],
+  );
+
+  const defaultsWithMissing = buildTraktLinkDescriptors(fullResult, {
+    isAnime: false,
+    searchTitle: 'Соколиный Глаз',
+    currentId: 'shows/hawkeye-2021',
+    showMissingLinks: true,
+  });
+  assert.deepEqual(
+    defaultsWithMissing.map((l) => ({ kind: l.kind, isMissing: l.isMissing })),
+    [
+      { kind: 'wikidata', isMissing: false },
+      { kind: 'myshows', isMissing: false },
       { kind: 'disneyplus', isMissing: true },
       { kind: 'okko', isMissing: true },
       { kind: 'plex', isMissing: true },

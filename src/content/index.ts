@@ -2,9 +2,12 @@ import {
   DEBUG_MODE_STORAGE_KEY,
   DEFAULT_DEBUG_MODE_ENABLED,
   DEFAULT_ENABLED_SITES,
+  DEFAULT_SHOW_MISSING_LINKS,
   SETTINGS_STORAGE_KEY,
+  SHOW_MISSING_LINKS_STORAGE_KEY,
   getDebugModeEnabled,
   getEnabledSites,
+  getShowMissingLinks,
   getSitesForHost,
   normalizeEnabledSites,
   type SiteId,
@@ -133,6 +136,7 @@ let requestSeq = 0;
 let debounceTimer: number | null = null;
 let playCaptureTimer: number | null = null;
 let enabledSitesCache: SiteId[] | null = null;
+let showMissingLinksCache: boolean | null = null;
 let debugEnabled = DEFAULT_DEBUG_MODE_ENABLED;
 let isDisposed = false;
 let domObserver: MutationObserver | null = null;
@@ -343,6 +347,30 @@ async function ensureEnabledSites(): Promise<SiteId[] | null> {
   return enabledSitesCache;
 }
 
+async function ensureShowMissingLinks(): Promise<boolean | null> {
+  if (isDisposed || !isExtensionContextValid()) {
+    teardown();
+    return null;
+  }
+  if (showMissingLinksCache !== null) {
+    return showMissingLinksCache;
+  }
+  try {
+    showMissingLinksCache = await getShowMissingLinks();
+  } catch (err) {
+    if (isContextInvalidatedError(err) || !isExtensionContextValid()) {
+      teardown();
+      return null;
+    }
+    showMissingLinksCache = DEFAULT_SHOW_MISSING_LINKS;
+  }
+  return showMissingLinksCache;
+}
+
+function withRenderSignature(baseSignature: string, showMissingLinks: boolean): string {
+  return `${baseSignature}|missing=${showMissingLinks ? '1' : '0'}`;
+}
+
 async function requestLookup(
   ids: ExternalIds,
   forceRefresh = false,
@@ -376,8 +404,11 @@ async function processMyShowsPage(pathname: string, forceRefresh: boolean): Prom
     return;
   }
 
-  const enabledSites = await ensureEnabledSites();
-  if (!enabledSites || isDisposed || window.location.pathname !== pathname) {
+  const [enabledSites, showMissingLinks] = await Promise.all([
+    ensureEnabledSites(),
+    ensureShowMissingLinks(),
+  ]);
+  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
     return;
   }
 
@@ -395,14 +426,17 @@ async function processMyShowsPage(pathname: string, forceRefresh: boolean): Prom
     return;
   }
 
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
-    if (!hasRenderedSignature(context.target, context.signature)) {
+    if (!hasRenderedSignature(context.target, renderSignature)) {
       renderWatchCompanionLinks(context.target, lastResultForSignature, {
         isAnime: context.isAnime,
         searchTitle: context.searchTitle,
-        signature: context.signature,
+        signature: renderSignature,
         enabledSites,
         currentId: context.ids.myshowsId,
+        showMissingLinks,
       });
     }
     return;
@@ -442,9 +476,10 @@ async function processMyShowsPage(pathname: string, forceRefresh: boolean): Prom
   renderWatchCompanionLinks(activeTarget, response.data, {
     isAnime: context.isAnime,
     searchTitle: context.searchTitle,
-    signature: context.signature,
+    signature: renderSignature,
     enabledSites,
     currentId: context.ids.myshowsId,
+    showMissingLinks,
   });
 }
 
@@ -456,8 +491,11 @@ async function processCrunchyrollPage(pathname: string, forceRefresh: boolean): 
     return;
   }
 
-  const enabledSites = await ensureEnabledSites();
-  if (!enabledSites || isDisposed || window.location.pathname !== pathname) {
+  const [enabledSites, showMissingLinks] = await Promise.all([
+    ensureEnabledSites(),
+    ensureShowMissingLinks(),
+  ]);
+  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
     return;
   }
 
@@ -475,13 +513,16 @@ async function processCrunchyrollPage(pathname: string, forceRefresh: boolean): 
     return;
   }
 
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
-    if (!hasRenderedCrunchyrollSignature(context.target, context.signature)) {
+    if (!hasRenderedCrunchyrollSignature(context.target, renderSignature)) {
       renderCrunchyrollWatchCompanionLinks(context.target, lastResultForSignature, {
         searchTitle: context.searchTitle,
-        signature: context.signature,
+        signature: renderSignature,
         enabledSites,
         currentId: context.seriesId,
+        showMissingLinks,
       });
     }
     return;
@@ -516,9 +557,10 @@ async function processCrunchyrollPage(pathname: string, forceRefresh: boolean): 
   lastResultForSignature = response.data;
   renderCrunchyrollWatchCompanionLinks(activeTarget, response.data, {
     searchTitle: context.searchTitle,
-    signature: context.signature,
+    signature: renderSignature,
     enabledSites,
     currentId: context.seriesId,
+    showMissingLinks,
   });
 }
 
@@ -541,8 +583,11 @@ async function processDisneyPlusPage(pathname: string, forceRefresh: boolean): P
     return;
   }
 
-  const enabledSites = await ensureEnabledSites();
-  if (!enabledSites || isDisposed || window.location.pathname !== pathname) {
+  const [enabledSites, showMissingLinks] = await Promise.all([
+    ensureEnabledSites(),
+    ensureShowMissingLinks(),
+  ]);
+  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
     return;
   }
 
@@ -569,14 +614,17 @@ async function processDisneyPlusPage(pathname: string, forceRefresh: boolean): P
     return;
   }
 
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
-    if (!hasRenderedDisneyPlusSignature(context.target, context.signature)) {
+    if (!hasRenderedDisneyPlusSignature(context.target, renderSignature)) {
       renderDisneyPlusWatchCompanionLinks(context.target, lastResultForSignature, {
         isAnime: context.isAnime,
         searchTitle: context.searchTitle,
-        signature: context.signature,
+        signature: renderSignature,
         enabledSites,
         currentId: context.currentId,
+        showMissingLinks,
       });
     }
     return;
@@ -612,9 +660,10 @@ async function processDisneyPlusPage(pathname: string, forceRefresh: boolean): P
   renderDisneyPlusWatchCompanionLinks(activeTarget, response.data, {
     isAnime: context.isAnime,
     searchTitle: context.searchTitle,
-    signature: context.signature,
+    signature: renderSignature,
     enabledSites,
     currentId: context.currentId,
+    showMissingLinks,
   });
 }
 
@@ -626,8 +675,11 @@ async function processImdbPage(pathname: string, forceRefresh: boolean): Promise
     return;
   }
 
-  const enabledSites = await ensureEnabledSites();
-  if (!enabledSites || isDisposed || window.location.pathname !== pathname) {
+  const [enabledSites, showMissingLinks] = await Promise.all([
+    ensureEnabledSites(),
+    ensureShowMissingLinks(),
+  ]);
+  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
     return;
   }
 
@@ -645,14 +697,17 @@ async function processImdbPage(pathname: string, forceRefresh: boolean): Promise
     return;
   }
 
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
-    if (!hasRenderedImdbSignature(context.target, context.signature)) {
+    if (!hasRenderedImdbSignature(context.target, renderSignature)) {
       renderImdbWatchCompanionLinks(context.target, lastResultForSignature, {
         isAnime: context.isAnime,
         searchTitle: context.searchTitle,
-        signature: context.signature,
+        signature: renderSignature,
         enabledSites,
         currentId: context.imdbId,
+        showMissingLinks,
       });
     }
     return;
@@ -688,9 +743,10 @@ async function processImdbPage(pathname: string, forceRefresh: boolean): Promise
   renderImdbWatchCompanionLinks(activeTarget, response.data, {
     isAnime: context.isAnime,
     searchTitle: context.searchTitle,
-    signature: context.signature,
+    signature: renderSignature,
     enabledSites,
     currentId: context.imdbId,
+    showMissingLinks,
   });
 }
 
@@ -702,8 +758,11 @@ async function processKinopoiskPage(pathname: string, forceRefresh: boolean): Pr
     return;
   }
 
-  const enabledSites = await ensureEnabledSites();
-  if (!enabledSites || isDisposed || window.location.pathname !== pathname) {
+  const [enabledSites, showMissingLinks] = await Promise.all([
+    ensureEnabledSites(),
+    ensureShowMissingLinks(),
+  ]);
+  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
     return;
   }
 
@@ -721,14 +780,17 @@ async function processKinopoiskPage(pathname: string, forceRefresh: boolean): Pr
     return;
   }
 
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
-    if (!hasRenderedKinopoiskSignature(context.target, context.signature)) {
+    if (!hasRenderedKinopoiskSignature(context.target, renderSignature)) {
       renderKinopoiskWatchCompanionLinks(context.target, lastResultForSignature, {
         isAnime: context.isAnime,
         searchTitle: context.searchTitle,
-        signature: context.signature,
+        signature: renderSignature,
         enabledSites,
         currentId: context.kinopoiskId,
+        showMissingLinks,
       });
     }
     return;
@@ -764,9 +826,10 @@ async function processKinopoiskPage(pathname: string, forceRefresh: boolean): Pr
   renderKinopoiskWatchCompanionLinks(activeTarget, response.data, {
     isAnime: context.isAnime,
     searchTitle: context.searchTitle,
-    signature: context.signature,
+    signature: renderSignature,
     enabledSites,
     currentId: context.kinopoiskId,
+    showMissingLinks,
   });
 }
 
@@ -778,8 +841,11 @@ async function processTmdbPage(pathname: string, forceRefresh: boolean): Promise
     return;
   }
 
-  const enabledSites = await ensureEnabledSites();
-  if (!enabledSites || isDisposed || window.location.pathname !== pathname) {
+  const [enabledSites, showMissingLinks] = await Promise.all([
+    ensureEnabledSites(),
+    ensureShowMissingLinks(),
+  ]);
+  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
     return;
   }
 
@@ -797,14 +863,17 @@ async function processTmdbPage(pathname: string, forceRefresh: boolean): Promise
     return;
   }
 
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
-    if (!hasRenderedTmdbSignature(context.target, context.signature)) {
+    if (!hasRenderedTmdbSignature(context.target, renderSignature)) {
       renderTmdbWatchCompanionLinks(context.target, lastResultForSignature, {
         isAnime: context.isAnime,
         searchTitle: context.searchTitle,
-        signature: context.signature,
+        signature: renderSignature,
         enabledSites,
         currentId: context.tmdbId,
+        showMissingLinks,
       });
     }
     return;
@@ -840,9 +909,10 @@ async function processTmdbPage(pathname: string, forceRefresh: boolean): Promise
   renderTmdbWatchCompanionLinks(activeTarget, response.data, {
     isAnime: context.isAnime,
     searchTitle: context.searchTitle,
-    signature: context.signature,
+    signature: renderSignature,
     enabledSites,
     currentId: context.tmdbId,
+    showMissingLinks,
   });
 }
 
@@ -854,8 +924,11 @@ async function processTraktPage(pathname: string, forceRefresh: boolean): Promis
     return;
   }
 
-  const enabledSites = await ensureEnabledSites();
-  if (!enabledSites || isDisposed || window.location.pathname !== pathname) {
+  const [enabledSites, showMissingLinks] = await Promise.all([
+    ensureEnabledSites(),
+    ensureShowMissingLinks(),
+  ]);
+  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
     return;
   }
 
@@ -873,15 +946,18 @@ async function processTraktPage(pathname: string, forceRefresh: boolean): Promis
     return;
   }
 
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
-    if (!hasRenderedTraktSignature(context.target, context.signature)) {
+    if (!hasRenderedTraktSignature(context.target, renderSignature)) {
       renderTraktWatchCompanionLinks(context.target, lastResultForSignature, {
         isAnime: context.isAnime,
         searchTitle: context.searchTitle,
-        signature: context.signature,
+        signature: renderSignature,
         enabledSites,
         currentId: context.traktId,
         currentMovieId: context.traktMovieId,
+        showMissingLinks,
       });
     }
     return;
@@ -917,10 +993,11 @@ async function processTraktPage(pathname: string, forceRefresh: boolean): Promis
   renderTraktWatchCompanionLinks(activeTarget, response.data, {
     isAnime: context.isAnime,
     searchTitle: context.searchTitle,
-    signature: context.signature,
+    signature: renderSignature,
     enabledSites,
     currentId: context.traktId,
     currentMovieId: context.traktMovieId,
+    showMissingLinks,
   });
 }
 
@@ -933,8 +1010,11 @@ async function processOkkoPage(pathname: string, forceRefresh: boolean): Promise
     return;
   }
 
-  const enabledSites = await ensureEnabledSites();
-  if (!enabledSites || isDisposed || window.location.pathname !== pathname) {
+  const [enabledSites, showMissingLinks] = await Promise.all([
+    ensureEnabledSites(),
+    ensureShowMissingLinks(),
+  ]);
+  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
     return;
   }
 
@@ -954,14 +1034,17 @@ async function processOkkoPage(pathname: string, forceRefresh: boolean): Promise
     return;
   }
 
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
-    if (!hasRenderedOkkoSignature(context.target, context.signature)) {
+    if (!hasRenderedOkkoSignature(context.target, renderSignature)) {
       renderOkkoWatchCompanionLinks(context.target, lastResultForSignature, {
         isAnime: context.isAnime,
         searchTitle: context.searchTitle,
-        signature: context.signature,
+        signature: renderSignature,
         enabledSites,
         currentId: context.movieId,
+        showMissingLinks,
       });
     }
     return;
@@ -997,9 +1080,10 @@ async function processOkkoPage(pathname: string, forceRefresh: boolean): Promise
   renderOkkoWatchCompanionLinks(activeTarget, response.data, {
     isAnime: context.isAnime,
     searchTitle: context.searchTitle,
-    signature: context.signature,
+    signature: renderSignature,
     enabledSites,
     currentId: context.movieId,
+    showMissingLinks,
   });
 }
 
@@ -1013,8 +1097,11 @@ async function processPlexPage(routeKey: string, forceRefresh: boolean): Promise
     return;
   }
 
-  const enabledSites = await ensureEnabledSites();
-  if (!enabledSites || isDisposed || getCurrentRouteKey() !== routeKey) {
+  const [enabledSites, showMissingLinks] = await Promise.all([
+    ensureEnabledSites(),
+    ensureShowMissingLinks(),
+  ]);
+  if (!enabledSites || showMissingLinks === null || isDisposed || getCurrentRouteKey() !== routeKey) {
     return;
   }
 
@@ -1061,15 +1148,18 @@ async function processPlexPage(routeKey: string, forceRefresh: boolean): Promise
     return;
   }
 
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
-    if (!hasRenderedPlexSignature(context.target, context.signature)) {
+    if (!hasRenderedPlexSignature(context.target, renderSignature)) {
       renderPlexWatchCompanionLinks(context.target, lastResultForSignature, {
         isAnime: context.isAnime,
         searchTitle: context.searchTitle,
-        signature: context.signature,
+        signature: renderSignature,
         enabledSites,
         currentId: context.plexId,
         parentId: context.plexParentId,
+        showMissingLinks,
       });
     }
     return;
@@ -1105,10 +1195,11 @@ async function processPlexPage(routeKey: string, forceRefresh: boolean): Promise
   renderPlexWatchCompanionLinks(activeTarget, response.data, {
     isAnime: context.isAnime,
     searchTitle: context.searchTitle,
-    signature: context.signature,
+    signature: renderSignature,
     enabledSites,
     currentId: context.plexId,
     parentId: context.plexParentId,
+    showMissingLinks,
   });
 }
 
@@ -1262,9 +1353,18 @@ function init(): void {
     }
 
     const change = changes[SETTINGS_STORAGE_KEY];
-    if (!change) return;
+    const missingLinksChange = changes[SHOW_MISSING_LINKS_STORAGE_KEY];
+    if (!change && !missingLinksChange) return;
 
-    enabledSitesCache = normalizeEnabledSites(change.newValue);
+    if (change) {
+      enabledSitesCache = normalizeEnabledSites(change.newValue);
+    }
+    if (missingLinksChange) {
+      showMissingLinksCache =
+        typeof missingLinksChange.newValue === 'boolean'
+          ? missingLinksChange.newValue
+          : DEFAULT_SHOW_MISSING_LINKS;
+    }
     void processCurrentPage(false);
   });
 

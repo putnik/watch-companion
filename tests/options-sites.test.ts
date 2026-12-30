@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSiteCountryFlag, createSiteIcon } from '../src/content/icons.ts';
+import { clearLookupCache, type StorageAreaLike } from '../src/shared/cache.ts';
 import {
   DEFAULT_ENABLED_SITES,
+  DEFAULT_SHOW_MISSING_LINKS,
   DEFAULT_SITE_ORDER,
   SUPPORTED_SITES,
   filterSiteIds,
   getAvailableSiteCountries,
+  getShowMissingLinks,
   getSiteCountryMeta,
   getSiteOption,
   moveSelectedSite,
+  setShowMissingLinks,
   splitSitesBySelection,
 } from '../src/shared/settings.ts';
 
@@ -147,4 +151,38 @@ test('createSiteIcon and createSiteCountryFlag create valid SVGs for all sites a
   } finally {
     (globalThis as unknown as { document: typeof prevDocument }).document = prevDocument;
   }
+});
+
+test('showMissingLinks setting defaults to false, persists updates, and survives cache clear', async () => {
+  const store = new Map<string, unknown>();
+  const storage: StorageAreaLike = {
+    async get(keys) {
+      if (keys == null) return Object.fromEntries(store.entries());
+      const list = Array.isArray(keys) ? keys : [keys];
+      const result: Record<string, unknown> = {};
+      for (const key of list) {
+        if (store.has(key)) result[key] = store.get(key);
+      }
+      return result;
+    },
+    async set(items) {
+      for (const [k, v] of Object.entries(items)) store.set(k, v);
+    },
+    async remove(keys) {
+      const list = Array.isArray(keys) ? keys : [keys];
+      for (const key of list) store.delete(key);
+    },
+  };
+
+  assert.equal(DEFAULT_SHOW_MISSING_LINKS, false);
+  assert.equal(await getShowMissingLinks(storage), false);
+
+  assert.equal(await setShowMissingLinks(true, storage), true);
+  assert.equal(await getShowMissingLinks(storage), true);
+
+  await clearLookupCache(storage);
+  assert.equal(await getShowMissingLinks(storage), true);
+
+  assert.equal(await setShowMissingLinks(false, storage), false);
+  assert.equal(await getShowMissingLinks(storage), false);
 });

@@ -200,7 +200,7 @@ test('buildTmdbLinkDescriptors excludes TMDB, handles P4947/P4983 Wikidata state
     matchedBy: 'tmdbMovie' as const,
   };
 
-  // Default sites on non-anime TMDB movie -> Wikidata (colored), MyShows (gray search), Disney+ & Okko (gray search); Crunchyroll omitted
+  // Default sites on non-anime TMDB movie -> only found links (Wikidata) by default
   const defaults = buildTmdbLinkDescriptors(movieResult, {
     isAnime: false,
     searchTitle: 'The Twilight Saga: Breaking Dawn - Part 1',
@@ -208,6 +208,18 @@ test('buildTmdbLinkDescriptors excludes TMDB, handles P4947/P4983 Wikidata state
   });
   assert.deepEqual(
     defaults.map((l) => ({ kind: l.kind, isMissing: l.isMissing })),
+    [{ kind: 'wikidata', isMissing: false }],
+  );
+
+  // With showMissingLinks enabled -> adds gray MyShows, Disney+, Okko, Plex search links; Crunchyroll omitted
+  const defaultsWithMissing = buildTmdbLinkDescriptors(movieResult, {
+    isAnime: false,
+    searchTitle: 'The Twilight Saga: Breaking Dawn - Part 1',
+    currentId: '50619',
+    showMissingLinks: true,
+  });
+  assert.deepEqual(
+    defaultsWithMissing.map((l) => ({ kind: l.kind, isMissing: l.isMissing })),
     [
       { kind: 'wikidata', isMissing: false },
       { kind: 'myshows', isMissing: true },
@@ -217,7 +229,7 @@ test('buildTmdbLinkDescriptors excludes TMDB, handles P4947/P4983 Wikidata state
     ],
   );
 
-  // Anime TMDB TV show -> includes gray Crunchyroll & MAL when missing
+  // Anime TMDB TV show -> includes gray Crunchyroll & MAL when missing and showMissingLinks=true
   const animeMissing = buildTmdbLinkDescriptors(
     {
       ...EMPTY_LOOKUP_RESULT,
@@ -232,6 +244,7 @@ test('buildTmdbLinkDescriptors excludes TMDB, handles P4947/P4983 Wikidata state
       searchTitle: "Frieren: Beyond Journey's End",
       currentId: '209867',
       enabledSites: ['wikidata', 'tmdb', 'myshows', 'crunchyroll', 'mal'],
+      showMissingLinks: true,
     },
   );
   assert.deepEqual(

@@ -149,6 +149,13 @@ body {
   gap: 16px;
 }
 
+.options__setting-row--inline {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--wc-border);
+  background: var(--wc-surface);
+}
+
 .options__setting-text {
   display: flex;
   flex-direction: column;

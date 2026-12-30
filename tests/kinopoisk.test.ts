@@ -182,7 +182,7 @@ test('buildKinopoiskLinkDescriptors excludes Kinopoisk, handles P2603 Wikidata s
     matchedBy: 'kinopoisk' as const,
   };
 
-  // Default sites on non-anime Kinopoisk show -> Wikidata, MyShows, Disney+, Okko (gray search); Crunchyroll omitted
+  // Default sites on non-anime Kinopoisk show -> only found links (Wikidata, MyShows) by default
   const nonAnimeDefaults = buildKinopoiskLinkDescriptors(fullResult, {
     isAnime: false,
     searchTitle: 'Breaking Bad',
@@ -193,13 +193,28 @@ test('buildKinopoiskLinkDescriptors excludes Kinopoisk, handles P2603 Wikidata s
     [
       { kind: 'wikidata', isMissing: false },
       { kind: 'myshows', isMissing: false },
+    ],
+  );
+
+  // With showMissingLinks enabled -> adds gray Disney+, Okko, Plex search links; Crunchyroll still omitted
+  const nonAnimeWithMissing = buildKinopoiskLinkDescriptors(fullResult, {
+    isAnime: false,
+    searchTitle: 'Breaking Bad',
+    currentId: '404900',
+    showMissingLinks: true,
+  });
+  assert.deepEqual(
+    nonAnimeWithMissing.map((l) => ({ kind: l.kind, isMissing: l.isMissing })),
+    [
+      { kind: 'wikidata', isMissing: false },
+      { kind: 'myshows', isMissing: false },
       { kind: 'disneyplus', isMissing: true },
       { kind: 'okko', isMissing: true },
       { kind: 'plex', isMissing: true },
     ],
   );
 
-  // Anime Kinopoisk show without Crunchyroll/MAL -> includes gray search links for both
+  // Anime Kinopoisk show without Crunchyroll/MAL -> includes gray search links for both when enabled
   const animeMissing = buildKinopoiskLinkDescriptors(
     {
       ...EMPTY_LOOKUP_RESULT,
@@ -214,6 +229,7 @@ test('buildKinopoiskLinkDescriptors excludes Kinopoisk, handles P2603 Wikidata s
       searchTitle: 'Sousou no Frieren',
       currentId: '5260016',
       enabledSites: ['wikidata', 'kinopoisk', 'myshows', 'crunchyroll', 'mal'],
+      showMissingLinks: true,
     },
   );
   assert.deepEqual(

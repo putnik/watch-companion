@@ -276,7 +276,7 @@ test('buildOkkoLinkDescriptors excludes Okko, handles P14727 state, and omits mi
     matchedBy: 'okkoMovie' as const,
   };
 
-  // Default sites on Okko: Wikidata (colored) + MyShows (gray search); missing Crunchyroll & Disney+ omitted (cinema-to-cinema)
+  // Default sites on Okko: only found Wikidata link by default (missing search links hidden)
   const defaults = buildOkkoLinkDescriptors(sadkoResult, {
     isAnime: false,
     searchTitle: 'Садко',
@@ -284,6 +284,18 @@ test('buildOkkoLinkDescriptors excludes Okko, handles P14727 state, and omits mi
   });
   assert.deepEqual(
     defaults.map((l) => ({ kind: l.kind, isMissing: l.isMissing })),
+    [{ kind: 'wikidata', isMissing: false }],
+  );
+
+  // With showMissingLinks enabled: Wikidata (colored) + MyShows (gray search); missing Crunchyroll & Disney+ still omitted (cinema-to-cinema)
+  const defaultsWithMissing = buildOkkoLinkDescriptors(sadkoResult, {
+    isAnime: false,
+    searchTitle: 'Садко',
+    currentId: 'sadko-258186216',
+    showMissingLinks: true,
+  });
+  assert.deepEqual(
+    defaultsWithMissing.map((l) => ({ kind: l.kind, isMissing: l.isMissing })),
     [
       { kind: 'wikidata', isMissing: false },
       { kind: 'myshows', isMissing: true },
@@ -307,7 +319,6 @@ test('buildOkkoLinkDescriptors excludes Okko, handles P14727 state, and omits mi
     withLinkedDisney.map((l) => ({ kind: l.kind, isMissing: l.isMissing })),
     [
       { kind: 'wikidata', isMissing: false },
-      { kind: 'myshows', isMissing: true },
       { kind: 'disneyplus', isMissing: false },
     ],
   );

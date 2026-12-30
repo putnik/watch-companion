@@ -397,12 +397,25 @@ test('buildCrunchyrollLinkDescriptors respects enabledSites, hides Crunchyroll i
   });
   assert.deepEqual(onlySelf, []);
 
-  // All sites enabled when nothing found -> all gray search links
+  // All sites enabled when nothing found -> empty by default (no gray search links)
+  assert.deepEqual(
+    buildCrunchyrollLinkDescriptors(
+      { ...EMPTY_LOOKUP_RESULT },
+      {
+        searchTitle: 'A Wild Last Boss Appeared!',
+        enabledSites: ['wikidata', 'myshows', 'imdb', 'kinopoisk', 'tmdb', 'trakt', 'mal'],
+      },
+    ),
+    [],
+  );
+
+  // When showMissingLinks is enabled and nothing found -> all gray search links
   const allMissing = buildCrunchyrollLinkDescriptors(
     { ...EMPTY_LOOKUP_RESULT },
     {
       searchTitle: 'A Wild Last Boss Appeared!',
       enabledSites: ['wikidata', 'myshows', 'imdb', 'kinopoisk', 'tmdb', 'trakt', 'mal'],
+      showMissingLinks: true,
     },
   );
   assert.deepEqual(

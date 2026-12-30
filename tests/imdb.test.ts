@@ -179,13 +179,27 @@ test('buildImdbLinkDescriptors excludes IMDb, handles P345 Wikidata state, anime
     [
       { kind: 'wikidata', isMissing: false },
       { kind: 'myshows', isMissing: false },
+    ],
+  );
+
+  const nonAnimeWithMissing = buildImdbLinkDescriptors(fullResult, {
+    isAnime: false,
+    searchTitle: 'Breaking Bad',
+    currentId: 'tt0903747',
+    showMissingLinks: true,
+  });
+  assert.deepEqual(
+    nonAnimeWithMissing.map((l) => ({ kind: l.kind, isMissing: l.isMissing })),
+    [
+      { kind: 'wikidata', isMissing: false },
+      { kind: 'myshows', isMissing: false },
       { kind: 'disneyplus', isMissing: true },
       { kind: 'okko', isMissing: true },
       { kind: 'plex', isMissing: true },
     ],
   );
 
-  // Anime IMDb show without Crunchyroll/MAL in Wikidata -> includes gray search links for both
+  // Anime IMDb show without Crunchyroll/MAL in Wikidata -> includes gray search links when showMissingLinks is enabled
   const animeMissing = buildImdbLinkDescriptors(
     {
       ...EMPTY_LOOKUP_RESULT,
@@ -200,6 +214,7 @@ test('buildImdbLinkDescriptors excludes IMDb, handles P345 Wikidata state, anime
       searchTitle: 'Frieren',
       currentId: 'tt22248376',
       enabledSites: ['wikidata', 'imdb', 'myshows', 'crunchyroll', 'mal'],
+      showMissingLinks: true,
     },
   );
   assert.deepEqual(
@@ -230,7 +245,20 @@ test('buildImdbLinkDescriptors excludes IMDb, handles P345 Wikidata state, anime
     ],
   );
 
-  // When Wikidata item is missing completely -> gray search links
+  // When Wikidata item is missing completely -> empty by default, gray search links when enabled
+  assert.deepEqual(
+    buildImdbLinkDescriptors(
+      { ...EMPTY_LOOKUP_RESULT },
+      {
+        isAnime: false,
+        searchTitle: 'Unknown Title',
+        currentId: 'tt9999999',
+        enabledSites: ['wikidata', 'myshows'],
+      },
+    ),
+    [],
+  );
+
   const notFound = buildImdbLinkDescriptors(
     { ...EMPTY_LOOKUP_RESULT },
     {
@@ -238,6 +266,7 @@ test('buildImdbLinkDescriptors excludes IMDb, handles P345 Wikidata state, anime
       searchTitle: 'Unknown Title',
       currentId: 'tt9999999',
       enabledSites: ['wikidata', 'myshows'],
+      showMissingLinks: true,
     },
   );
   assert.deepEqual(

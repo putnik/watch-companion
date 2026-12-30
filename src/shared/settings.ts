@@ -89,11 +89,13 @@ export const DEFAULT_ENABLED_SITES: readonly SiteId[] = [
 
 export const DEFAULT_AUTO_TRACK_ENABLED = true;
 export const DEFAULT_DEBUG_MODE_ENABLED = false;
+export const DEFAULT_SHOW_MISSING_LINKS = false;
 
 export const SETTINGS_STORAGE_KEY = 'wc_settings:enabled_sites:v1';
 export const SITE_ORDER_STORAGE_KEY = 'wc_settings:site_order:v1';
 export const AUTO_TRACK_STORAGE_KEY = 'wc_settings:auto_track:v1';
 export const DEBUG_MODE_STORAGE_KEY = 'wc_settings:debug_mode:v1';
+export const SHOW_MISSING_LINKS_STORAGE_KEY = 'wc_settings:show_missing_links:v1';
 
 export interface SiteSettings {
   enabledSites: SiteId[];
@@ -416,5 +418,22 @@ export async function setDebugModeEnabled(
 ): Promise<boolean> {
   const value = Boolean(enabled);
   await storage.set({ [DEBUG_MODE_STORAGE_KEY]: value });
+  return value;
+}
+
+export async function getShowMissingLinks(
+  storage: StorageAreaLike = getDefaultStorage(),
+): Promise<boolean> {
+  const stored = await storage.get(SHOW_MISSING_LINKS_STORAGE_KEY);
+  const raw = stored[SHOW_MISSING_LINKS_STORAGE_KEY];
+  return typeof raw === 'boolean' ? raw : DEFAULT_SHOW_MISSING_LINKS;
+}
+
+export async function setShowMissingLinks(
+  enabled: boolean,
+  storage: StorageAreaLike = getDefaultStorage(),
+): Promise<boolean> {
+  const value = Boolean(enabled);
+  await storage.set({ [SHOW_MISSING_LINKS_STORAGE_KEY]: value });
   return value;
 }

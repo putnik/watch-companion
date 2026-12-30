@@ -1,5 +1,6 @@
 import {
   DEFAULT_ENABLED_SITES,
+  DEFAULT_SHOW_MISSING_LINKS,
   getSitesForHost,
   isCinemaSite,
   type HostSiteId,
@@ -104,9 +105,10 @@ function buildDescriptorForSite(
     searchTitle: string;
     currentId?: string;
     parentId?: string;
+    showMissingLinks: boolean;
   },
 ): LinkDescriptor | null {
-  const { host, isAnime, searchTitle, currentId, parentId } = options;
+  const { host, isAnime, searchTitle, currentId, parentId, showMissingLinks } = options;
 
   switch (site) {
     case 'wikidata': {
@@ -268,6 +270,10 @@ function buildDescriptorForSite(
         };
       }
 
+      if (!showMissingLinks) {
+        return null;
+      }
+
       return {
         kind: 'wikidata',
         href: buildWikidataSearchUrl(searchTitle),
@@ -288,6 +294,9 @@ function buildDescriptorForSite(
           ariaLabel: 'Открыть на MyShows',
           isMissing: false,
         };
+      }
+      if (!showMissingLinks) {
+        return null;
       }
       return {
         kind: 'myshows',
@@ -310,7 +319,7 @@ function buildDescriptorForSite(
           isMissing: false,
         };
       }
-      if (isCinemaSite(host) || !isAnime) {
+      if (!showMissingLinks || isCinemaSite(host) || !isAnime) {
         return null;
       }
       return {
@@ -334,7 +343,7 @@ function buildDescriptorForSite(
           isMissing: false,
         };
       }
-      if (isCinemaSite(host)) {
+      if (!showMissingLinks || isCinemaSite(host)) {
         return null;
       }
       return {
@@ -358,7 +367,7 @@ function buildDescriptorForSite(
           isMissing: false,
         };
       }
-      if (isCinemaSite(host)) {
+      if (!showMissingLinks || isCinemaSite(host)) {
         return null;
       }
       return {
@@ -382,7 +391,7 @@ function buildDescriptorForSite(
           isMissing: false,
         };
       }
-      if (isCinemaSite(host)) {
+      if (!showMissingLinks || isCinemaSite(host)) {
         return null;
       }
       return {
@@ -406,6 +415,9 @@ function buildDescriptorForSite(
           isMissing: false,
         };
       }
+      if (!showMissingLinks) {
+        return null;
+      }
       return {
         kind: 'imdb',
         href: buildImdbSearchUrl(searchTitle),
@@ -426,6 +438,9 @@ function buildDescriptorForSite(
           ariaLabel: 'Открыть на Кинопоиске',
           isMissing: false,
         };
+      }
+      if (!showMissingLinks) {
+        return null;
       }
       return {
         kind: 'kinopoisk',
@@ -448,6 +463,9 @@ function buildDescriptorForSite(
           isMissing: false,
         };
       }
+      if (!showMissingLinks) {
+        return null;
+      }
       return {
         kind: 'tmdb',
         href: buildTmdbSearchUrl(searchTitle),
@@ -468,6 +486,9 @@ function buildDescriptorForSite(
           ariaLabel: 'Открыть на Trakt.tv',
           isMissing: false,
         };
+      }
+      if (!showMissingLinks) {
+        return null;
       }
       return {
         kind: 'trakt',
@@ -490,7 +511,7 @@ function buildDescriptorForSite(
           isMissing: false,
         };
       }
-      if (host !== 'crunchyroll' && !isAnime) {
+      if (!showMissingLinks || (host !== 'crunchyroll' && !isAnime)) {
         return null;
       }
       return {
@@ -513,9 +534,11 @@ export function buildLinkDescriptors(
     searchTitle: string;
     enabledSites?: readonly SiteId[];
     currentId?: string;
+    showMissingLinks?: boolean;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'myshows');
+  const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -524,6 +547,7 @@ export function buildLinkDescriptors(
       isAnime: options.isAnime,
       searchTitle: options.searchTitle,
       currentId: options.currentId,
+      showMissingLinks,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -535,9 +559,15 @@ export function buildLinkDescriptors(
 
 export function buildCrunchyrollLinkDescriptors(
   result: WikidataLookupResult,
-  options: { searchTitle: string; enabledSites?: readonly SiteId[]; currentId?: string },
+  options: {
+    searchTitle: string;
+    enabledSites?: readonly SiteId[];
+    currentId?: string;
+    showMissingLinks?: boolean;
+  },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'crunchyroll');
+  const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -546,6 +576,7 @@ export function buildCrunchyrollLinkDescriptors(
       isAnime: true,
       searchTitle: options.searchTitle,
       currentId: options.currentId,
+      showMissingLinks,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -562,9 +593,11 @@ export function buildDisneyPlusLinkDescriptors(
     searchTitle: string;
     enabledSites?: readonly SiteId[];
     currentId?: string;
+    showMissingLinks?: boolean;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'disneyplus');
+  const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -573,6 +606,7 @@ export function buildDisneyPlusLinkDescriptors(
       isAnime: Boolean(options.isAnime),
       searchTitle: options.searchTitle,
       currentId: options.currentId,
+      showMissingLinks,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -589,9 +623,11 @@ export function buildOkkoLinkDescriptors(
     searchTitle: string;
     enabledSites?: readonly SiteId[];
     currentId?: string;
+    showMissingLinks?: boolean;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'okko');
+  const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -600,6 +636,7 @@ export function buildOkkoLinkDescriptors(
       isAnime: Boolean(options.isAnime),
       searchTitle: options.searchTitle,
       currentId: options.currentId,
+      showMissingLinks,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -617,9 +654,11 @@ export function buildPlexLinkDescriptors(
     enabledSites?: readonly SiteId[];
     currentId?: string;
     parentId?: string;
+    showMissingLinks?: boolean;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'plex');
+  const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -629,6 +668,7 @@ export function buildPlexLinkDescriptors(
       searchTitle: options.searchTitle,
       currentId: options.currentId,
       parentId: options.parentId,
+      showMissingLinks,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -645,9 +685,11 @@ export function buildImdbLinkDescriptors(
     searchTitle: string;
     enabledSites?: readonly SiteId[];
     currentId?: string;
+    showMissingLinks?: boolean;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'imdb');
+  const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -656,6 +698,7 @@ export function buildImdbLinkDescriptors(
       isAnime: Boolean(options.isAnime),
       searchTitle: options.searchTitle,
       currentId: options.currentId,
+      showMissingLinks,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -672,9 +715,11 @@ export function buildKinopoiskLinkDescriptors(
     searchTitle: string;
     enabledSites?: readonly SiteId[];
     currentId?: string;
+    showMissingLinks?: boolean;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'kinopoisk');
+  const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -683,6 +728,7 @@ export function buildKinopoiskLinkDescriptors(
       isAnime: Boolean(options.isAnime),
       searchTitle: options.searchTitle,
       currentId: options.currentId,
+      showMissingLinks,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -699,9 +745,11 @@ export function buildTmdbLinkDescriptors(
     searchTitle: string;
     enabledSites?: readonly SiteId[];
     currentId?: string;
+    showMissingLinks?: boolean;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'tmdb');
+  const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -710,6 +758,7 @@ export function buildTmdbLinkDescriptors(
       isAnime: Boolean(options.isAnime),
       searchTitle: options.searchTitle,
       currentId: options.currentId,
+      showMissingLinks,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -727,9 +776,11 @@ export function buildTraktLinkDescriptors(
     enabledSites?: readonly SiteId[];
     currentId?: string;
     currentMovieId?: string;
+    showMissingLinks?: boolean;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'trakt');
+  const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -739,6 +790,7 @@ export function buildTraktLinkDescriptors(
       searchTitle: options.searchTitle,
       currentId: options.currentId,
       parentId: options.currentMovieId,
+      showMissingLinks,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -1256,6 +1308,7 @@ export function renderWatchCompanionLinks(
     signature: string;
     enabledSites: readonly SiteId[];
     currentId?: string;
+    showMissingLinks?: boolean;
   },
 ): void {
   const descriptors = buildLinkDescriptors(result, {
@@ -1263,6 +1316,7 @@ export function renderWatchCompanionLinks(
     searchTitle: options.searchTitle,
     enabledSites: options.enabledSites,
     currentId: options.currentId,
+    showMissingLinks: options.showMissingLinks,
   });
 
   requestAnimationFrame(() => {
@@ -1467,12 +1521,14 @@ export function renderCrunchyrollWatchCompanionLinks(
     signature: string;
     enabledSites: readonly SiteId[];
     currentId?: string;
+    showMissingLinks?: boolean;
   },
 ): void {
   const descriptors = buildCrunchyrollLinkDescriptors(result, {
     searchTitle: options.searchTitle,
     enabledSites: options.enabledSites,
     currentId: options.currentId,
+    showMissingLinks: options.showMissingLinks,
   });
 
   requestAnimationFrame(() => {
@@ -1515,6 +1571,7 @@ export function renderDisneyPlusWatchCompanionLinks(
     signature: string;
     enabledSites: readonly SiteId[];
     currentId?: string;
+    showMissingLinks?: boolean;
   },
 ): void {
   const descriptors = buildDisneyPlusLinkDescriptors(result, {
@@ -1522,6 +1579,7 @@ export function renderDisneyPlusWatchCompanionLinks(
     searchTitle: options.searchTitle,
     enabledSites: options.enabledSites,
     currentId: options.currentId,
+    showMissingLinks: options.showMissingLinks,
   });
 
   requestAnimationFrame(() => {
@@ -1564,6 +1622,7 @@ export function renderImdbWatchCompanionLinks(
     signature: string;
     enabledSites: readonly SiteId[];
     currentId?: string;
+    showMissingLinks?: boolean;
   },
 ): void {
   const descriptors = buildImdbLinkDescriptors(result, {
@@ -1571,6 +1630,7 @@ export function renderImdbWatchCompanionLinks(
     searchTitle: options.searchTitle,
     enabledSites: options.enabledSites,
     currentId: options.currentId,
+    showMissingLinks: options.showMissingLinks,
   });
 
   requestAnimationFrame(() => {
@@ -1615,6 +1675,7 @@ export function renderKinopoiskWatchCompanionLinks(
     signature: string;
     enabledSites: readonly SiteId[];
     currentId?: string;
+    showMissingLinks?: boolean;
   },
 ): void {
   const descriptors = buildKinopoiskLinkDescriptors(result, {
@@ -1622,6 +1683,7 @@ export function renderKinopoiskWatchCompanionLinks(
     searchTitle: options.searchTitle,
     enabledSites: options.enabledSites,
     currentId: options.currentId,
+    showMissingLinks: options.showMissingLinks,
   });
 
   requestAnimationFrame(() => {
@@ -1669,6 +1731,7 @@ export function renderTmdbWatchCompanionLinks(
     signature: string;
     enabledSites: readonly SiteId[];
     currentId?: string;
+    showMissingLinks?: boolean;
   },
 ): void {
   const descriptors = buildTmdbLinkDescriptors(result, {
@@ -1676,6 +1739,7 @@ export function renderTmdbWatchCompanionLinks(
     searchTitle: options.searchTitle,
     enabledSites: options.enabledSites,
     currentId: options.currentId,
+    showMissingLinks: options.showMissingLinks,
   });
 
   requestAnimationFrame(() => {
@@ -1720,6 +1784,7 @@ export function renderOkkoWatchCompanionLinks(
     signature: string;
     enabledSites: readonly SiteId[];
     currentId?: string;
+    showMissingLinks?: boolean;
   },
 ): void {
   const descriptors = buildOkkoLinkDescriptors(result, {
@@ -1727,6 +1792,7 @@ export function renderOkkoWatchCompanionLinks(
     searchTitle: options.searchTitle,
     enabledSites: options.enabledSites,
     currentId: options.currentId,
+    showMissingLinks: options.showMissingLinks,
   });
 
   requestAnimationFrame(() => {
@@ -1772,6 +1838,7 @@ export function renderPlexWatchCompanionLinks(
     enabledSites: readonly SiteId[];
     currentId?: string;
     parentId?: string;
+    showMissingLinks?: boolean;
   },
 ): void {
   const descriptors = buildPlexLinkDescriptors(result, {
@@ -1780,6 +1847,7 @@ export function renderPlexWatchCompanionLinks(
     enabledSites: options.enabledSites,
     currentId: options.currentId,
     parentId: options.parentId,
+    showMissingLinks: options.showMissingLinks,
   });
 
   requestAnimationFrame(() => {
@@ -1825,6 +1893,7 @@ export function renderTraktWatchCompanionLinks(
     enabledSites: readonly SiteId[];
     currentId?: string;
     currentMovieId?: string;
+    showMissingLinks?: boolean;
   },
 ): void {
   const descriptors = buildTraktLinkDescriptors(result, {
@@ -1833,6 +1902,7 @@ export function renderTraktWatchCompanionLinks(
     enabledSites: options.enabledSites,
     currentId: options.currentId,
     currentMovieId: options.currentMovieId,
+    showMissingLinks: options.showMissingLinks,
   });
 
   requestAnimationFrame(() => {

@@ -60,8 +60,8 @@ test('anime genre helpers detect RU and EN anime markers accurately', () => {
 });
 
 test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and Crunchyroll states', () => {
-  // 1. Linked by MyShows P12035 + Crunchyroll linked -> Wikidata & Crunchyroll colored, Disney+ missing search
-  const bothDirect = buildLinkDescriptors(
+  // 1a. Default (showMissingLinks=false): only found links (Wikidata & Crunchyroll) are returned
+  const bothDirectFoundOnly = buildLinkDescriptors(
     {
       ...EMPTY_LOOKUP_RESULT,
       wikidataId: 'Q111',
@@ -73,6 +73,28 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
       matchedBy: 'myshows',
     },
     { isAnime: true, searchTitle: 'Frieren' },
+  );
+  assert.deepEqual(
+    bothDirectFoundOnly.map((l) => ({ kind: l.kind, href: l.href, isMissing: l.isMissing })),
+    [
+      { kind: 'wikidata', href: 'https://www.wikidata.org/wiki/Q111', isMissing: false },
+      { kind: 'crunchyroll', href: 'https://www.crunchyroll.com/series/GG5H5XQX4', isMissing: false },
+    ],
+  );
+
+  // 1b. With showMissingLinks=true: Wikidata & Crunchyroll colored, Disney+/Okko/Plex missing search
+  const bothDirect = buildLinkDescriptors(
+    {
+      ...EMPTY_LOOKUP_RESULT,
+      wikidataId: 'Q111',
+      wikidataUrl: 'https://www.wikidata.org/wiki/Q111',
+      myshowsId: '75541',
+      myshowsUrl: 'https://myshows.me/view/75541/',
+      crunchyrollId: 'GG5H5XQX4',
+      crunchyrollUrl: 'https://www.crunchyroll.com/series/GG5H5XQX4',
+      matchedBy: 'myshows',
+    },
+    { isAnime: true, searchTitle: 'Frieren', showMissingLinks: true },
   );
   assert.equal(bothDirect.length, 5);
   assert.equal(bothDirect[0]?.isMissing, false);
@@ -89,8 +111,8 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
   assert.equal(bothDirect[4]?.isMissing, true);
   assert.equal(bothDirect[4]?.href, 'https://watch.plex.tv/search?query=Frieren');
 
-  // 2. Found via IMDb (no P12035) -> GRAY Wikidata icon, but DIRECT link to Q-item!
-  const foundByImdb = buildLinkDescriptors(
+  // 2. Found via IMDb (no P12035) -> GRAY Wikidata icon with DIRECT link to Q-item (shown even by default!)
+  const foundByImdbDefault = buildLinkDescriptors(
     {
       ...EMPTY_LOOKUP_RESULT,
       wikidataId: 'Q1079',
@@ -98,6 +120,21 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
       matchedBy: 'imdb',
     },
     { isAnime: false, searchTitle: 'Breaking Bad', currentId: '198' },
+  );
+  assert.equal(foundByImdbDefault.length, 1);
+  assert.equal(foundByImdbDefault[0]?.kind, 'wikidata');
+  assert.equal(foundByImdbDefault[0]?.isMissing, true);
+  assert.equal(foundByImdbDefault[0]?.href, 'https://www.wikidata.org/wiki/Q1079');
+  assert.match(foundByImdbDefault[0]?.title ?? '', /IMDb.*P12035/);
+
+  const foundByImdb = buildLinkDescriptors(
+    {
+      ...EMPTY_LOOKUP_RESULT,
+      wikidataId: 'Q1079',
+      wikidataUrl: 'https://www.wikidata.org/wiki/Q1079',
+      matchedBy: 'imdb',
+    },
+    { isAnime: false, searchTitle: 'Breaking Bad', currentId: '198', showMissingLinks: true },
   );
   assert.equal(foundByImdb.length, 4);
   assert.equal(foundByImdb[0]?.kind, 'wikidata');
@@ -141,7 +178,7 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
   assert.equal(matchedByImdbWithDifferentMyshowsId[0]?.kind, 'wikidata');
   assert.equal(matchedByImdbWithDifferentMyshowsId[0]?.isMissing, true);
 
-  // 3. Found via Kinopoisk (no P12035), Anime without Crunchyroll -> gray direct Wikidata + gray Crunchyroll search + gray Disney+
+  // 3. Found via Kinopoisk (no P12035), Anime without Crunchyroll -> gray direct Wikidata + gray search links when enabled
   const foundByKpAnime = buildLinkDescriptors(
     {
       ...EMPTY_LOOKUP_RESULT,
@@ -149,7 +186,7 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
       wikidataUrl: 'https://www.wikidata.org/wiki/Q222',
       matchedBy: 'kinopoisk',
     },
-    { isAnime: true, searchTitle: 'Sousou no Frieren' },
+    { isAnime: true, searchTitle: 'Sousou no Frieren', showMissingLinks: true },
   );
   assert.equal(foundByKpAnime.length, 5);
   assert.equal(foundByKpAnime[0]?.isMissing, true);
@@ -167,7 +204,7 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
   assert.equal(foundByKpAnime[4]?.kind, 'plex');
   assert.equal(foundByKpAnime[4]?.isMissing, true);
 
-  // 4. Linked by MyShows P12035, non-Anime without Crunchyroll -> colored Wikidata + gray Disney+/Okko/Plex (Crunchyroll omitted)
+  // 4. Linked by MyShows P12035, non-Anime without Crunchyroll -> colored Wikidata + gray Disney+/Okko/Plex (when enabled)
   const directNonAnime = buildLinkDescriptors(
     {
       ...EMPTY_LOOKUP_RESULT,
@@ -177,7 +214,7 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
       myshowsUrl: 'https://myshows.me/view/198/',
       matchedBy: 'myshows',
     },
-    { isAnime: false, searchTitle: 'Breaking Bad' },
+    { isAnime: false, searchTitle: 'Breaking Bad', showMissingLinks: true },
   );
   assert.equal(directNonAnime.length, 4);
   assert.equal(directNonAnime[0]?.isMissing, false);
@@ -189,10 +226,15 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
   assert.equal(directNonAnime[3]?.kind, 'plex');
   assert.equal(directNonAnime[3]?.isMissing, true);
 
-  // 5. Wikidata missing completely, Anime -> gray search links
+  // 5. Wikidata missing completely -> empty by default; gray search links when showMissingLinks=true
+  assert.deepEqual(
+    buildLinkDescriptors({ ...EMPTY_LOOKUP_RESULT }, { isAnime: true, searchTitle: 'Unknown Anime' }),
+    [],
+  );
+
   const noneAnime = buildLinkDescriptors(
     { ...EMPTY_LOOKUP_RESULT },
-    { isAnime: true, searchTitle: 'Unknown Anime' },
+    { isAnime: true, searchTitle: 'Unknown Anime', showMissingLinks: true },
   );
   assert.equal(noneAnime.length, 5);
   assert.equal(noneAnime[0]?.isMissing, true);
@@ -212,10 +254,10 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
   assert.equal(noneAnime[4]?.kind, 'plex');
   assert.equal(noneAnime[4]?.isMissing, true);
 
-  // 6. Wikidata missing completely, non-Anime -> gray Wikidata + Disney+ + Okko + Plex (Crunchyroll omitted)
+  // 6. Wikidata missing completely, non-Anime (showMissingLinks=true) -> gray Wikidata + Disney+ + Okko + Plex (Crunchyroll omitted)
   const noneNonAnime = buildLinkDescriptors(
     { ...EMPTY_LOOKUP_RESULT },
-    { isAnime: false, searchTitle: 'Sleeper Cell' },
+    { isAnime: false, searchTitle: 'Sleeper Cell', showMissingLinks: true },
   );
   assert.equal(noneNonAnime.length, 4);
   assert.equal(noneNonAnime[0]?.kind, 'wikidata');
@@ -234,7 +276,11 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
   // 7. Long anime title -> Crunchyroll search link is truncated at space boundary (<= 32 chars)
   const longTitleAnime = buildLinkDescriptors(
     { ...EMPTY_LOOKUP_RESULT },
-    { isAnime: true, searchTitle: 'Cultural Exchange with a Game Centre Girl' },
+    {
+      isAnime: true,
+      searchTitle: 'Cultural Exchange with a Game Centre Girl',
+      showMissingLinks: true,
+    },
   );
   assert.equal(longTitleAnime.length, 5);
   assert.equal(
@@ -297,7 +343,7 @@ test('buildLinkDescriptors on MyShows respects enabledSites, excludes MyShows it
     ],
   );
 
-  // IMDb, Kinopoisk, and MAL absent in Wikidata -> shown gray as search links even when Wikidata item is linked via MyShows
+  // IMDb, Kinopoisk, and MAL absent in Wikidata -> hidden by default, shown gray as search links when showMissingLinks=true
   const missingRatingSitesInWikidata = buildLinkDescriptors(
     {
       ...EMPTY_LOOKUP_RESULT,
@@ -311,6 +357,7 @@ test('buildLinkDescriptors on MyShows respects enabledSites, excludes MyShows it
       isAnime: true,
       searchTitle: 'Frieren',
       enabledSites: ['wikidata', 'imdb', 'kinopoisk', 'mal'],
+      showMissingLinks: true,
     },
   );
   assert.deepEqual(
@@ -327,13 +374,14 @@ test('buildLinkDescriptors on MyShows respects enabledSites, excludes MyShows it
     ],
   );
 
-  // Missing MAL on non-anime show on MyShows -> omitted (like Crunchyroll), shown on anime
+  // Missing MAL on non-anime show on MyShows -> omitted (like Crunchyroll), shown on anime when showMissingLinks=true
   const missingNonAnimeMal = buildLinkDescriptors(
     { ...EMPTY_LOOKUP_RESULT },
     {
       isAnime: false,
       searchTitle: 'Breaking Bad',
       enabledSites: ['tmdb', 'trakt', 'mal'],
+      showMissingLinks: true,
     },
   );
   assert.deepEqual(
@@ -358,6 +406,7 @@ test('buildLinkDescriptors on MyShows respects enabledSites, excludes MyShows it
       isAnime: true,
       searchTitle: 'Frieren',
       enabledSites: ['mal'],
+      showMissingLinks: true,
     },
   );
   assert.deepEqual(missingAnimeMal.map((l) => ({ kind: l.kind, href: l.href, isMissing: l.isMissing })), [

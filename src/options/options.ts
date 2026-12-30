@@ -12,14 +12,17 @@ import {
   DEFAULT_AUTO_TRACK_ENABLED,
   DEFAULT_DEBUG_MODE_ENABLED,
   DEFAULT_ENABLED_SITES,
+  DEFAULT_SHOW_MISSING_LINKS,
   DEFAULT_SITE_ORDER,
   SETTINGS_STORAGE_KEY,
+  SHOW_MISSING_LINKS_STORAGE_KEY,
   SITE_ORDER_STORAGE_KEY,
   SUPPORTED_SITES,
   filterSiteIds,
   getAutoTrackEnabled,
   getAvailableSiteCountries,
   getDebugModeEnabled,
+  getShowMissingLinks,
   getSiteCountryMeta,
   getSiteOption,
   getSiteSettings,
@@ -27,6 +30,7 @@ import {
   moveSiteRelative,
   setAutoTrackEnabled,
   setDebugModeEnabled,
+  setShowMissingLinks,
   setSiteSettings,
   splitSitesBySelection,
   type SiteCountryFilter,
@@ -71,6 +75,9 @@ const unselectedCountryFilterEl = document.getElementById(
 const unselectedFilterResetBtn = document.getElementById(
   'unselected-filter-reset',
 ) as HTMLButtonElement | null;
+const showMissingLinksToggleEl = document.getElementById(
+  'show-missing-links-toggle',
+) as HTMLInputElement | null;
 const autoTrackToggleEl = document.getElementById('auto-track-toggle') as HTMLInputElement | null;
 const cacheCountEl = document.getElementById('cache-count') as HTMLElement | null;
 const clearCacheBtn = document.getElementById('clear-cache') as HTMLButtonElement | null;
@@ -584,6 +591,15 @@ async function loadSiteSettings(): Promise<void> {
   renderSitesList();
 }
 
+async function loadShowMissingLinksSetting(): Promise<void> {
+  if (!showMissingLinksToggleEl) return;
+  try {
+    showMissingLinksToggleEl.checked = await getShowMissingLinks();
+  } catch {
+    showMissingLinksToggleEl.checked = DEFAULT_SHOW_MISSING_LINKS;
+  }
+}
+
 async function loadAutoTrackSetting(): Promise<void> {
   if (!autoTrackToggleEl) return;
   try {
@@ -740,6 +756,18 @@ async function handleClearCache(): Promise<void> {
   }
 }
 
+showMissingLinksToggleEl?.addEventListener('change', async () => {
+  const nextValue = Boolean(showMissingLinksToggleEl.checked);
+  try {
+    await setShowMissingLinks(nextValue);
+    setStatus(
+      nextValue ? 'Показ серых ссылок на поиск включён' : 'Показ серых ссылок на поиск выключен',
+    );
+  } catch {
+    setStatus('Не удалось сохранить настройку');
+  }
+});
+
 autoTrackToggleEl?.addEventListener('change', async () => {
   const nextValue = Boolean(autoTrackToggleEl.checked);
   try {
@@ -781,6 +809,9 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (changes[AUTO_TRACK_STORAGE_KEY]) {
     void loadAutoTrackSetting();
   }
+  if (changes[SHOW_MISSING_LINKS_STORAGE_KEY]) {
+    void loadShowMissingLinksSetting();
+  }
   if (changes[DEBUG_MODE_STORAGE_KEY]) {
     void loadDebugModeSetting();
   }
@@ -794,6 +825,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 
 initCountryFilterOptions();
 void loadSiteSettings();
+void loadShowMissingLinksSetting();
 void loadAutoTrackSetting();
 void loadDebugModeSetting();
 void loadDebugLogs();
