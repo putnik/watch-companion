@@ -195,6 +195,7 @@ test('buildKinopoiskLinkDescriptors excludes Kinopoisk, handles P2603 Wikidata s
       { kind: 'myshows', isMissing: false },
       { kind: 'disneyplus', isMissing: true },
       { kind: 'okko', isMissing: true },
+      { kind: 'plex', isMissing: true },
     ],
   );
 

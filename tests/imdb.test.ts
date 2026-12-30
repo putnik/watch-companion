@@ -181,6 +181,7 @@ test('buildImdbLinkDescriptors excludes IMDb, handles P345 Wikidata state, anime
       { kind: 'myshows', isMissing: false },
       { kind: 'disneyplus', isMissing: true },
       { kind: 'okko', isMissing: true },
+      { kind: 'plex', isMissing: true },
     ],
   );
 

@@ -48,6 +48,12 @@ const entryConfigs = [
   },
   {
     ...sharedOptions,
+    entryPoints: [path.join(rootDir, 'src/content/plex-bridge.ts')],
+    outfile: path.join(distDir, 'plex-bridge.js'),
+    format: 'iife',
+  },
+  {
+    ...sharedOptions,
     entryPoints: [path.join(rootDir, 'src/popup/popup.ts')],
     outfile: path.join(distDir, 'popup/popup.js'),
     format: 'iife',

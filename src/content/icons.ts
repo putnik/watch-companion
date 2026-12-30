@@ -137,6 +137,28 @@ export function createOkkoIcon(): SVGSVGElement {
 }
 
 /**
+ * Official Plex golden chevron mark (derived from watch.plex.tv brand logo SVG).
+ */
+export function createPlexIcon(): SVGSVGElement {
+  const svg = createSvgElement('svg', {
+    viewBox: '0 0 24 24',
+    width: '20',
+    height: '20',
+    'aria-hidden': 'true',
+    class: 'watchcompanion-provider__icon watchcompanion-provider__icon--plex',
+  });
+
+  svg.appendChild(
+    createSvgElement('path', {
+      d: 'M12.1 22H5.16L11.9 12L5.16 2H12.1L18.84 12L12.1 22Z',
+      fill: '#E5A00D',
+    }),
+  );
+
+  return svg;
+}
+
+/**
  * MyShows TV emblem in official brand red.
  */
 export function createMyShowsIcon(): SVGSVGElement {

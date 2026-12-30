@@ -213,6 +213,7 @@ test('buildTmdbLinkDescriptors excludes TMDB, handles P4947/P4983 Wikidata state
       { kind: 'myshows', isMissing: true },
       { kind: 'disneyplus', isMissing: true },
       { kind: 'okko', isMissing: true },
+      { kind: 'plex', isMissing: true },
     ],
   );
 

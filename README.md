@@ -13,6 +13,7 @@ A Chrome extension (Manifest V3) that connects movie and TV show pages across on
 | [Crunchyroll](https://www.crunchyroll.com/) | Online cinema | [P11330](https://www.wikidata.org/wiki/Property:P11330), [P4110](https://www.wikidata.org/wiki/Property:P4110) | Yes (series) | Yes¹ | Yes (source — episodes) | Yes |
 | [Disney+](https://www.disneyplus.com/) | Online cinema | [P13902](https://www.wikidata.org/wiki/Property:P13902), [P7596](https://www.wikidata.org/wiki/Property:P7596), [P7595](https://www.wikidata.org/wiki/Property:P7595) | Yes (series, movies) | Yes | Yes (source — episodes, movies) | Yes |
 | [Okko](https://okko.tv/) | Online cinema | [P14727](https://www.wikidata.org/wiki/Property:P14727) | Yes (movies) | Yes | Yes (source — movies) | Yes |
+| [Plex](https://watch.plex.tv/) | Online cinema | [P11460](https://www.wikidata.org/wiki/Property:P11460) | Yes (series, seasons, movies) | Yes | Yes (source — movies) | Yes |
 | [IMDb](https://www.imdb.com/) | Database | [P345](https://www.wikidata.org/wiki/Property:P345) | Yes (movies, series) | Yes | No | No |
 | [Kinopoisk](https://www.kinopoisk.ru/) | Database | [P2603](https://www.wikidata.org/wiki/Property:P2603) | Yes (movies, series) | Yes | No | No |
 | [TMDB](https://www.themoviedb.org/) | Database | [P4983](https://www.wikidata.org/wiki/Property:P4983), [P4947](https://www.wikidata.org/wiki/Property:P4947) | Yes (series, movies) | Yes | No | No |

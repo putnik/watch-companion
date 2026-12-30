@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "WatchCompanion — MyShows, Crunchyroll, Disney+, Okko, IMDb, Кинопоиск, TMDB & Wikidata",
+  "name": "WatchCompanion — MyShows, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиск, TMDB & Wikidata",
   "version": "1.0.0",
-  "description": "Показывает на страницах MyShows.me, Crunchyroll, Disney+, Okko, IMDb, Кинопоиска и TMDB ссылки между сервисами через Wikidata и автоматически отмечает просмотренные эпизоды и фильмы.",
+  "description": "Показывает на страницах MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиска и TMDB ссылки между сервисами через Wikidata и автоматически отмечает просмотренные эпизоды и фильмы.",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
@@ -45,6 +45,14 @@
     },
     {
       "matches": [
+        "https://watch.plex.tv/*"
+      ],
+      "js": ["plex-bridge.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
         "https://myshows.me/*",
         "https://*.myshows.me/*",
         "https://www.crunchyroll.com/*",
@@ -53,6 +61,8 @@
         "https://disneyplus.com/*",
         "https://okko.tv/*",
         "https://www.okko.tv/*",
+        "https://watch.plex.tv/*",
+        "https://app.plex.tv/*",
         "https://www.imdb.com/*",
         "https://imdb.com/*",
         "https://m.imdb.com/*",
@@ -74,7 +84,9 @@
         "https://www.disneyplus.com/*",
         "https://disneyplus.com/*",
         "https://okko.tv/*",
-        "https://*.okko.tv/*"
+        "https://*.okko.tv/*",
+        "https://watch.plex.tv/*",
+        "https://app.plex.tv/*"
       ],
       "js": ["player-monitor.js"],
       "all_frames": true,

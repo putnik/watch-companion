@@ -83,6 +83,34 @@
   z-index: 1;
 }
 
+.watchcompanion-plex-links {
+  display: inline-flex;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+.watchcompanion-plex-links--inline {
+  margin-right: 8px;
+  align-self: center;
+}
+
+.watchcompanion-plex-links--block {
+  display: flex;
+  width: 100%;
+  position: relative;
+  z-index: 1;
+}
+
+.watchcompanion-plex-links--watch {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.watchcompanion-plex-links--app {
+  margin-top: -12px;
+  margin-bottom: -12px;
+}
+
 .watchcompanion-imdb-links {
   display: inline-flex;
   vertical-align: middle;

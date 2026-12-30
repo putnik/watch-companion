@@ -45,6 +45,7 @@ export const SHADOW_LINKS_CSS = `
 .watchcompanion-cr-provider .watchcompanion-provider__icon--okko,
 .watchcompanion-dp-provider .watchcompanion-provider__icon--okko,
 .watchcompanion-okko-provider .watchcompanion-provider__icon--okko,
+.watchcompanion-plex-provider .watchcompanion-provider__icon--okko,
 .watchcompanion-imdb-provider .watchcompanion-provider__icon--okko,
 .watchcompanion-kp-links--dark .watchcompanion-provider__icon--okko,
 .watchcompanion-tmdb-provider .watchcompanion-provider__icon--okko {
@@ -59,6 +60,7 @@ export const SHADOW_LINKS_CSS = `
 .watchcompanion-cr-provider .watchcompanion-kp-icon--light,
 .watchcompanion-dp-provider .watchcompanion-kp-icon--light,
 .watchcompanion-okko-provider .watchcompanion-kp-icon--light,
+.watchcompanion-plex-provider .watchcompanion-kp-icon--light,
 .watchcompanion-imdb-provider .watchcompanion-kp-icon--light,
 .watchcompanion-tmdb-provider .watchcompanion-kp-icon--light {
   display: none;
@@ -68,6 +70,7 @@ export const SHADOW_LINKS_CSS = `
 .watchcompanion-cr-provider .watchcompanion-kp-icon--dark,
 .watchcompanion-dp-provider .watchcompanion-kp-icon--dark,
 .watchcompanion-okko-provider .watchcompanion-kp-icon--dark,
+.watchcompanion-plex-provider .watchcompanion-kp-icon--dark,
 .watchcompanion-imdb-provider .watchcompanion-kp-icon--dark,
 .watchcompanion-tmdb-provider .watchcompanion-kp-icon--dark {
   display: inline;
@@ -183,6 +186,7 @@ export const SHADOW_LINKS_CSS = `
 
 .watchcompanion-cr-links,
 .watchcompanion-dp-links,
+.watchcompanion-plex-links,
 .watchcompanion-imdb-links,
 .watchcompanion-kp-links,
 .watchcompanion-tmdb-links {
@@ -192,6 +196,10 @@ export const SHADOW_LINKS_CSS = `
   gap: 8px;
   width: 100%;
   box-sizing: border-box;
+}
+
+.watchcompanion-plex-links {
+  gap: var(--size-xs, 8px);
 }
 
 .watchcompanion-okko-links {
@@ -206,6 +214,7 @@ export const SHADOW_LINKS_CSS = `
 .watchcompanion-cr-links--inline,
 .watchcompanion-dp-links--inline,
 .watchcompanion-okko-links--inline,
+.watchcompanion-plex-links--inline,
 .watchcompanion-imdb-links--inline,
 .watchcompanion-kp-links--inline,
 .watchcompanion-tmdb-links--inline {
@@ -249,6 +258,7 @@ export const SHADOW_LINKS_CSS = `
 
 .watchcompanion-cr-provider .watchcompanion-provider__icon--disneyplus,
 .watchcompanion-okko-provider .watchcompanion-provider__icon--disneyplus,
+.watchcompanion-plex-provider .watchcompanion-provider__icon--disneyplus,
 .watchcompanion-imdb-provider .watchcompanion-provider__icon--disneyplus,
 .watchcompanion-kp-links--dark .watchcompanion-provider__icon--disneyplus,
 .watchcompanion-tmdb-provider .watchcompanion-provider__icon--disneyplus,
@@ -414,6 +424,89 @@ export const SHADOW_LINKS_CSS = `
 }
 
 .watchcompanion-okko-provider.watchcompanion-provider--missing:hover .watchcompanion-provider__icon {
+  filter: grayscale(1) brightness(1.5);
+  opacity: 0.85;
+}
+
+.watchcompanion-plex-provider {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: var(--border-radius-max, 9999px);
+  background: var(--color-background-control, rgba(255, 255, 255, 0.1));
+  border: none;
+  box-sizing: border-box;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast, 0.1s) ease-out,
+    opacity 0.15s ease,
+    transform var(--duration-fast, 0.1s) ease-out,
+    filter 0.15s ease;
+}
+
+.watchcompanion-plex-provider--watch {
+  border-radius: var(--border-radius-max, 9999px);
+}
+
+.watchcompanion-plex-provider--watch:hover {
+  background: var(--color-background-control-focus, rgba(255, 255, 255, 0.2));
+  opacity: 1;
+  transform: scale(1.05);
+}
+
+.watchcompanion-plex-provider--watch:active {
+  transform: scale(0.95);
+}
+
+.watchcompanion-plex-provider--app {
+  border-radius: var(--border-radius-s, 4px);
+}
+
+.watchcompanion-plex-provider--app:hover {
+  background: var(--color-background-control-focus, rgba(255, 255, 255, 0.18));
+  opacity: 1;
+  transform: none;
+}
+
+.watchcompanion-plex-provider:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 var(--size-focusRing, 2px) var(--color-keyboard-focus, #8af);
+}
+
+.watchcompanion-plex-provider .watchcompanion-provider__icon--wikidata {
+  width: 24px;
+  height: 16px;
+  filter: brightness(1.2);
+}
+
+.watchcompanion-plex-provider.watchcompanion-provider--missing {
+  background: var(--color-background-control, rgba(255, 255, 255, 0.1));
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-plex-provider.watchcompanion-provider--missing .watchcompanion-provider__icon {
+  filter: grayscale(1) brightness(1.35);
+  opacity: 0.45;
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+.watchcompanion-plex-provider--watch.watchcompanion-provider--missing:hover {
+  background: var(--color-background-control-focus, rgba(255, 255, 255, 0.2));
+  filter: none;
+  opacity: 1;
+  transform: scale(1.05);
+}
+
+.watchcompanion-plex-provider--app.watchcompanion-provider--missing:hover {
+  background: var(--color-background-control-focus, rgba(255, 255, 255, 0.18));
+  filter: none;
+  opacity: 1;
+  transform: none;
+}
+
+.watchcompanion-plex-provider.watchcompanion-provider--missing:hover .watchcompanion-provider__icon {
   filter: grayscale(1) brightness(1.5);
   opacity: 0.85;
 }

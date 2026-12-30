@@ -95,6 +95,19 @@ export function buildOkkoSearchUrl(query: string): string {
   return `https://okko.tv/search/${encodeURIComponent(trimmed)}`;
 }
 
+export function buildPlexUrl(plexId: string): string {
+  return `https://app.plex.tv/desktop/#!/provider/tv.plex.provider.metadata/details?key=/library/metadata/${encodeURIComponent(plexId)}`;
+}
+
+export function buildPlexSearchUrl(query: string): string {
+  const url = new URL('https://watch.plex.tv/search');
+  const trimmed = query.trim();
+  if (trimmed) {
+    url.searchParams.set('query', trimmed);
+  }
+  return url.toString();
+}
+
 export function buildImdbUrl(imdbId: string): string {
   return `https://www.imdb.com/title/${encodeURIComponent(imdbId)}/`;
 }

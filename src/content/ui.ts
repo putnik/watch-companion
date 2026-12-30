@@ -14,6 +14,7 @@ import {
   buildMalSearchUrl,
   buildMyShowsSearchUrl,
   buildOkkoSearchUrl,
+  buildPlexSearchUrl,
   buildTmdbSearchUrl,
   buildTraktSearchUrl,
   buildWikidataSearchUrl,
@@ -26,6 +27,7 @@ import {
   type KinopoiskInjectionTarget,
 } from './kinopoisk.ts';
 import type { OkkoInjectionTarget } from './okko.ts';
+import type { PlexInjectionTarget } from './plex.ts';
 import type { TmdbInjectionTarget } from './tmdb.ts';
 import {
   findNativeTabPanels,
@@ -40,6 +42,7 @@ import {
   createMalIcon,
   createMyShowsIcon,
   createOkkoIcon,
+  createPlexIcon,
   createTmdbIcon,
   createTraktIcon,
   createWikidataIcon,
@@ -72,6 +75,9 @@ function formatMatchSourceLabel(matchedBy: WikidataLookupResult['matchedBy']): s
       return 'старому ID фильма Disney+ (P7595)';
     case 'okkoMovie':
       return 'Okko (P14727)';
+    case 'plex':
+    case 'plexParent':
+      return 'Plex (P11460)';
     default:
       return 'другому ID';
   }
@@ -80,9 +86,15 @@ function formatMatchSourceLabel(matchedBy: WikidataLookupResult['matchedBy']): s
 function buildDescriptorForSite(
   site: SiteId,
   result: WikidataLookupResult,
-  options: { host: HostSiteId; isAnime: boolean; searchTitle: string; currentId?: string },
+  options: {
+    host: HostSiteId;
+    isAnime: boolean;
+    searchTitle: string;
+    currentId?: string;
+    parentId?: string;
+  },
 ): LinkDescriptor | null {
-  const { host, isAnime, searchTitle, currentId } = options;
+  const { host, isAnime, searchTitle, currentId, parentId } = options;
 
   switch (site) {
     case 'wikidata': {
@@ -134,6 +146,25 @@ function buildDescriptorForSite(
             ariaLabel: isLinked
               ? `Открыть в Викиданных (${result.wikidataId})`
               : `Открыть в Викиданных (${result.wikidataId}), нет связи P14727`,
+            isMissing: !isLinked,
+          };
+        }
+
+        if (host === 'plex') {
+          const isLinked =
+            result.matchedBy === 'plex' ||
+            result.matchedBy === 'plexParent' ||
+            Boolean(currentId && result.plexId?.toLowerCase() === currentId.toLowerCase()) ||
+            Boolean(parentId && result.plexId?.toLowerCase() === parentId.toLowerCase());
+          return {
+            kind: 'wikidata',
+            href: result.wikidataUrl,
+            title: isLinked
+              ? `Викиданные (${result.wikidataId})`
+              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Plex (P11460)`,
+            ariaLabel: isLinked
+              ? `Открыть в Викиданных (${result.wikidataId})`
+              : `Открыть в Викиданных (${result.wikidataId}), нет связи P11460`,
             isMissing: !isLinked,
           };
         }
@@ -306,6 +337,30 @@ function buildDescriptorForSite(
           ? `Не привязано к Okko — искать «${searchTitle}»`
           : 'Поиск на Okko',
         ariaLabel: 'Поиск на Okko',
+        isMissing: true,
+      };
+    }
+
+    case 'plex': {
+      if (result.plexUrl) {
+        return {
+          kind: 'plex',
+          href: result.plexUrl,
+          title: 'Plex',
+          ariaLabel: 'Открыть на Plex',
+          isMissing: false,
+        };
+      }
+      if (isCinemaSite(host)) {
+        return null;
+      }
+      return {
+        kind: 'plex',
+        href: buildPlexSearchUrl(searchTitle),
+        title: searchTitle
+          ? `Не привязано к Plex — искать «${searchTitle}»`
+          : 'Поиск на Plex',
+        ariaLabel: 'Поиск на Plex',
         isMissing: true,
       };
     }
@@ -523,6 +578,35 @@ export function buildOkkoLinkDescriptors(
   return links;
 }
 
+export function buildPlexLinkDescriptors(
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    enabledSites?: readonly SiteId[];
+    currentId?: string;
+    parentId?: string;
+  },
+): LinkDescriptor[] {
+  const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'plex');
+  const links: LinkDescriptor[] = [];
+
+  for (const site of sites) {
+    const descriptor = buildDescriptorForSite(site, result, {
+      host: 'plex',
+      isAnime: Boolean(options.isAnime),
+      searchTitle: options.searchTitle,
+      currentId: options.currentId,
+      parentId: options.parentId,
+    });
+    if (descriptor) {
+      links.push(descriptor);
+    }
+  }
+
+  return links;
+}
+
 export function buildImdbLinkDescriptors(
   result: WikidataLookupResult,
   options: {
@@ -614,6 +698,8 @@ function createIconForKind(kind: LinkDescriptor['kind']): SVGSVGElement {
       return createDisneyPlusIcon();
     case 'okko':
       return createOkkoIcon();
+    case 'plex':
+      return createPlexIcon();
     case 'myshows':
       return createMyShowsIcon();
     case 'imdb':
@@ -954,6 +1040,13 @@ export function hasRenderedTmdbSignature(
 
 export function hasRenderedOkkoSignature(
   target: OkkoInjectionTarget,
+  signature: string,
+): boolean {
+  return hasRenderedImdbSignature(target, signature);
+}
+
+export function hasRenderedPlexSignature(
+  target: PlexInjectionTarget,
   signature: string,
 ): boolean {
   return hasRenderedImdbSignature(target, signature);
@@ -1587,6 +1680,59 @@ export function renderOkkoWatchCompanionLinks(
     const linksInner = mountLinksInShadowRoot(wrapper, {
       innerClassName: linksClassName,
       providerClassName: 'watchcompanion-okko-provider',
+      descriptors,
+      signature: options.signature,
+    });
+
+    if (target.placement === 'append') {
+      target.element.appendChild(wrapper);
+    } else if (target.placement === 'before') {
+      target.element.insertAdjacentElement('beforebegin', wrapper);
+    } else {
+      target.element.insertAdjacentElement('afterend', wrapper);
+    }
+    scheduleHiddenLinksFallbackCheck(linksInner);
+  });
+}
+
+export function renderPlexWatchCompanionLinks(
+  target: PlexInjectionTarget,
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    signature: string;
+    enabledSites: readonly SiteId[];
+    currentId?: string;
+    parentId?: string;
+  },
+): void {
+  const descriptors = buildPlexLinkDescriptors(result, {
+    isAnime: options.isAnime,
+    searchTitle: options.searchTitle,
+    enabledSites: options.enabledSites,
+    currentId: options.currentId,
+    parentId: options.parentId,
+  });
+
+  requestAnimationFrame(() => {
+    if (!target.element.isConnected) return;
+
+    clearWatchCompanionLinks(document);
+
+    if (descriptors.length === 0) {
+      return;
+    }
+
+    const wrapper = document.createElement('div');
+    const linksClassName = `watchcompanion-plex-links watchcompanion-plex-links--${target.variant} watchcompanion-plex-links--${target.surface}`;
+    wrapper.className = linksClassName;
+    wrapper.dataset.watchcompanion = 'container';
+    wrapper.dataset.watchcompanionSignature = options.signature;
+
+    const linksInner = mountLinksInShadowRoot(wrapper, {
+      innerClassName: linksClassName,
+      providerClassName: `watchcompanion-plex-provider watchcompanion-plex-provider--${target.surface}`,
       descriptors,
       signature: options.signature,
     });

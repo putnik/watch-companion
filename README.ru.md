@@ -13,6 +13,7 @@
 | [Crunchyroll](https://www.crunchyroll.com/) | Кинотеатр | [P11330](https://www.wikidata.org/wiki/Property:P11330), [P4110](https://www.wikidata.org/wiki/Property:P4110) | Да (сериалы) | Да¹ | Да (источник — серии) | Да |
 | [Disney+](https://www.disneyplus.com/) | Кинотеатр | [P13902](https://www.wikidata.org/wiki/Property:P13902), [P7596](https://www.wikidata.org/wiki/Property:P7596), [P7595](https://www.wikidata.org/wiki/Property:P7595) | Да (сериалы, фильмы) | Да | Да (источник — серии, фильмы) | Да |
 | [Okko](https://okko.tv/) | Кинотеатр | [P14727](https://www.wikidata.org/wiki/Property:P14727) | Да (фильмы) | Да | Да (источник — фильмы) | Да |
+| [Plex](https://watch.plex.tv/) | Кинотеатр | [P11460](https://www.wikidata.org/wiki/Property:P11460) | Да (сериалы, сезоны, фильмы) | Да | Да (источник — фильмы) | Да |
 | [IMDb](https://www.imdb.com/) | База данных | [P345](https://www.wikidata.org/wiki/Property:P345) | Да (фильмы, сериалы) | Да | Нет | Нет |
 | [Кинопоиск](https://www.kinopoisk.ru/) | База данных | [P2603](https://www.wikidata.org/wiki/Property:P2603) | Да (фильмы, сериалы) | Да | Нет | Нет |
 | [TMDB](https://www.themoviedb.org/) | База данных | [P4983](https://www.wikidata.org/wiki/Property:P4983), [P4947](https://www.wikidata.org/wiki/Property:P4947) | Да (сериалы, фильмы) | Да | Нет | Нет |

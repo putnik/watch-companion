@@ -26,6 +26,13 @@ import {
 import { extractCurrentWatchEpisode } from './cinemas/index.ts';
 import { rememberOkkoMovieContext } from './cinemas/okko-watch.ts';
 import {
+  PLEX_BRIDGE_SOURCE,
+  getPlexBridgeMetadataForPage,
+  recordPlexBridgeMetadata,
+  rememberPlexMovieContext,
+  type PlexBridgeMetadataItem,
+} from './cinemas/plex-watch.ts';
+import {
   extractCrunchyrollPageContext,
   findCrunchyrollInjectionTarget,
   isCrunchyrollHostname,
@@ -61,6 +68,14 @@ import {
   parseOkkoPath,
 } from './okko.ts';
 import {
+  extractPlexPageContext,
+  findPlexInjectionTarget,
+  isPlexAppHostname,
+  isPlexHostname,
+  isPlexWatchHostname,
+  parsePlexDetailsUrl,
+} from './plex.ts';
+import {
   extractTmdbPageContext,
   findTmdbInjectionTarget,
   isTmdbHostname,
@@ -74,6 +89,7 @@ import {
   hasRenderedImdbSignature,
   hasRenderedKinopoiskSignature,
   hasRenderedOkkoSignature,
+  hasRenderedPlexSignature,
   hasRenderedSignature,
   hasRenderedTmdbSignature,
   renderCrunchyrollWatchCompanionLinks,
@@ -81,14 +97,27 @@ import {
   renderImdbWatchCompanionLinks,
   renderKinopoiskWatchCompanionLinks,
   renderOkkoWatchCompanionLinks,
+  renderPlexWatchCompanionLinks,
   renderTmdbWatchCompanionLinks,
   renderWatchCompanionLinks,
   wasRemovedByWatchCompanion,
 } from './ui.ts';
 
+function getCurrentRouteKey(): string {
+  if (isPlexAppHostname(window.location.hostname)) {
+    return `${window.location.pathname}${window.location.hash}`;
+  }
+  if (isPlexWatchHostname(window.location.hostname)) {
+    return `${window.location.pathname}${window.location.search}`;
+  }
+  return window.location.pathname;
+}
+
 let lastProcessedSignature: string | null = null;
 let lastResultForSignature: WikidataLookupResult | null = null;
-let lastPathname = window.location.pathname;
+let lastRouteKey = getCurrentRouteKey();
+let lastPlexBridgeProbePath: string | null = null;
+let lastPlexBridgeProbeAt = 0;
 let requestSeq = 0;
 let debounceTimer: number | null = null;
 let playCaptureTimer: number | null = null;
@@ -177,23 +206,68 @@ function handleBridgeMessage(event: MessageEvent): void {
   const payload = event.data as {
     source?: string;
     type?: string;
-    items?: DisneyPlusPlayMetadata[];
+    items?: unknown[];
   } | null;
-  if (!payload || payload.source !== DISNEYPLUS_BRIDGE_SOURCE) return;
-  if (payload.type === 'PLAY_METADATA' && Array.isArray(payload.items)) {
-    recordDisneyPlusApiMetadata(payload.items);
-    emitDebugLog('bridge_metadata', {
-      count: payload.items.length,
-      items: payload.items.slice(0, 10).map((it) => ({
-        playId: it.playId,
-        entityId: it.entityId ?? null,
-        seriesTitle: it.seriesTitle ?? null,
-        s: it.seasonNumber ?? null,
-        e: it.episodeNumber ?? null,
-        title: it.title ?? null,
-        dur: it.durationSeconds ?? null,
-      })),
-    });
+  if (!payload) return;
+
+  if (payload.source === DISNEYPLUS_BRIDGE_SOURCE) {
+    if (payload.type === 'PLAY_METADATA' && Array.isArray(payload.items)) {
+      const items = payload.items as DisneyPlusPlayMetadata[];
+      recordDisneyPlusApiMetadata(items);
+      emitDebugLog('bridge_metadata', {
+        count: items.length,
+        items: items.slice(0, 10).map((it) => ({
+          playId: it.playId,
+          entityId: it.entityId ?? null,
+          seriesTitle: it.seriesTitle ?? null,
+          s: it.seasonNumber ?? null,
+          e: it.episodeNumber ?? null,
+          title: it.title ?? null,
+          dur: it.durationSeconds ?? null,
+        })),
+      });
+    }
+    return;
+  }
+
+  if (payload.source === PLEX_BRIDGE_SOURCE) {
+    if (payload.type === 'PAGE_METADATA' && Array.isArray(payload.items)) {
+      const items = payload.items as PlexBridgeMetadataItem[];
+      recordPlexBridgeMetadata(items);
+      emitDebugLog('plex_bridge_metadata', {
+        count: items.length,
+        items: items.slice(0, 10).map((it) => ({
+          plexId: it.plexId,
+          plexParentId: it.plexParentId ?? null,
+          slug: it.slug ?? null,
+          kind: it.kind ?? null,
+          title: it.title ?? null,
+        })),
+      });
+      scheduleCheck(40);
+    }
+  }
+}
+
+function requestPlexBridgeMetadata(pathname: string): void {
+  if (!isPlexWatchHostname(window.location.hostname)) return;
+  const now = Date.now();
+  if (lastPlexBridgeProbePath === pathname && now - lastPlexBridgeProbeAt < 500) {
+    return;
+  }
+  lastPlexBridgeProbePath = pathname;
+  lastPlexBridgeProbeAt = now;
+  try {
+    window.postMessage(
+      {
+        source: PLEX_BRIDGE_SOURCE,
+        type: 'REQUEST_PAGE_METADATA',
+        pathname,
+      },
+      window.location.origin,
+    );
+  } catch {
+    // Non-fatal if bridge is not present.
   }
 }
 
@@ -818,6 +892,115 @@ async function processOkkoPage(pathname: string, forceRefresh: boolean): Promise
   });
 }
 
+async function processPlexPage(routeKey: string, forceRefresh: boolean): Promise<void> {
+  const currentUrl = new URL(window.location.href);
+  const parsed = parsePlexDetailsUrl(currentUrl);
+  if (!parsed) {
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const enabledSites = await ensureEnabledSites();
+  if (!enabledSites || isDisposed || getCurrentRouteKey() !== routeKey) {
+    return;
+  }
+
+  const bridgeMeta =
+    parsed.surface === 'watch'
+      ? getPlexBridgeMetadataForPage(currentUrl.pathname, parsed.slug)
+      : null;
+
+  const context = extractPlexPageContext(
+    document,
+    currentUrl,
+    enabledSites,
+    bridgeMeta
+      ? {
+          plexId: bridgeMeta.plexId,
+          ...(bridgeMeta.plexParentId ? { plexParentId: bridgeMeta.plexParentId } : {}),
+        }
+      : undefined,
+  );
+
+  if (parsed.surface === 'watch' && !context?.plexId) {
+    requestPlexBridgeMetadata(currentUrl.pathname);
+  }
+
+  if (context?.plexId && context.kind === 'movie') {
+    rememberPlexMovieContext(document, currentUrl, {
+      plexId: context.plexId,
+      ...(context.slug ? { slug: context.slug } : {}),
+      title: context.searchTitle,
+      isMovie: true,
+    });
+  }
+
+  const hostSites = getSitesForHost(enabledSites, 'plex');
+  if (hostSites.length === 0) {
+    requestSeq++;
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  if (!context) {
+    return;
+  }
+
+  if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
+    if (!hasRenderedPlexSignature(context.target, context.signature)) {
+      renderPlexWatchCompanionLinks(context.target, lastResultForSignature, {
+        isAnime: context.isAnime,
+        searchTitle: context.searchTitle,
+        signature: context.signature,
+        enabledSites,
+        currentId: context.plexId,
+        parentId: context.plexParentId,
+      });
+    }
+    return;
+  }
+
+  const token = ++requestSeq;
+  lastProcessedSignature = context.signature;
+  lastResultForSignature = null;
+
+  const response = await requestLookup(context.ids, forceRefresh);
+
+  if (token !== requestSeq) {
+    return;
+  }
+
+  if (!response || !response.ok) {
+    lastProcessedSignature = null;
+    return;
+  }
+
+  if (getCurrentRouteKey() !== routeKey) {
+    return;
+  }
+
+  const activeTarget =
+    findPlexInjectionTarget(document, context.surface) ??
+    (context.target.element.isConnected ? context.target : null);
+  if (!activeTarget) {
+    return;
+  }
+
+  lastResultForSignature = response.data;
+  renderPlexWatchCompanionLinks(activeTarget, response.data, {
+    isAnime: context.isAnime,
+    searchTitle: context.searchTitle,
+    signature: context.signature,
+    enabledSites,
+    currentId: context.plexId,
+    parentId: context.plexParentId,
+  });
+}
+
 async function processCurrentPage(forceRefresh = false): Promise<void> {
   if (isDisposed || !isExtensionContextValid()) {
     teardown();
@@ -825,15 +1008,16 @@ async function processCurrentPage(forceRefresh = false): Promise<void> {
   }
 
   const pathname = window.location.pathname;
+  const routeKey = getCurrentRouteKey();
 
-  if (pathname !== lastPathname) {
-    const prevPathname = lastPathname;
-    lastPathname = pathname;
+  if (routeKey !== lastRouteKey) {
+    const prevRouteKey = lastRouteKey;
+    lastRouteKey = routeKey;
     lastProcessedSignature = null;
     lastResultForSignature = null;
     requestSeq++;
     clearWatchCompanionLinks(document);
-    emitDebugLog('route_change', { from: prevPathname, to: pathname });
+    emitDebugLog('route_change', { from: prevRouteKey, to: routeKey });
   }
 
   if (isCrunchyrollHostname(window.location.hostname)) {
@@ -842,6 +1026,8 @@ async function processCurrentPage(forceRefresh = false): Promise<void> {
     await processDisneyPlusPage(pathname, forceRefresh);
   } else if (isOkkoHostname(window.location.hostname)) {
     await processOkkoPage(pathname, forceRefresh);
+  } else if (isPlexHostname(window.location.hostname)) {
+    await processPlexPage(routeKey, forceRefresh);
   } else if (isImdbHostname(window.location.hostname)) {
     await processImdbPage(pathname, forceRefresh);
   } else if (isKinopoiskHostname(window.location.hostname)) {
@@ -934,6 +1120,12 @@ function init(): void {
     window.addEventListener('message', handleBridgeMessage);
     window.postMessage(
       { source: DISNEYPLUS_BRIDGE_SOURCE, type: 'REQUEST_BUFFERED_METADATA' },
+      window.location.origin,
+    );
+  } else if (isPlexWatchHostname(window.location.hostname)) {
+    window.addEventListener('message', handleBridgeMessage);
+    window.postMessage(
+      { source: PLEX_BRIDGE_SOURCE, type: 'REQUEST_BUFFERED_METADATA' },
       window.location.origin,
     );
   }

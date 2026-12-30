@@ -10,6 +10,7 @@ import {
   buildMalUrl,
   buildMyShowsUrl,
   buildOkkoMovieUrl,
+  buildPlexUrl,
   buildTmdbMovieUrl,
   buildTmdbTvUrl,
   buildTraktUrl,
@@ -23,6 +24,7 @@ const PRIORITY: Record<MatchSource, number> = {
   crunchyroll: 1,
   disneyPlus: 1,
   okkoMovie: 1,
+  plex: 1,
   imdb: 2,
   tmdbMovie: 2,
   tmdbTv: 2,
@@ -30,6 +32,7 @@ const PRIORITY: Record<MatchSource, number> = {
   crunchyrollLegacy: 4,
   disneyPlusSeries: 4,
   disneyPlusMovie: 4,
+  plexParent: 4,
 };
 
 function formatMatchKey(source: MatchSource): string {
@@ -59,6 +62,8 @@ export const EMPTY_LOOKUP_RESULT: WikidataLookupResult = {
   disneyPlusUrl: null,
   okkoId: null,
   okkoUrl: null,
+  plexId: null,
+  plexUrl: null,
   imdbId: null,
   imdbUrl: null,
   kinopoiskId: null,
@@ -108,6 +113,15 @@ export function normalizeExternalIds(ids: ExternalIds): ExternalIds {
   if (ids.okkoMovieId && /^[a-z0-9][a-z0-9_-]*$/i.test(ids.okkoMovieId.trim())) {
     normalized.okkoMovieId = ids.okkoMovieId.trim().toLowerCase();
   }
+  if (ids.plexId && /^[0-9a-f]{24}$/i.test(ids.plexId.trim())) {
+    normalized.plexId = ids.plexId.trim().toLowerCase();
+  }
+  if (ids.plexParentId && /^[0-9a-f]{24}$/i.test(ids.plexParentId.trim())) {
+    const parentId = ids.plexParentId.trim().toLowerCase();
+    if (parentId !== normalized.plexId) {
+      normalized.plexParentId = parentId;
+    }
+  }
 
   return normalized;
 }
@@ -124,7 +138,9 @@ export function hasAnyExternalId(ids: ExternalIds): boolean {
       ids.disneyPlusId ||
       ids.disneyPlusSeriesId ||
       ids.disneyPlusMovieId ||
-      ids.okkoMovieId,
+      ids.okkoMovieId ||
+      ids.plexId ||
+      ids.plexParentId,
   );
 }
 
@@ -142,6 +158,8 @@ export function buildLookupCacheKey(rawIds: ExternalIds): string {
   if (ids.disneyPlusSeriesId) parts.push(`dps=${ids.disneyPlusSeriesId}`);
   if (ids.disneyPlusMovieId) parts.push(`dpm=${ids.disneyPlusMovieId}`);
   if (ids.okkoMovieId) parts.push(`okkom=${ids.okkoMovieId}`);
+  if (ids.plexId) parts.push(`plex=${ids.plexId}`);
+  if (ids.plexParentId) parts.push(`plexp=${ids.plexParentId}`);
   return parts.join('&');
 }
 
@@ -204,6 +222,16 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
       `      {\n        ?item wdt:P14727 "${ids.okkoMovieId}" .\n        BIND("${formatMatchKey('okkoMovie')}" AS ?matchKey)\n      }`,
     );
   }
+  if (ids.plexId) {
+    branches.push(
+      `      {\n        ?item wdt:P11460 "${ids.plexId}" .\n        BIND("${formatMatchKey('plex')}" AS ?matchKey)\n      }`,
+    );
+  }
+  if (ids.plexParentId) {
+    branches.push(
+      `      {\n        ?item wdt:P11460 "${ids.plexParentId}" .\n        BIND("${formatMatchKey('plexParent')}" AS ?matchKey)\n      }`,
+    );
+  }
 
   if (branches.length === 0) {
     return null;
@@ -222,6 +250,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     'disneyPlusSeries',
     'disneyPlusMovie',
     'okkoMovie',
+    'plexId',
     'imdbId',
     'kinopoiskId',
     'tmdbTvId',
@@ -233,6 +262,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     'parentDisneyPlusSeries',
     'parentDisneyPlusMovie',
     'parentOkkoMovie',
+    'parentPlex',
     'parentMyshows',
     'parentImdb',
     'parentKinopoisk',
@@ -242,6 +272,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     'parentMal',
     'childDisneyPlus',
     'childOkkoMovie',
+    'childPlex',
     'childMyshows',
     'childImdb',
     'childKinopoisk',
@@ -276,6 +307,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     '  OPTIONAL { ?item wdt:P7596 ?disneyPlusSeriesRaw . }',
     '  OPTIONAL { ?item wdt:P7595 ?disneyPlusMovieRaw . }',
     '  OPTIONAL { ?item wdt:P14727 ?okkoMovieRaw . }',
+    '  OPTIONAL { ?item wdt:P11460 ?plexIdRaw . }',
     '  OPTIONAL { ?item wdt:P345 ?imdbIdRaw . }',
     '  OPTIONAL { ?item wdt:P2603 ?kinopoiskIdRaw . }',
     '  OPTIONAL { ?item wdt:P4983 ?tmdbTvIdRaw . }',
@@ -290,6 +322,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     '      UNION { ?parent wdt:P7596 ?parentDisneyPlusSeriesRaw . }',
     '      UNION { ?parent wdt:P7595 ?parentDisneyPlusMovieRaw . }',
     '      UNION { ?parent wdt:P14727 ?parentOkkoMovieRaw . }',
+    '      UNION { ?parent wdt:P11460 ?parentPlexRaw . }',
     '      UNION { ?parent wdt:P12035 ?parentMyshowsRaw . }',
     '      UNION { ?parent wdt:P345 ?parentImdbRaw . }',
     '      UNION { ?parent wdt:P2603 ?parentKinopoiskRaw . }',
@@ -303,6 +336,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     '      { ?part wdt:P361 ?item . } UNION { ?part wdt:P179 ?item . }',
     '      { ?part wdt:P13902 ?childDisneyPlusRaw . }',
     '      UNION { ?part wdt:P14727 ?childOkkoMovieRaw . }',
+    '      UNION { ?part wdt:P11460 ?childPlexRaw . }',
     '      UNION { ?part wdt:P12035 ?childMyshowsRaw . }',
     '      UNION { ?part wdt:P345 ?childImdbRaw . }',
     '      UNION { ?part wdt:P2603 ?childKinopoiskRaw . }',
@@ -344,7 +378,9 @@ function isMatchSource(value: string | undefined): value is MatchSource {
     value === 'disneyPlus' ||
     value === 'disneyPlusSeries' ||
     value === 'disneyPlusMovie' ||
-    value === 'okkoMovie'
+    value === 'okkoMovie' ||
+    value === 'plex' ||
+    value === 'plexParent'
   );
 }
 
@@ -385,6 +421,11 @@ function normalizeOkkoMovieId(value: string | undefined): string | null {
   return trimmed && /^[a-z0-9][a-z0-9_-]*$/i.test(trimmed) ? trimmed.toLowerCase() : null;
 }
 
+function normalizePlexId(value: string | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed && /^[0-9a-f]{24}$/i.test(trimmed) ? trimmed.toLowerCase() : null;
+}
+
 interface CandidateItem {
   qid: string;
   matchedBy: MatchSource;
@@ -405,6 +446,9 @@ interface CandidateItem {
   okkoMovie: string | null;
   parentOkkoMovie: string | null;
   childOkkoMovie: string | null;
+  plexId: string | null;
+  parentPlexId: string | null;
+  childPlexId: string | null;
   imdbId: string | null;
   parentImdbId: string | null;
   childImdbId: string | null;
@@ -484,6 +528,10 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
     const parentOkkoMovie = normalizeOkkoMovieId(row.parentOkkoMovie?.value);
     const childOkkoMovie = normalizeOkkoMovieId(row.childOkkoMovie?.value);
 
+    const plexId = normalizePlexId(row.plexId?.value);
+    const parentPlexId = normalizePlexId(row.parentPlex?.value);
+    const childPlexId = normalizePlexId(row.childPlex?.value);
+
     const imdbId = normalizeImdbId(row.imdbId?.value);
     const parentImdbId = normalizeImdbId(row.parentImdb?.value);
     const childImdbId = normalizeImdbId(row.childImdb?.value);
@@ -528,6 +576,9 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
         okkoMovie,
         parentOkkoMovie,
         childOkkoMovie,
+        plexId,
+        parentPlexId,
+        childPlexId,
         imdbId,
         parentImdbId,
         childImdbId,
@@ -582,6 +633,13 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
       if (!existing.childOkkoMovie && childOkkoMovie) {
         existing.childOkkoMovie = childOkkoMovie;
       }
+      if (!existing.plexId && plexId) existing.plexId = plexId;
+      if (!existing.parentPlexId && parentPlexId) {
+        existing.parentPlexId = parentPlexId;
+      }
+      if (!existing.childPlexId && childPlexId) {
+        existing.childPlexId = childPlexId;
+      }
       if (!existing.imdbId && imdbId) existing.imdbId = imdbId;
       if (!existing.parentImdbId && parentImdbId) existing.parentImdbId = parentImdbId;
       if (!existing.childImdbId && childImdbId) existing.childImdbId = childImdbId;
@@ -621,6 +679,9 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
     (c.okkoMovie ? 4 : 0) +
     (c.parentOkkoMovie ? 2 : 0) +
     (c.childOkkoMovie ? 1 : 0) +
+    (c.plexId ? 4 : 0) +
+    (c.parentPlexId ? 2 : 0) +
+    (c.childPlexId ? 1 : 0) +
     (c.imdbId ? 2 : 0) +
     (c.kinopoiskId ? 2 : 0) +
     (c.tmdbTvId || c.tmdbMovieId ? 2 : 0) +
@@ -693,6 +754,12 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
     (c) => c.childOkkoMovie,
   ]);
 
+  const resolvedPlexId = pickFirst(primary, sorted, [
+    (c) => c.plexId,
+    (c) => c.parentPlexId,
+    (c) => c.childPlexId,
+  ]);
+
   const resolvedImdbId = pickFirst(primary, sorted, [
     (c) => c.imdbId,
     (c) => c.parentImdbId,
@@ -744,6 +811,8 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
     disneyPlusUrl,
     okkoId: resolvedOkkoMovieId,
     okkoUrl: resolvedOkkoMovieId ? buildOkkoMovieUrl(resolvedOkkoMovieId) : null,
+    plexId: resolvedPlexId,
+    plexUrl: resolvedPlexId ? buildPlexUrl(resolvedPlexId) : null,
     imdbId: resolvedImdbId,
     imdbUrl: resolvedImdbId ? buildImdbUrl(resolvedImdbId) : null,
     kinopoiskId: resolvedKinopoiskId,

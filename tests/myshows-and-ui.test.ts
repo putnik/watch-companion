@@ -74,7 +74,7 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
     },
     { isAnime: true, searchTitle: 'Frieren' },
   );
-  assert.equal(bothDirect.length, 4);
+  assert.equal(bothDirect.length, 5);
   assert.equal(bothDirect[0]?.isMissing, false);
   assert.equal(bothDirect[0]?.href, 'https://www.wikidata.org/wiki/Q111');
   assert.equal(bothDirect[1]?.isMissing, false);
@@ -85,6 +85,9 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
   assert.equal(bothDirect[3]?.kind, 'okko');
   assert.equal(bothDirect[3]?.isMissing, true);
   assert.equal(bothDirect[3]?.href, 'https://okko.tv/search/Frieren');
+  assert.equal(bothDirect[4]?.kind, 'plex');
+  assert.equal(bothDirect[4]?.isMissing, true);
+  assert.equal(bothDirect[4]?.href, 'https://watch.plex.tv/search?query=Frieren');
 
   // 2. Found via IMDb (no P12035) -> GRAY Wikidata icon, but DIRECT link to Q-item!
   const foundByImdb = buildLinkDescriptors(
@@ -96,7 +99,7 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
     },
     { isAnime: false, searchTitle: 'Breaking Bad', currentId: '198' },
   );
-  assert.equal(foundByImdb.length, 3);
+  assert.equal(foundByImdb.length, 4);
   assert.equal(foundByImdb[0]?.kind, 'wikidata');
   assert.equal(foundByImdb[0]?.isMissing, true);
   assert.equal(foundByImdb[0]?.href, 'https://www.wikidata.org/wiki/Q1079');
@@ -105,6 +108,8 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
   assert.equal(foundByImdb[1]?.isMissing, true);
   assert.equal(foundByImdb[2]?.kind, 'okko');
   assert.equal(foundByImdb[2]?.isMissing, true);
+  assert.equal(foundByImdb[3]?.kind, 'plex');
+  assert.equal(foundByImdb[3]?.isMissing, true);
 
   // 2b. Matched via IMDb but Wikidata item has matching P12035 for current page -> colored Wikidata icon
   const matchedByImdbWithSameMyshowsId = buildLinkDescriptors(
@@ -146,7 +151,7 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
     },
     { isAnime: true, searchTitle: 'Sousou no Frieren' },
   );
-  assert.equal(foundByKpAnime.length, 4);
+  assert.equal(foundByKpAnime.length, 5);
   assert.equal(foundByKpAnime[0]?.isMissing, true);
   assert.equal(foundByKpAnime[0]?.href, 'https://www.wikidata.org/wiki/Q222');
   assert.match(foundByKpAnime[0]?.title ?? '', /Кинопоиску.*P12035/);
@@ -159,8 +164,10 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
   assert.equal(foundByKpAnime[2]?.isMissing, true);
   assert.equal(foundByKpAnime[3]?.kind, 'okko');
   assert.equal(foundByKpAnime[3]?.isMissing, true);
+  assert.equal(foundByKpAnime[4]?.kind, 'plex');
+  assert.equal(foundByKpAnime[4]?.isMissing, true);
 
-  // 4. Linked by MyShows P12035, non-Anime without Crunchyroll -> colored Wikidata + gray Disney+ (Crunchyroll omitted)
+  // 4. Linked by MyShows P12035, non-Anime without Crunchyroll -> colored Wikidata + gray Disney+/Okko/Plex (Crunchyroll omitted)
   const directNonAnime = buildLinkDescriptors(
     {
       ...EMPTY_LOOKUP_RESULT,
@@ -172,20 +179,22 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
     },
     { isAnime: false, searchTitle: 'Breaking Bad' },
   );
-  assert.equal(directNonAnime.length, 3);
+  assert.equal(directNonAnime.length, 4);
   assert.equal(directNonAnime[0]?.isMissing, false);
   assert.equal(directNonAnime[0]?.href, 'https://www.wikidata.org/wiki/Q1079');
   assert.equal(directNonAnime[1]?.kind, 'disneyplus');
   assert.equal(directNonAnime[1]?.isMissing, true);
   assert.equal(directNonAnime[2]?.kind, 'okko');
   assert.equal(directNonAnime[2]?.isMissing, true);
+  assert.equal(directNonAnime[3]?.kind, 'plex');
+  assert.equal(directNonAnime[3]?.isMissing, true);
 
   // 5. Wikidata missing completely, Anime -> gray search links
   const noneAnime = buildLinkDescriptors(
     { ...EMPTY_LOOKUP_RESULT },
     { isAnime: true, searchTitle: 'Unknown Anime' },
   );
-  assert.equal(noneAnime.length, 4);
+  assert.equal(noneAnime.length, 5);
   assert.equal(noneAnime[0]?.isMissing, true);
   assert.equal(
     noneAnime[0]?.href,
@@ -200,13 +209,15 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
   assert.equal(noneAnime[2]?.isMissing, true);
   assert.equal(noneAnime[3]?.kind, 'okko');
   assert.equal(noneAnime[3]?.isMissing, true);
+  assert.equal(noneAnime[4]?.kind, 'plex');
+  assert.equal(noneAnime[4]?.isMissing, true);
 
-  // 6. Wikidata missing completely, non-Anime -> gray Wikidata + Disney+ + Okko (Crunchyroll omitted)
+  // 6. Wikidata missing completely, non-Anime -> gray Wikidata + Disney+ + Okko + Plex (Crunchyroll omitted)
   const noneNonAnime = buildLinkDescriptors(
     { ...EMPTY_LOOKUP_RESULT },
     { isAnime: false, searchTitle: 'Sleeper Cell' },
   );
-  assert.equal(noneNonAnime.length, 3);
+  assert.equal(noneNonAnime.length, 4);
   assert.equal(noneNonAnime[0]?.kind, 'wikidata');
   assert.equal(noneNonAnime[0]?.isMissing, true);
   assert.equal(
@@ -217,13 +228,15 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
   assert.equal(noneNonAnime[1]?.isMissing, true);
   assert.equal(noneNonAnime[2]?.kind, 'okko');
   assert.equal(noneNonAnime[2]?.isMissing, true);
+  assert.equal(noneNonAnime[3]?.kind, 'plex');
+  assert.equal(noneNonAnime[3]?.isMissing, true);
 
   // 7. Long anime title -> Crunchyroll search link is truncated at space boundary (<= 32 chars)
   const longTitleAnime = buildLinkDescriptors(
     { ...EMPTY_LOOKUP_RESULT },
     { isAnime: true, searchTitle: 'Cultural Exchange with a Game Centre Girl' },
   );
-  assert.equal(longTitleAnime.length, 4);
+  assert.equal(longTitleAnime.length, 5);
   assert.equal(
     longTitleAnime[0]?.href,
     'https://www.wikidata.org/w/index.php?search=Cultural+Exchange+with+a+Game+Centre+Girl',

@@ -19,11 +19,16 @@ interface VideoTrackEntry {
   state: PlaybackTrackerState;
   streamMediaKey: string | null;
   streamPathname: string | null;
+  streamRoute: string | null;
   lastLoggedDuration: number | null;
   lastSampleLogAt: number;
   lastBlockedLogAt: number;
   highFreqUntil: number;
   lastSeenPathname: string;
+}
+
+function getCurrentRoute(): string {
+  return `${window.location.pathname}${window.location.search}${window.location.hash}`;
 }
 
 const attachedVideos = new WeakMap<HTMLVideoElement, VideoTrackEntry>();
@@ -191,6 +196,7 @@ function handleVideoEvent(video: HTMLVideoElement, ended: boolean): void {
   const { seekableStart, seekableEnd } = readSeekableBounds(video);
   const mediaSrc = video.currentSrc || video.src || window.location.href;
   const pathname = window.location.pathname;
+  const currentRoute = getCurrentRoute();
 
   if (pathname !== entry.lastSeenPathname) {
     const prevPathname = entry.lastSeenPathname;
@@ -275,6 +281,7 @@ function handleVideoEvent(video: HTMLVideoElement, ended: boolean): void {
       const prevPath = entry.streamPathname;
       entry.streamMediaKey = mediaKey;
       entry.streamPathname = pathname;
+      entry.streamRoute = currentRoute;
       entry.highFreqUntil = now + 15_000;
       emitDebugLog('stream_bound', {
         videoId: entry.videoId,
@@ -289,9 +296,10 @@ function handleVideoEvent(video: HTMLVideoElement, ended: boolean): void {
         paused: video.paused,
         ended: ended || video.ended,
       });
-    } else if (inFirstHalf && entry.streamPathname !== pathname) {
+    } else if (inFirstHalf && entry.streamRoute !== currentRoute) {
       const prevPath = entry.streamPathname;
       entry.streamPathname = pathname;
+      entry.streamRoute = currentRoute;
       entry.highFreqUntil = now + 15_000;
       emitDebugLog('stream_bound', {
         videoId: entry.videoId,
@@ -320,9 +328,10 @@ function handleVideoEvent(video: HTMLVideoElement, ended: boolean): void {
   );
 
   if (decision.shouldReport) {
+    const boundRoute = entry.streamRoute ?? entry.streamPathname;
     const sourceUrl =
-      isTopFrameContext() && entry.streamPathname
-        ? new URL(entry.streamPathname, window.location.origin).toString()
+      isTopFrameContext() && boundRoute
+        ? new URL(boundRoute, window.location.origin).toString()
         : undefined;
     emitDebugLog('progress_reported', {
       videoId: entry.videoId,
@@ -390,6 +399,7 @@ function attachVideo(video: HTMLVideoElement): void {
     state: createPlaybackTrackerState(),
     streamMediaKey: null,
     streamPathname: null,
+    streamRoute: null,
     lastLoggedDuration: null,
     lastSampleLogAt: 0,
     lastBlockedLogAt: 0,
@@ -435,6 +445,7 @@ function attachVideo(video: HTMLVideoElement): void {
     resetPlaybackTrackerState(entry.state);
     entry.streamMediaKey = null;
     entry.streamPathname = null;
+    entry.streamRoute = null;
     entry.lastLoggedDuration = null;
     entry.highFreqUntil = Date.now() + 15_000;
   };

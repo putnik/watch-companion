@@ -51,6 +51,8 @@ const sampleResult: WikidataLookupResult = {
   disneyPlusUrl: null,
   okkoId: null,
   okkoUrl: null,
+  plexId: null,
+  plexUrl: null,
   imdbId: null,
   imdbUrl: null,
   kinopoiskId: null,

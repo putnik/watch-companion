@@ -85,6 +85,7 @@ test('site roles distinguish cinemas and trackers and auto-track setting persist
   assert.equal(isCinemaSite('crunchyroll'), true);
   assert.equal(isCinemaSite('disneyplus'), true);
   assert.equal(isCinemaSite('okko'), true);
+  assert.equal(isCinemaSite('plex'), true);
   assert.equal(isCinemaSite('myshows'), false);
   assert.equal(isTrackerSite('myshows'), true);
   assert.equal(isTrackerSite('trakt'), true);
@@ -92,7 +93,8 @@ test('site roles distinguish cinemas and trackers and auto-track setting persist
   assert.equal(isTrackerSite('crunchyroll'), false);
   assert.equal(isTrackerSite('disneyplus'), false);
   assert.equal(isTrackerSite('okko'), false);
-  assert.deepEqual(getSitesByRole('cinema'), ['crunchyroll', 'disneyplus', 'okko']);
+  assert.equal(isTrackerSite('plex'), false);
+  assert.deepEqual(getSitesByRole('cinema'), ['crunchyroll', 'disneyplus', 'okko', 'plex']);
   assert.deepEqual(getSitesByRole('tracker'), ['myshows', 'trakt', 'mal']);
 
   const storage = createMemoryStorage();
