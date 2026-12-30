@@ -32,10 +32,100 @@
             <span class="options__badge" id="sites-count">6 / 11</span>
           </div>
           <p class="options__description">
-            Выберите сайты, которые должны отображаться в блоке ссылок. Перетащите строки или
-            используйте кнопки ↑↓, чтобы изменить порядок.
+            Выберите сайты, которые должны отображаться в блоке ссылок. Перетащите строки в списке
+            выбранных или используйте кнопки ↑↓, чтобы изменить порядок.
           </p>
-          <ol class="options__sites-list" id="sites-list"></ol>
+
+          <div class="options__sites-group">
+            <div class="options__group-header">
+              <h3 class="options__subsection-title">Выбранные</h3>
+              <span class="options__badge" id="selected-sites-count">0</span>
+            </div>
+            <p class="options__empty" id="selected-sites-empty" hidden>
+              Нет выбранных сайтов. Отметьте нужные сайты в списке ниже.
+            </p>
+            <ol
+              class="options__sites-list"
+              id="selected-sites-list"
+              aria-label="Выбранные сайты"
+            ></ol>
+          </div>
+
+          <div class="options__sites-group options__sites-group--unselected">
+            <div class="options__group-header">
+              <h3 class="options__subsection-title">Невыбранные</h3>
+              <span class="options__badge" id="unselected-sites-count">0</span>
+            </div>
+
+            <div class="options__filters" role="region" aria-label="Фильтры невыбранных сайтов">
+              <div class="options__filter-field">
+                <label class="options__filter-label" for="unselected-role-filter">Тип</label>
+                <div class="options__select-wrap">
+                  <select class="options__select" id="unselected-role-filter">
+                    <option value="all">Все типы</option>
+                    <option value="cinema">Кинотеатры</option>
+                    <option value="tracker">Трекеры</option>
+                    <option value="database">Базы данных</option>
+                  </select>
+                  <svg
+                    class="options__select-chevron"
+                    viewBox="0 0 12 12"
+                    width="12"
+                    height="12"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M2.5 4.5L6 8L9.5 4.5"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </div>
+              </div>
+              <div class="options__filter-field">
+                <label class="options__filter-label" for="unselected-country-filter">Страна</label>
+                <div class="options__select-wrap">
+                  <select class="options__select" id="unselected-country-filter">
+                    <option value="all">Все страны</option>
+                  </select>
+                  <svg
+                    class="options__select-chevron"
+                    viewBox="0 0 12 12"
+                    width="12"
+                    height="12"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M2.5 4.5L6 8L9.5 4.5"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="options__button options__button--small options__filter-reset"
+                id="unselected-filter-reset"
+                hidden
+              >
+                Сбросить
+              </button>
+            </div>
+
+            <p class="options__empty" id="unselected-sites-empty" hidden></p>
+            <ul
+              class="options__sites-list"
+              id="unselected-sites-list"
+              aria-label="Невыбранные сайты"
+            ></ul>
+          </div>
         </section>
 
         <section class="options__card">

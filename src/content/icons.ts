@@ -1,3 +1,6 @@
+import type { SiteId } from '../shared/settings.ts';
+import type { SiteCountry } from '../shared/types.ts';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 function createSvgElement<K extends keyof SVGElementTagNameMap>(
@@ -435,6 +438,136 @@ export function createMalIcon(): SVGSVGElement {
   });
   label.textContent = 'MAL';
   svg.appendChild(label);
+
+  return svg;
+}
+
+export function createSiteIcon(siteId: SiteId): SVGSVGElement {
+  switch (siteId) {
+    case 'wikidata':
+      return createWikidataIcon();
+    case 'myshows':
+      return createMyShowsIcon();
+    case 'crunchyroll':
+      return createCrunchyrollIcon();
+    case 'disneyplus':
+      return createDisneyPlusIcon();
+    case 'okko':
+      return createOkkoIcon();
+    case 'plex':
+      return createPlexIcon();
+    case 'imdb':
+      return createImdbIcon();
+    case 'kinopoisk':
+      return createKinopoiskIcon();
+    case 'tmdb':
+      return createTmdbIcon();
+    case 'trakt':
+      return createTraktIcon();
+    case 'mal':
+      return createMalIcon();
+  }
+}
+
+let countryFlagClipSeq = 0;
+
+/**
+ * Compact flag/globe icon representing a site's country or global scope.
+ */
+export function createSiteCountryFlag(country: SiteCountry): SVGSVGElement {
+  if (country === 'global') {
+    const svg = createSvgElement('svg', {
+      viewBox: '0 0 18 18',
+      width: '16',
+      height: '16',
+      fill: 'none',
+      'aria-hidden': 'true',
+      class: 'options__country-flag options__country-flag--global',
+    });
+
+    svg.appendChild(
+      createSvgElement('circle', {
+        cx: '9',
+        cy: '9',
+        r: '7.5',
+        fill: 'currentColor',
+        'fill-opacity': '0.14',
+        stroke: 'currentColor',
+        'stroke-width': '1.25',
+      }),
+    );
+
+    svg.appendChild(
+      createSvgElement('ellipse', {
+        cx: '9',
+        cy: '9',
+        rx: '3.6',
+        ry: '7.5',
+        stroke: 'currentColor',
+        'stroke-width': '1.15',
+      }),
+    );
+
+    svg.appendChild(
+      createSvgElement('path', {
+        d: 'M2.1 6.5H15.9M2.1 11.5H15.9M9 1.5V16.5',
+        stroke: 'currentColor',
+        'stroke-width': '1.1',
+      }),
+    );
+
+    return svg;
+  }
+
+  // Russia tricolor flag (18x13 with rounded corners and subtle border)
+  const svg = createSvgElement('svg', {
+    viewBox: '0 0 18 13',
+    width: '18',
+    height: '13',
+    'aria-hidden': 'true',
+    class: 'options__country-flag options__country-flag--ru',
+  });
+
+  const defs = createSvgElement('defs', {});
+  const clipId = `wc-flag-ru-${++countryFlagClipSeq}`;
+  const clip = createSvgElement('clipPath', { id: clipId });
+  clip.appendChild(
+    createSvgElement('rect', {
+      x: '0.5',
+      y: '0.5',
+      width: '17',
+      height: '12',
+      rx: '2',
+    }),
+  );
+  defs.appendChild(clip);
+  svg.appendChild(defs);
+
+  const stripes = createSvgElement('g', { 'clip-path': `url(#${clipId})` });
+  stripes.appendChild(
+    createSvgElement('rect', { x: '0.5', y: '0.5', width: '17', height: '4', fill: '#FFFFFF' }),
+  );
+  stripes.appendChild(
+    createSvgElement('rect', { x: '0.5', y: '4.5', width: '17', height: '4', fill: '#0039A6' }),
+  );
+  stripes.appendChild(
+    createSvgElement('rect', { x: '0.5', y: '8.5', width: '17', height: '4', fill: '#D52B1E' }),
+  );
+  svg.appendChild(stripes);
+
+  svg.appendChild(
+    createSvgElement('rect', {
+      x: '0.5',
+      y: '0.5',
+      width: '17',
+      height: '12',
+      rx: '2',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-opacity': '0.24',
+      'stroke-width': '0.8',
+    }),
+  );
 
   return svg;
 }

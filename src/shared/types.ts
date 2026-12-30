@@ -19,6 +19,8 @@ export type MatchSource =
 
 export type SiteRole = 'cinema' | 'tracker' | 'database';
 
+export type SiteCountry = 'global' | 'RU';
+
 export type CinemaId = 'crunchyroll' | 'disneyplus' | 'okko' | 'plex';
 
 export type TrackerId = 'myshows';

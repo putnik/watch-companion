@@ -1,5 +1,5 @@
 import type { StorageAreaLike } from './cache.ts';
-import type { SiteRole } from './types.ts';
+import type { SiteCountry, SiteRole } from './types.ts';
 
 export type SiteId =
   | 'wikidata'
@@ -29,21 +29,52 @@ export interface SiteOption {
   id: SiteId;
   label: string;
   roles: readonly SiteRole[];
+  country: SiteCountry;
 }
 
+export interface SiteCountryMeta {
+  code: SiteCountry;
+  label: string;
+  filterLabel: string;
+  flag: string;
+}
+
+export const SITE_COUNTRIES: Readonly<Record<SiteCountry, SiteCountryMeta>> = {
+  global: {
+    code: 'global',
+    label: 'Глобальный сайт',
+    filterLabel: 'Глобальные',
+    flag: '🌐',
+  },
+  RU: {
+    code: 'RU',
+    label: 'Россия',
+    filterLabel: 'Россия',
+    flag: '🇷🇺',
+  },
+};
+
 export const SUPPORTED_SITES: readonly SiteOption[] = [
-  { id: 'wikidata', label: 'Викиданные', roles: ['database'] },
-  { id: 'myshows', label: 'MyShows', roles: ['tracker'] },
-  { id: 'crunchyroll', label: 'Crunchyroll', roles: ['cinema'] },
-  { id: 'disneyplus', label: 'Disney+', roles: ['cinema'] },
-  { id: 'okko', label: 'Okko', roles: ['cinema'] },
-  { id: 'plex', label: 'Plex', roles: ['cinema'] },
-  { id: 'imdb', label: 'IMDb', roles: ['database'] },
-  { id: 'kinopoisk', label: 'Кинопоиск', roles: ['database'] },
-  { id: 'tmdb', label: 'TMDB', roles: ['database'] },
-  { id: 'trakt', label: 'Trakt.tv', roles: ['tracker'] },
-  { id: 'mal', label: 'MyAnimeList', roles: ['tracker'] },
+  { id: 'wikidata', label: 'Викиданные', roles: ['database'], country: 'global' },
+  { id: 'myshows', label: 'MyShows', roles: ['tracker'], country: 'RU' },
+  { id: 'crunchyroll', label: 'Crunchyroll', roles: ['cinema'], country: 'global' },
+  { id: 'disneyplus', label: 'Disney+', roles: ['cinema'], country: 'global' },
+  { id: 'okko', label: 'Okko', roles: ['cinema'], country: 'RU' },
+  { id: 'plex', label: 'Plex', roles: ['cinema'], country: 'global' },
+  { id: 'imdb', label: 'IMDb', roles: ['database'], country: 'global' },
+  { id: 'kinopoisk', label: 'Кинопоиск', roles: ['database'], country: 'RU' },
+  { id: 'tmdb', label: 'TMDB', roles: ['database'], country: 'global' },
+  { id: 'trakt', label: 'Trakt.tv', roles: ['tracker'], country: 'global' },
+  { id: 'mal', label: 'MyAnimeList', roles: ['tracker'], country: 'global' },
 ] as const;
+
+export type SiteRoleFilter = 'all' | SiteRole;
+export type SiteCountryFilter = 'all' | SiteCountry;
+
+export interface SiteFilterCriteria {
+  role?: SiteRoleFilter;
+  country?: SiteCountryFilter;
+}
 
 export const DEFAULT_SITE_ORDER: readonly SiteId[] = SUPPORTED_SITES.map((site) => site.id);
 
@@ -96,6 +127,91 @@ export function isTrackerSite(id: SiteId): boolean {
 
 export function getSitesByRole(role: SiteRole): SiteId[] {
   return SUPPORTED_SITES.filter((site) => site.roles.includes(role)).map((site) => site.id);
+}
+
+export function getSiteCountryMeta(country: SiteCountry): SiteCountryMeta {
+  return SITE_COUNTRIES[country];
+}
+
+export function getAvailableSiteCountries(): SiteCountry[] {
+  const seen = new Set<SiteCountry>();
+  for (const site of SUPPORTED_SITES) {
+    seen.add(site.country);
+  }
+  return [...seen].sort((a, b) => {
+    if (a === 'global') return -1;
+    if (b === 'global') return 1;
+    return getSiteCountryMeta(a).filterLabel.localeCompare(
+      getSiteCountryMeta(b).filterLabel,
+      'ru',
+    );
+  });
+}
+
+export function splitSitesBySelection(
+  siteOrder: readonly SiteId[],
+  selectedSites: ReadonlySet<SiteId> | readonly SiteId[],
+): { selected: SiteId[]; unselected: SiteId[] } {
+  const normalizedOrder = normalizeSiteOrder(siteOrder);
+  const selectedSet =
+    selectedSites instanceof Set ? selectedSites : new Set<SiteId>(selectedSites);
+  const selected: SiteId[] = [];
+  const unselected: SiteId[] = [];
+
+  for (const id of normalizedOrder) {
+    if (selectedSet.has(id)) {
+      selected.push(id);
+    } else {
+      unselected.push(id);
+    }
+  }
+
+  return { selected, unselected };
+}
+
+export function filterSiteIds(
+  siteIds: readonly SiteId[],
+  criteria: SiteFilterCriteria,
+): SiteId[] {
+  const role = criteria.role ?? 'all';
+  const country = criteria.country ?? 'all';
+
+  return siteIds.filter((id) => {
+    const site = getSiteOption(id);
+    if (role !== 'all' && !site.roles.includes(role)) {
+      return false;
+    }
+    if (country !== 'all' && site.country !== country) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export function moveSelectedSite(
+  siteOrder: readonly SiteId[],
+  selectedSites: ReadonlySet<SiteId> | readonly SiteId[],
+  siteId: SiteId,
+  direction: 'up' | 'down',
+): SiteId[] {
+  const { selected } = splitSitesBySelection(siteOrder, selectedSites);
+  const index = selected.indexOf(siteId);
+  if (index === -1) {
+    return normalizeSiteOrder(siteOrder);
+  }
+
+  const neighborIndex = direction === 'up' ? index - 1 : index + 1;
+  const neighborId = selected[neighborIndex];
+  if (!neighborId) {
+    return normalizeSiteOrder(siteOrder);
+  }
+
+  return moveSiteRelative(
+    siteOrder,
+    siteId,
+    neighborId,
+    direction === 'up' ? 'before' : 'after',
+  );
 }
 
 export function normalizeSiteOrder(value: unknown): SiteId[] {

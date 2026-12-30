@@ -1,3 +1,4 @@
+import { createSiteCountryFlag, createSiteIcon } from '../content/icons.ts';
 import { CACHE_KEY_NAMESPACE } from '../shared/cache.ts';
 import {
   DEBUG_LOGS_STORAGE_KEY,
@@ -15,20 +16,27 @@ import {
   SETTINGS_STORAGE_KEY,
   SITE_ORDER_STORAGE_KEY,
   SUPPORTED_SITES,
+  filterSiteIds,
   getAutoTrackEnabled,
+  getAvailableSiteCountries,
   getDebugModeEnabled,
+  getSiteCountryMeta,
   getSiteOption,
   getSiteSettings,
+  moveSelectedSite,
   moveSiteRelative,
-  reorderSiteList,
   setAutoTrackEnabled,
   setDebugModeEnabled,
   setSiteSettings,
+  splitSitesBySelection,
+  type SiteCountryFilter,
   type SiteId,
+  type SiteRoleFilter,
 } from '../shared/settings.ts';
 import type {
   CacheStatsResponse,
   ClearCacheResponse,
+  SiteCountry,
   SiteRole,
 } from '../shared/types.ts';
 
@@ -36,7 +44,33 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const statusEl = document.getElementById('status') as HTMLParagraphElement | null;
 const sitesCountEl = document.getElementById('sites-count') as HTMLSpanElement | null;
-const sitesListEl = document.getElementById('sites-list') as HTMLOListElement | null;
+const selectedSitesCountEl = document.getElementById(
+  'selected-sites-count',
+) as HTMLSpanElement | null;
+const selectedSitesEmptyEl = document.getElementById(
+  'selected-sites-empty',
+) as HTMLParagraphElement | null;
+const selectedSitesListEl = document.getElementById(
+  'selected-sites-list',
+) as HTMLOListElement | null;
+const unselectedSitesCountEl = document.getElementById(
+  'unselected-sites-count',
+) as HTMLSpanElement | null;
+const unselectedSitesEmptyEl = document.getElementById(
+  'unselected-sites-empty',
+) as HTMLParagraphElement | null;
+const unselectedSitesListEl = document.getElementById(
+  'unselected-sites-list',
+) as HTMLUListElement | null;
+const unselectedRoleFilterEl = document.getElementById(
+  'unselected-role-filter',
+) as HTMLSelectElement | null;
+const unselectedCountryFilterEl = document.getElementById(
+  'unselected-country-filter',
+) as HTMLSelectElement | null;
+const unselectedFilterResetBtn = document.getElementById(
+  'unselected-filter-reset',
+) as HTMLButtonElement | null;
 const autoTrackToggleEl = document.getElementById('auto-track-toggle') as HTMLInputElement | null;
 const cacheCountEl = document.getElementById('cache-count') as HTMLElement | null;
 const clearCacheBtn = document.getElementById('clear-cache') as HTMLButtonElement | null;
@@ -51,6 +85,8 @@ const debugLogsListEl = document.getElementById('debug-logs-list') as HTMLOListE
 
 let siteOrder: SiteId[] = [...DEFAULT_SITE_ORDER];
 let selectedSites = new Set<SiteId>();
+let unselectedRoleFilter: SiteRoleFilter = 'all';
+let unselectedCountryFilter: SiteCountryFilter = 'all';
 let debugModeEnabled = DEFAULT_DEBUG_MODE_ENABLED;
 let cachedDebugLogs: DebugLogEntry[] = [];
 let isSaving = false;
@@ -74,7 +110,20 @@ function updateSitesCount(): void {
 function formatPrimarySiteRole(roles: readonly SiteRole[]): string | null {
   if (roles.includes('cinema')) return 'кинотеатр';
   if (roles.includes('tracker')) return 'трекер';
+  if (roles.includes('database')) return 'база данных';
   return null;
+}
+
+function initCountryFilterOptions(): void {
+  if (!unselectedCountryFilterEl) return;
+
+  for (const country of getAvailableSiteCountries()) {
+    const meta = getSiteCountryMeta(country);
+    const option = document.createElement('option');
+    option.value = country;
+    option.textContent = `${meta.flag} ${meta.filterLabel}`;
+    unselectedCountryFilterEl.appendChild(option);
+  }
 }
 
 function createGripIcon(): SVGSVGElement {
@@ -161,8 +210,8 @@ async function flushPendingSaves(): Promise<void> {
 }
 
 function clearDropIndicators(): void {
-  if (!sitesListEl) return;
-  for (const item of sitesListEl.querySelectorAll('.options__site-item')) {
+  if (!selectedSitesListEl) return;
+  for (const item of selectedSitesListEl.querySelectorAll('.options__site-item')) {
     item.classList.remove('options__site-item--drop-before', 'options__site-item--drop-after');
   }
 }
@@ -170,8 +219,8 @@ function clearDropIndicators(): void {
 function clearDragState(): void {
   draggedSiteId = null;
   dropTarget = null;
-  if (!sitesListEl) return;
-  for (const item of sitesListEl.querySelectorAll('.options__site-item')) {
+  if (!selectedSitesListEl) return;
+  for (const item of selectedSitesListEl.querySelectorAll('.options__site-item')) {
     item.classList.remove(
       'options__site-item--dragging',
       'options__site-item--drop-before',
@@ -191,16 +240,16 @@ function commitOrderChange(
   renderSitesList();
   persistSiteSettings('Порядок сайтов сохранён');
 
-  if (focusAfter && sitesListEl) {
+  if (focusAfter && selectedSitesListEl) {
     const escapedId = CSS.escape(focusAfter.siteId);
-    const sameDirBtn = sitesListEl.querySelector<HTMLButtonElement>(
+    const sameDirBtn = selectedSitesListEl.querySelector<HTMLButtonElement>(
       `.options__site-item[data-site-id="${escapedId}"] .options__site-move[data-direction="${focusAfter.direction}"]`,
     );
     if (sameDirBtn && !sameDirBtn.disabled) {
       sameDirBtn.focus();
     } else {
       const opposite = focusAfter.direction === 'up' ? 'down' : 'up';
-      const fallbackBtn = sitesListEl.querySelector<HTMLButtonElement>(
+      const fallbackBtn = selectedSitesListEl.querySelector<HTMLButtonElement>(
         `.options__site-item[data-site-id="${escapedId}"] .options__site-move[data-direction="${opposite}"]`,
       );
       fallbackBtn?.focus();
@@ -208,22 +257,24 @@ function commitOrderChange(
   }
 }
 
-function renderSitesList(): void {
-  if (!sitesListEl) return;
-  sitesListEl.textContent = '';
+function createSiteItemElement(
+  siteId: SiteId,
+  options: {
+    selected: boolean;
+    index: number;
+    total: number;
+  },
+): HTMLLIElement {
+  const site = getSiteOption(siteId);
+  const countryMeta = getSiteCountryMeta(site.country);
+  const checkboxId = `site-toggle-${site.id}`;
 
-  const fragment = document.createDocumentFragment();
-  const lastIndex = siteOrder.length - 1;
+  const item = document.createElement('li');
+  item.className = 'options__site-item';
+  item.dataset.siteId = site.id;
 
-  for (let index = 0; index < siteOrder.length; index++) {
-    const siteId = siteOrder[index]!;
-    const site = getSiteOption(siteId);
-    const checkboxId = `site-toggle-${site.id}`;
-
-    const item = document.createElement('li');
-    item.className = 'options__site-item';
+  if (options.selected) {
     item.draggable = true;
-    item.dataset.siteId = site.id;
 
     item.addEventListener('dragstart', (event) => {
       if (event.target instanceof Element && event.target.closest('button, input')) {
@@ -276,40 +327,73 @@ function renderSitesList(): void {
     handle.setAttribute('aria-hidden', 'true');
     handle.title = 'Перетащите, чтобы изменить порядок';
     handle.appendChild(createGripIcon());
+    item.appendChild(handle);
+  }
 
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.id = checkboxId;
-    checkbox.className = 'options__site-checkbox';
-    checkbox.value = site.id;
-    checkbox.checked = selectedSites.has(site.id);
-    checkbox.addEventListener('change', () => {
-      if (checkbox.checked) {
-        selectedSites.add(site.id);
-      } else {
-        selectedSites.delete(site.id);
-      }
-      updateSitesCount();
-      persistSiteSettings();
-    });
+  const labelId = `site-label-${site.id}`;
 
-    const label = document.createElement('label');
-    label.className = 'options__site-option';
-    label.htmlFor = checkboxId;
-
-    const text = document.createElement('span');
-    text.className = 'options__site-label';
-    text.textContent = site.label;
-    label.appendChild(text);
-
-    const roleBadgeText = formatPrimarySiteRole(site.roles);
-    if (roleBadgeText) {
-      const badge = document.createElement('span');
-      badge.className = 'options__site-role';
-      badge.textContent = roleBadgeText;
-      label.appendChild(badge);
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.id = checkboxId;
+  checkbox.className = 'options__site-checkbox';
+  checkbox.value = site.id;
+  checkbox.checked = options.selected;
+  checkbox.setAttribute('aria-labelledby', labelId);
+  checkbox.addEventListener('change', () => {
+    const hadFocus = document.activeElement === checkbox;
+    if (checkbox.checked) {
+      selectedSites.add(site.id);
+    } else {
+      selectedSites.delete(site.id);
     }
+    renderSitesList();
+    persistSiteSettings();
 
+    if (hadFocus) {
+      const nextCheckbox = document.getElementById(checkboxId) as HTMLInputElement | null;
+      nextCheckbox?.focus();
+    }
+  });
+
+  const info = document.createElement('div');
+  info.className = 'options__site-option';
+
+  const iconWrap = document.createElement('span');
+  iconWrap.className = 'options__site-icon';
+  iconWrap.setAttribute('aria-hidden', 'true');
+  iconWrap.appendChild(createSiteIcon(site.id));
+  info.appendChild(iconWrap);
+
+  const text = document.createElement('span');
+  text.id = labelId;
+  text.className = 'options__site-label';
+  text.textContent = site.label;
+  info.appendChild(text);
+
+  const meta = document.createElement('span');
+  meta.className = 'options__site-meta';
+
+  const roleBadgeText = formatPrimarySiteRole(site.roles);
+  if (roleBadgeText) {
+    const badge = document.createElement('span');
+    badge.className = 'options__site-role';
+    badge.textContent = roleBadgeText;
+    meta.appendChild(badge);
+  }
+
+  const countryBadge = document.createElement('span');
+  countryBadge.className = 'options__site-country';
+  countryBadge.title = countryMeta.label;
+  countryBadge.setAttribute('aria-label', countryMeta.label);
+  countryBadge.appendChild(createSiteCountryFlag(site.country));
+  meta.appendChild(countryBadge);
+
+  info.appendChild(meta);
+
+  item.appendChild(checkbox);
+  item.appendChild(info);
+
+  if (options.selected) {
     const controls = document.createElement('div');
     controls.className = 'options__site-controls';
 
@@ -317,12 +401,12 @@ function renderSitesList(): void {
     moveUpBtn.type = 'button';
     moveUpBtn.className = 'options__site-move';
     moveUpBtn.dataset.direction = 'up';
-    moveUpBtn.disabled = index === 0;
+    moveUpBtn.disabled = options.index === 0;
     moveUpBtn.title = 'Переместить выше';
     moveUpBtn.setAttribute('aria-label', `Переместить «${site.label}» выше`);
     moveUpBtn.appendChild(createArrowIcon('up'));
     moveUpBtn.addEventListener('click', () => {
-      commitOrderChange(reorderSiteList(siteOrder, site.id, index - 1), {
+      commitOrderChange(moveSelectedSite(siteOrder, selectedSites, site.id, 'up'), {
         siteId: site.id,
         direction: 'up',
       });
@@ -332,12 +416,12 @@ function renderSitesList(): void {
     moveDownBtn.type = 'button';
     moveDownBtn.className = 'options__site-move';
     moveDownBtn.dataset.direction = 'down';
-    moveDownBtn.disabled = index === lastIndex;
+    moveDownBtn.disabled = options.index === options.total - 1;
     moveDownBtn.title = 'Переместить ниже';
     moveDownBtn.setAttribute('aria-label', `Переместить «${site.label}» ниже`);
     moveDownBtn.appendChild(createArrowIcon('down'));
     moveDownBtn.addEventListener('click', () => {
-      commitOrderChange(reorderSiteList(siteOrder, site.id, index + 1), {
+      commitOrderChange(moveSelectedSite(siteOrder, selectedSites, site.id, 'down'), {
         siteId: site.id,
         direction: 'down',
       });
@@ -345,19 +429,84 @@ function renderSitesList(): void {
 
     controls.appendChild(moveUpBtn);
     controls.appendChild(moveDownBtn);
-
-    item.appendChild(handle);
-    item.appendChild(checkbox);
-    item.appendChild(label);
     item.appendChild(controls);
-    fragment.appendChild(item);
   }
 
-  sitesListEl.appendChild(fragment);
+  return item;
+}
+
+function renderSitesList(): void {
+  const { selected, unselected } = splitSitesBySelection(siteOrder, selectedSites);
+  const filteredUnselected = filterSiteIds(unselected, {
+    role: unselectedRoleFilter,
+    country: unselectedCountryFilter,
+  });
+  const hasActiveFilters = unselectedRoleFilter !== 'all' || unselectedCountryFilter !== 'all';
+
+  if (selectedSitesListEl) {
+    selectedSitesListEl.textContent = '';
+    const fragment = document.createDocumentFragment();
+    for (let index = 0; index < selected.length; index++) {
+      fragment.appendChild(
+        createSiteItemElement(selected[index]!, {
+          selected: true,
+          index,
+          total: selected.length,
+        }),
+      );
+    }
+    selectedSitesListEl.appendChild(fragment);
+  }
+
+  if (selectedSitesCountEl) {
+    selectedSitesCountEl.textContent = String(selected.length);
+  }
+  if (selectedSitesEmptyEl) {
+    selectedSitesEmptyEl.hidden = selected.length > 0;
+  }
+
+  if (unselectedSitesListEl) {
+    unselectedSitesListEl.textContent = '';
+    const fragment = document.createDocumentFragment();
+    for (let index = 0; index < filteredUnselected.length; index++) {
+      fragment.appendChild(
+        createSiteItemElement(filteredUnselected[index]!, {
+          selected: false,
+          index,
+          total: filteredUnselected.length,
+        }),
+      );
+    }
+    unselectedSitesListEl.appendChild(fragment);
+  }
+
+  if (unselectedSitesCountEl) {
+    unselectedSitesCountEl.textContent = hasActiveFilters
+      ? `${filteredUnselected.length} / ${unselected.length}`
+      : String(unselected.length);
+  }
+
+  if (unselectedFilterResetBtn) {
+    unselectedFilterResetBtn.hidden = !hasActiveFilters;
+  }
+
+  if (unselectedSitesEmptyEl) {
+    if (unselected.length === 0) {
+      unselectedSitesEmptyEl.textContent = 'Все доступные сайты уже выбраны.';
+      unselectedSitesEmptyEl.hidden = false;
+    } else if (filteredUnselected.length === 0) {
+      unselectedSitesEmptyEl.textContent =
+        'Нет невыбранных сайтов, подходящих под выбранные фильтры.';
+      unselectedSitesEmptyEl.hidden = false;
+    } else {
+      unselectedSitesEmptyEl.hidden = true;
+    }
+  }
+
   updateSitesCount();
 }
 
-sitesListEl?.addEventListener('dragover', (event) => {
+selectedSitesListEl?.addEventListener('dragover', (event) => {
   if (!draggedSiteId) return;
   event.preventDefault();
   if (event.dataTransfer) {
@@ -365,13 +514,13 @@ sitesListEl?.addEventListener('dragover', (event) => {
   }
 });
 
-sitesListEl?.addEventListener('dragleave', (event) => {
+selectedSitesListEl?.addEventListener('dragleave', (event) => {
   if (!draggedSiteId) return;
   const related = event.relatedTarget;
-  if (related instanceof Node && sitesListEl.contains(related)) {
+  if (related instanceof Node && selectedSitesListEl.contains(related)) {
     return;
   }
-  const rect = sitesListEl.getBoundingClientRect();
+  const rect = selectedSitesListEl.getBoundingClientRect();
   const isInside =
     event.clientX >= rect.left &&
     event.clientX <= rect.right &&
@@ -383,7 +532,7 @@ sitesListEl?.addEventListener('dragleave', (event) => {
   }
 });
 
-sitesListEl?.addEventListener('drop', (event) => {
+selectedSitesListEl?.addEventListener('drop', (event) => {
   if (!draggedSiteId) return;
   event.preventDefault();
   const sourceId = draggedSiteId;
@@ -393,6 +542,34 @@ sitesListEl?.addEventListener('drop', (event) => {
   if (target) {
     commitOrderChange(moveSiteRelative(siteOrder, sourceId, target.siteId, target.position));
   }
+});
+
+unselectedRoleFilterEl?.addEventListener('change', () => {
+  const value = unselectedRoleFilterEl.value;
+  if (value === 'all' || value === 'cinema' || value === 'tracker' || value === 'database') {
+    unselectedRoleFilter = value;
+  } else {
+    unselectedRoleFilter = 'all';
+  }
+  renderSitesList();
+});
+
+unselectedCountryFilterEl?.addEventListener('change', () => {
+  const value = unselectedCountryFilterEl.value;
+  if (value === 'all' || getAvailableSiteCountries().includes(value as SiteCountry)) {
+    unselectedCountryFilter = value as SiteCountryFilter;
+  } else {
+    unselectedCountryFilter = 'all';
+  }
+  renderSitesList();
+});
+
+unselectedFilterResetBtn?.addEventListener('click', () => {
+  unselectedRoleFilter = 'all';
+  unselectedCountryFilter = 'all';
+  if (unselectedRoleFilterEl) unselectedRoleFilterEl.value = 'all';
+  if (unselectedCountryFilterEl) unselectedCountryFilterEl.value = 'all';
+  renderSitesList();
 });
 
 async function loadSiteSettings(): Promise<void> {
@@ -615,6 +792,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   }
 });
 
+initCountryFilterOptions();
 void loadSiteSettings();
 void loadAutoTrackSetting();
 void loadDebugModeSetting();

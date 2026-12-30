@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createSiteCountryFlag, createSiteIcon } from '../src/content/icons.ts';
+import {
+  DEFAULT_ENABLED_SITES,
+  DEFAULT_SITE_ORDER,
+  SUPPORTED_SITES,
+  filterSiteIds,
+  getAvailableSiteCountries,
+  getSiteCountryMeta,
+  getSiteOption,
+  moveSelectedSite,
+  splitSitesBySelection,
+} from '../src/shared/settings.ts';
+
+class MockSvgElement {
+  readonly tagName: string;
+  readonly attrs = new Map<string, string>();
+  readonly children: MockSvgElement[] = [];
+  textContent = '';
+
+  constructor(tagName: string) {
+    this.tagName = tagName;
+  }
+
+  setAttribute(name: string, value: string): void {
+    this.attrs.set(name, value);
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attrs.get(name) ?? null;
+  }
+
+  appendChild(child: MockSvgElement): MockSvgElement {
+    this.children.push(child);
+    return child;
+  }
+}
+
+test('all supported sites define country metadata with global and Russia categories', () => {
+  assert.deepEqual(getAvailableSiteCountries(), ['global', 'RU']);
+
+  assert.equal(getSiteOption('okko').country, 'RU');
+  assert.equal(getSiteOption('kinopoisk').country, 'RU');
+  assert.equal(getSiteOption('myshows').country, 'RU');
+
+  for (const id of [
+    'wikidata',
+    'crunchyroll',
+    'disneyplus',
+    'plex',
+    'imdb',
+    'tmdb',
+    'trakt',
+    'mal',
+  ] as const) {
+    assert.equal(getSiteOption(id).country, 'global');
+  }
+
+  for (const site of SUPPORTED_SITES) {
+    const meta = getSiteCountryMeta(site.country);
+    assert.ok(meta.label.length > 0);
+    assert.ok(meta.filterLabel.length > 0);
+    assert.ok(meta.flag.length > 0);
+  }
+});
+
+test('splitSitesBySelection and filterSiteIds separate selected/unselected and filter by role & country', () => {
+  const { selected, unselected } = splitSitesBySelection(DEFAULT_SITE_ORDER, DEFAULT_ENABLED_SITES);
+
+  assert.deepEqual(selected, [...DEFAULT_ENABLED_SITES]);
+  assert.deepEqual(unselected, ['imdb', 'kinopoisk', 'tmdb', 'trakt', 'mal']);
+
+  assert.deepEqual(filterSiteIds(unselected, { role: 'all', country: 'all' }), unselected);
+  assert.deepEqual(filterSiteIds(unselected, { role: 'database' }), [
+    'imdb',
+    'kinopoisk',
+    'tmdb',
+  ]);
+  assert.deepEqual(filterSiteIds(unselected, { role: 'tracker' }), ['trakt', 'mal']);
+  assert.deepEqual(filterSiteIds(unselected, { role: 'cinema' }), []);
+
+  assert.deepEqual(filterSiteIds(unselected, { country: 'RU' }), ['kinopoisk']);
+  assert.deepEqual(filterSiteIds(unselected, { country: 'global' }), [
+    'imdb',
+    'tmdb',
+    'trakt',
+    'mal',
+  ]);
+  assert.deepEqual(filterSiteIds(unselected, { role: 'database', country: 'global' }), [
+    'imdb',
+    'tmdb',
+  ]);
+  assert.deepEqual(filterSiteIds(unselected, { role: 'tracker', country: 'RU' }), []);
+});
+
+test('moveSelectedSite reorders across intervening unselected sites', () => {
+  const selected = new Set(['wikidata', 'crunchyroll', 'imdb'] as const);
+  const movedUp = moveSelectedSite(DEFAULT_SITE_ORDER, selected, 'imdb', 'up');
+  assert.deepEqual(splitSitesBySelection(movedUp, selected).selected, [
+    'wikidata',
+    'imdb',
+    'crunchyroll',
+  ]);
+
+  const movedDown = moveSelectedSite(movedUp, selected, 'wikidata', 'down');
+  assert.deepEqual(splitSitesBySelection(movedDown, selected).selected, [
+    'imdb',
+    'wikidata',
+    'crunchyroll',
+  ]);
+
+  // Moving boundary item or unselected item is a no-op
+  assert.deepEqual(moveSelectedSite(movedDown, selected, 'imdb', 'up'), movedDown);
+  assert.deepEqual(moveSelectedSite(movedDown, selected, 'crunchyroll', 'down'), movedDown);
+  assert.deepEqual(moveSelectedSite(movedDown, selected, 'okko', 'up'), movedDown);
+});
+
+test('createSiteIcon and createSiteCountryFlag create valid SVGs for all sites and countries', () => {
+  const prevDocument = globalThis.document;
+  (globalThis as unknown as { document: { createElementNS: (ns: string, tag: string) => MockSvgElement } }).document =
+    {
+      createElementNS(_ns: string, tag: string) {
+        return new MockSvgElement(tag);
+      },
+    };
+
+  try {
+    for (const site of SUPPORTED_SITES) {
+      const icon = createSiteIcon(site.id) as unknown as MockSvgElement;
+      assert.equal(icon.tagName, 'svg');
+      assert.ok(icon.getAttribute('viewBox'));
+      assert.ok(icon.children.length > 0);
+    }
+
+    const globalFlag = createSiteCountryFlag('global') as unknown as MockSvgElement;
+    assert.equal(globalFlag.tagName, 'svg');
+    assert.match(globalFlag.getAttribute('class') ?? '', /options__country-flag--global/);
+
+    const ruFlag1 = createSiteCountryFlag('RU') as unknown as MockSvgElement;
+    const ruFlag2 = createSiteCountryFlag('RU') as unknown as MockSvgElement;
+    assert.equal(ruFlag1.tagName, 'svg');
+    assert.match(ruFlag1.getAttribute('class') ?? '', /options__country-flag--ru/);
+    const clip1 = ruFlag1.children[0]?.children[0]?.getAttribute('id');
+    const clip2 = ruFlag2.children[0]?.children[0]?.getAttribute('id');
+    assert.ok(clip1 && clip2 && clip1 !== clip2);
+  } finally {
+    (globalThis as unknown as { document: typeof prevDocument }).document = prevDocument;
+  }
+});
