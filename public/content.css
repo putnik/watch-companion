@@ -187,6 +187,7 @@
 
 .watchcompanion-cr-provider .watchcompanion-provider__icon--disneyplus,
 .watchcompanion-imdb-provider .watchcompanion-provider__icon--disneyplus,
+.watchcompanion-kp-links--dark .watchcompanion-provider__icon--disneyplus,
 .dark-mode .watchcompanion-provider__icon--disneyplus {
   filter: brightness(1.45);
 }
@@ -335,6 +336,96 @@
 }
 
 .watchcompanion-imdb-provider.watchcompanion-provider--missing:hover {
+  filter: grayscale(1) brightness(1.5);
+  opacity: 0.85;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.watchcompanion-kp-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+.watchcompanion-kp-links--inline {
+  margin-left: 8px;
+  align-self: center;
+}
+
+.watchcompanion-kp-links--block {
+  display: flex;
+  flex: 0 0 100%;
+  width: 100%;
+  margin-top: 12px;
+  margin-bottom: 0;
+  position: relative;
+  z-index: 1;
+  clear: both;
+}
+
+.watchcompanion-kp-provider {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  box-sizing: border-box;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    filter 0.15s ease;
+}
+
+.watchcompanion-kp-provider:hover {
+  background: rgba(0, 0, 0, 0.1);
+  border-color: rgba(0, 0, 0, 0.24);
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.watchcompanion-kp-provider:focus-visible {
+  outline: 2px solid rgba(0, 0, 0, 0.5);
+  outline-offset: 2px;
+}
+
+.watchcompanion-kp-provider .watchcompanion-provider__icon--wikidata {
+  width: 24px;
+  height: 16px;
+}
+
+.watchcompanion-kp-links--dark .watchcompanion-kp-provider {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.watchcompanion-kp-links--dark .watchcompanion-kp-provider:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.38);
+}
+
+.watchcompanion-kp-links--dark .watchcompanion-kp-provider:focus-visible {
+  outline-color: rgba(255, 255, 255, 0.7);
+}
+
+.watchcompanion-kp-links--dark .watchcompanion-provider__icon--wikidata {
+  filter: brightness(1.2);
+}
+
+.watchcompanion-kp-links--dark .watchcompanion-kp-provider.watchcompanion-provider--missing {
+  filter: grayscale(1) brightness(1.35);
+  opacity: 0.5;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.watchcompanion-kp-links--dark .watchcompanion-kp-provider.watchcompanion-provider--missing:hover {
   filter: grayscale(1) brightness(1.5);
   opacity: 0.85;
   border-color: rgba(255, 255, 255, 0.35);

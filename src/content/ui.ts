@@ -21,6 +21,10 @@ import type { CrunchyrollInjectionTarget } from './crunchyroll.ts';
 import type { DisneyPlusInjectionTarget } from './disneyplus.ts';
 import type { ImdbInjectionTarget } from './imdb.ts';
 import {
+  isKinopoiskDarkSurface,
+  type KinopoiskInjectionTarget,
+} from './kinopoisk.ts';
+import {
   findNativeTabPanels,
   findNextNativeElementSibling,
   type MyShowsTabsTarget,
@@ -119,6 +123,23 @@ function buildDescriptorForSite(
             ariaLabel: isLinked
               ? `Открыть в Викиданных (${result.wikidataId})`
               : `Открыть в Викиданных (${result.wikidataId}), нет связи P345`,
+            isMissing: !isLinked,
+          };
+        }
+
+        if (host === 'kinopoisk') {
+          const isLinked =
+            result.matchedBy === 'kinopoisk' ||
+            Boolean(currentId && result.kinopoiskId === currentId);
+          return {
+            kind: 'wikidata',
+            href: result.wikidataUrl,
+            title: isLinked
+              ? `Викиданные (${result.wikidataId})`
+              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Кинопоиска (P2603)`,
+            ariaLabel: isLinked
+              ? `Открыть в Викиданных (${result.wikidataId})`
+              : `Открыть в Викиданных (${result.wikidataId}), нет связи P2603`,
             isMissing: !isLinked,
           };
         }
@@ -432,6 +453,33 @@ export function buildImdbLinkDescriptors(
   return links;
 }
 
+export function buildKinopoiskLinkDescriptors(
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    enabledSites?: readonly SiteId[];
+    currentId?: string;
+  },
+): LinkDescriptor[] {
+  const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'kinopoisk');
+  const links: LinkDescriptor[] = [];
+
+  for (const site of sites) {
+    const descriptor = buildDescriptorForSite(site, result, {
+      host: 'kinopoisk',
+      isAnime: Boolean(options.isAnime),
+      searchTitle: options.searchTitle,
+      currentId: options.currentId,
+    });
+    if (descriptor) {
+      links.push(descriptor);
+    }
+  }
+
+  return links;
+}
+
 function createIconForKind(kind: LinkDescriptor['kind']): SVGSVGElement {
   switch (kind) {
     case 'wikidata':
@@ -726,12 +774,13 @@ export function hasRenderedCrunchyrollSignature(
   }
 
   const sibling = target.element.nextElementSibling;
-  if (!(sibling instanceof HTMLElement)) {
+  if (!sibling || typeof (sibling as HTMLElement).dataset !== 'object') {
     return false;
   }
+  const el = sibling as HTMLElement;
   return (
-    sibling.dataset.watchcompanion === 'container' &&
-    sibling.dataset.watchcompanionSignature === signature
+    el.dataset.watchcompanion === 'container' &&
+    el.dataset.watchcompanionSignature === signature
   );
 }
 
@@ -761,6 +810,13 @@ export function hasRenderedImdbSignature(
     { element: target.element, placement: target.placement, variant: target.variant },
     signature,
   );
+}
+
+export function hasRenderedKinopoiskSignature(
+  target: KinopoiskInjectionTarget,
+  signature: string,
+): boolean {
+  return hasRenderedImdbSignature(target, signature);
 }
 
 export function renderWatchCompanionLinks(
@@ -1137,6 +1193,68 @@ export function renderImdbWatchCompanionLinks(
       anchor.className = item.isMissing
         ? 'watchcompanion-provider watchcompanion-imdb-provider watchcompanion-provider--missing'
         : 'watchcompanion-provider watchcompanion-imdb-provider';
+      anchor.href = item.href;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      anchor.title = item.title;
+      anchor.setAttribute('aria-label', item.ariaLabel);
+      anchor.dataset.watchcompanion = item.kind;
+      anchor.dataset.watchcompanionSignature = options.signature;
+
+      anchor.appendChild(createIconForKind(item.kind));
+      wrapper.appendChild(anchor);
+    }
+
+    if (target.placement === 'append') {
+      target.element.appendChild(wrapper);
+    } else if (target.placement === 'before') {
+      target.element.insertAdjacentElement('beforebegin', wrapper);
+    } else {
+      target.element.insertAdjacentElement('afterend', wrapper);
+    }
+  });
+}
+
+export function renderKinopoiskWatchCompanionLinks(
+  target: KinopoiskInjectionTarget,
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    signature: string;
+    enabledSites: readonly SiteId[];
+    currentId?: string;
+  },
+): void {
+  const descriptors = buildKinopoiskLinkDescriptors(result, {
+    isAnime: options.isAnime,
+    searchTitle: options.searchTitle,
+    enabledSites: options.enabledSites,
+    currentId: options.currentId,
+  });
+
+  requestAnimationFrame(() => {
+    if (!target.element.isConnected) return;
+
+    clearWatchCompanionLinks(document);
+
+    if (descriptors.length === 0) {
+      return;
+    }
+
+    const isDark = isKinopoiskDarkSurface(target.element);
+    const wrapper = document.createElement('div');
+    wrapper.className = isDark
+      ? `watchcompanion-kp-links watchcompanion-kp-links--${target.variant} watchcompanion-kp-links--dark`
+      : `watchcompanion-kp-links watchcompanion-kp-links--${target.variant}`;
+    wrapper.dataset.watchcompanion = 'container';
+    wrapper.dataset.watchcompanionSignature = options.signature;
+
+    for (const item of descriptors) {
+      const anchor = document.createElement('a');
+      anchor.className = item.isMissing
+        ? 'watchcompanion-provider watchcompanion-kp-provider watchcompanion-provider--missing'
+        : 'watchcompanion-provider watchcompanion-kp-provider';
       anchor.href = item.href;
       anchor.target = '_blank';
       anchor.rel = 'noopener noreferrer';

@@ -43,6 +43,12 @@ import {
   parseImdbPath,
 } from './imdb.ts';
 import {
+  extractKinopoiskPageContext,
+  findKinopoiskInjectionTarget,
+  isKinopoiskHostname,
+  parseKinopoiskPath,
+} from './kinopoisk.ts';
+import {
   extractMyShowsPageContext,
   findMyShowsTabsTarget,
   parseMyShowsPath,
@@ -53,10 +59,12 @@ import {
   hasRenderedCrunchyrollSignature,
   hasRenderedDisneyPlusSignature,
   hasRenderedImdbSignature,
+  hasRenderedKinopoiskSignature,
   hasRenderedSignature,
   renderCrunchyrollWatchCompanionLinks,
   renderDisneyPlusWatchCompanionLinks,
   renderImdbWatchCompanionLinks,
+  renderKinopoiskWatchCompanionLinks,
   renderWatchCompanionLinks,
   wasRemovedByWatchCompanion,
 } from './ui.ts';
@@ -562,6 +570,82 @@ async function processImdbPage(pathname: string, forceRefresh: boolean): Promise
   });
 }
 
+async function processKinopoiskPage(pathname: string, forceRefresh: boolean): Promise<void> {
+  if (!parseKinopoiskPath(pathname)) {
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const enabledSites = await ensureEnabledSites();
+  if (!enabledSites || isDisposed || window.location.pathname !== pathname) {
+    return;
+  }
+
+  const hostSites = getSitesForHost(enabledSites, 'kinopoisk');
+  if (hostSites.length === 0) {
+    requestSeq++;
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const context = extractKinopoiskPageContext(document, pathname, enabledSites);
+  if (!context) {
+    return;
+  }
+
+  if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
+    if (!hasRenderedKinopoiskSignature(context.target, context.signature)) {
+      renderKinopoiskWatchCompanionLinks(context.target, lastResultForSignature, {
+        isAnime: context.isAnime,
+        searchTitle: context.searchTitle,
+        signature: context.signature,
+        enabledSites,
+        currentId: context.kinopoiskId,
+      });
+    }
+    return;
+  }
+
+  const token = ++requestSeq;
+  lastProcessedSignature = context.signature;
+  lastResultForSignature = null;
+
+  const response = await requestLookup(context.ids, forceRefresh);
+
+  if (token !== requestSeq) {
+    return;
+  }
+
+  if (!response || !response.ok) {
+    lastProcessedSignature = null;
+    return;
+  }
+
+  if (window.location.pathname !== pathname) {
+    return;
+  }
+
+  const activeTarget =
+    findKinopoiskInjectionTarget(document) ??
+    (context.target.element.isConnected ? context.target : null);
+  if (!activeTarget) {
+    return;
+  }
+
+  lastResultForSignature = response.data;
+  renderKinopoiskWatchCompanionLinks(activeTarget, response.data, {
+    isAnime: context.isAnime,
+    searchTitle: context.searchTitle,
+    signature: context.signature,
+    enabledSites,
+    currentId: context.kinopoiskId,
+  });
+}
+
 async function processCurrentPage(forceRefresh = false): Promise<void> {
   if (isDisposed || !isExtensionContextValid()) {
     teardown();
@@ -586,6 +670,8 @@ async function processCurrentPage(forceRefresh = false): Promise<void> {
     await processDisneyPlusPage(pathname, forceRefresh);
   } else if (isImdbHostname(window.location.hostname)) {
     await processImdbPage(pathname, forceRefresh);
+  } else if (isKinopoiskHostname(window.location.hostname)) {
+    await processKinopoiskPage(pathname, forceRefresh);
   } else {
     await processMyShowsPage(pathname, forceRefresh);
   }
