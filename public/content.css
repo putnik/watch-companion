@@ -31,14 +31,16 @@
 .dark-mode .watchcompanion-kp-icon--light,
 .watchcompanion-cr-provider .watchcompanion-kp-icon--light,
 .watchcompanion-dp-provider .watchcompanion-kp-icon--light,
-.watchcompanion-imdb-provider .watchcompanion-kp-icon--light {
+.watchcompanion-imdb-provider .watchcompanion-kp-icon--light,
+.watchcompanion-tmdb-provider .watchcompanion-kp-icon--light {
   display: none;
 }
 
 .dark-mode .watchcompanion-kp-icon--dark,
 .watchcompanion-cr-provider .watchcompanion-kp-icon--dark,
 .watchcompanion-dp-provider .watchcompanion-kp-icon--dark,
-.watchcompanion-imdb-provider .watchcompanion-kp-icon--dark {
+.watchcompanion-imdb-provider .watchcompanion-kp-icon--dark,
+.watchcompanion-tmdb-provider .watchcompanion-kp-icon--dark {
   display: inline;
 }
 
@@ -188,6 +190,7 @@
 .watchcompanion-cr-provider .watchcompanion-provider__icon--disneyplus,
 .watchcompanion-imdb-provider .watchcompanion-provider__icon--disneyplus,
 .watchcompanion-kp-links--dark .watchcompanion-provider__icon--disneyplus,
+.watchcompanion-tmdb-provider .watchcompanion-provider__icon--disneyplus,
 .dark-mode .watchcompanion-provider__icon--disneyplus {
   filter: brightness(1.45);
 }
@@ -429,6 +432,89 @@
   filter: grayscale(1) brightness(1.5);
   opacity: 0.85;
   border-color: rgba(255, 255, 255, 0.35);
+}
+
+.watchcompanion-tmdb-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+.watchcompanion-tmdb-links--inline {
+  margin-left: 8px;
+  align-self: center;
+}
+
+.watchcompanion-tmdb-links--block {
+  display: flex;
+  flex: 0 0 100%;
+  width: 100%;
+  margin-top: 0;
+  margin-bottom: 20px;
+}
+
+.watchcompanion-tmdb-provider {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgb(var(--tmdbDarkBlue, 3, 37, 65));
+  border: none;
+  box-sizing: border-box;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    filter 0.15s ease;
+}
+
+.watchcompanion-tmdb-provider:hover {
+  background: rgb(8, 52, 90);
+  opacity: 1;
+  transform: scale(1.05);
+}
+
+.watchcompanion-tmdb-provider:focus-visible {
+  outline: 2px solid rgb(var(--tmdbLightBlue, 1, 180, 228));
+  outline-offset: 2px;
+}
+
+.watchcompanion-tmdb-provider .watchcompanion-provider__icon--wikidata {
+  width: 24px;
+  height: 16px;
+  filter: brightness(1.25);
+}
+
+.watchcompanion-tmdb-provider .watchcompanion-provider__icon--disneyplus {
+  filter: brightness(1.55);
+}
+
+.watchcompanion-tmdb-provider.watchcompanion-provider--missing {
+  background: rgba(var(--tmdbDarkBlue, 3, 37, 65), 0.65);
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-tmdb-provider.watchcompanion-provider--missing .watchcompanion-provider__icon {
+  filter: grayscale(1) brightness(1.35);
+  opacity: 0.45;
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+.watchcompanion-tmdb-provider.watchcompanion-provider--missing:hover {
+  background: rgb(var(--tmdbDarkBlue, 3, 37, 65));
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-tmdb-provider.watchcompanion-provider--missing:hover .watchcompanion-provider__icon {
+  filter: grayscale(1) brightness(1.5);
+  opacity: 0.85;
 }
 
 .watchcompanion-toast {

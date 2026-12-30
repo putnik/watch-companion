@@ -22,6 +22,8 @@ const PRIORITY: Record<MatchSource, number> = {
   crunchyroll: 1,
   disneyPlus: 1,
   imdb: 2,
+  tmdbMovie: 2,
+  tmdbTv: 2,
   kinopoisk: 3,
   crunchyrollLegacy: 4,
   disneyPlusSeries: 4,
@@ -78,6 +80,12 @@ export function normalizeExternalIds(ids: ExternalIds): ExternalIds {
   if (ids.kinopoiskId && /^\d+$/.test(ids.kinopoiskId.trim())) {
     normalized.kinopoiskId = ids.kinopoiskId.trim();
   }
+  if (ids.tmdbMovieId && /^\d+$/.test(ids.tmdbMovieId.trim())) {
+    normalized.tmdbMovieId = ids.tmdbMovieId.trim();
+  }
+  if (ids.tmdbTvId && /^\d+$/.test(ids.tmdbTvId.trim())) {
+    normalized.tmdbTvId = ids.tmdbTvId.trim();
+  }
   if (ids.crunchyrollId && /^[A-Za-z0-9]+$/.test(ids.crunchyrollId.trim())) {
     normalized.crunchyrollId = ids.crunchyrollId.trim().toUpperCase();
   }
@@ -102,6 +110,8 @@ export function hasAnyExternalId(ids: ExternalIds): boolean {
     ids.myshowsId ||
       ids.imdbId ||
       ids.kinopoiskId ||
+      ids.tmdbMovieId ||
+      ids.tmdbTvId ||
       ids.crunchyrollId ||
       ids.crunchyrollLegacyId ||
       ids.disneyPlusId ||
@@ -116,6 +126,8 @@ export function buildLookupCacheKey(rawIds: ExternalIds): string {
   if (ids.myshowsId) parts.push(`ms=${ids.myshowsId}`);
   if (ids.imdbId) parts.push(`imdb=${ids.imdbId}`);
   if (ids.kinopoiskId) parts.push(`kp=${ids.kinopoiskId}`);
+  if (ids.tmdbMovieId) parts.push(`tmdbm=${ids.tmdbMovieId}`);
+  if (ids.tmdbTvId) parts.push(`tmdbtv=${ids.tmdbTvId}`);
   if (ids.crunchyrollId) parts.push(`cr=${ids.crunchyrollId}`);
   if (ids.crunchyrollLegacyId) parts.push(`crl=${ids.crunchyrollLegacyId}`);
   if (ids.disneyPlusId) parts.push(`dp=${ids.disneyPlusId}`);
@@ -141,6 +153,16 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
   if (ids.kinopoiskId) {
     branches.push(
       `      {\n        ?item wdt:P2603 "${ids.kinopoiskId}" .\n        BIND("${formatMatchKey('kinopoisk')}" AS ?matchKey)\n      }`,
+    );
+  }
+  if (ids.tmdbMovieId) {
+    branches.push(
+      `      {\n        ?item wdt:P4947 "${ids.tmdbMovieId}" .\n        BIND("${formatMatchKey('tmdbMovie')}" AS ?matchKey)\n      }`,
+    );
+  }
+  if (ids.tmdbTvId) {
+    branches.push(
+      `      {\n        ?item wdt:P4983 "${ids.tmdbTvId}" .\n        BIND("${formatMatchKey('tmdbTv')}" AS ?matchKey)\n      }`,
     );
   }
   if (ids.crunchyrollId) {
@@ -295,6 +317,8 @@ function isMatchSource(value: string | undefined): value is MatchSource {
     value === 'myshows' ||
     value === 'imdb' ||
     value === 'kinopoisk' ||
+    value === 'tmdbMovie' ||
+    value === 'tmdbTv' ||
     value === 'crunchyroll' ||
     value === 'crunchyrollLegacy' ||
     value === 'disneyPlus' ||

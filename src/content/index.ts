@@ -53,6 +53,12 @@ import {
   findMyShowsTabsTarget,
   parseMyShowsPath,
 } from './myshows.ts';
+import {
+  extractTmdbPageContext,
+  findTmdbInjectionTarget,
+  isTmdbHostname,
+  parseTmdbPath,
+} from './tmdb.ts';
 import { showTrackSyncToast } from './toast.ts';
 import {
   clearWatchCompanionLinks,
@@ -61,10 +67,12 @@ import {
   hasRenderedImdbSignature,
   hasRenderedKinopoiskSignature,
   hasRenderedSignature,
+  hasRenderedTmdbSignature,
   renderCrunchyrollWatchCompanionLinks,
   renderDisneyPlusWatchCompanionLinks,
   renderImdbWatchCompanionLinks,
   renderKinopoiskWatchCompanionLinks,
+  renderTmdbWatchCompanionLinks,
   renderWatchCompanionLinks,
   wasRemovedByWatchCompanion,
 } from './ui.ts';
@@ -646,6 +654,82 @@ async function processKinopoiskPage(pathname: string, forceRefresh: boolean): Pr
   });
 }
 
+async function processTmdbPage(pathname: string, forceRefresh: boolean): Promise<void> {
+  if (!parseTmdbPath(pathname)) {
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const enabledSites = await ensureEnabledSites();
+  if (!enabledSites || isDisposed || window.location.pathname !== pathname) {
+    return;
+  }
+
+  const hostSites = getSitesForHost(enabledSites, 'tmdb');
+  if (hostSites.length === 0) {
+    requestSeq++;
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const context = extractTmdbPageContext(document, pathname, enabledSites);
+  if (!context) {
+    return;
+  }
+
+  if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
+    if (!hasRenderedTmdbSignature(context.target, context.signature)) {
+      renderTmdbWatchCompanionLinks(context.target, lastResultForSignature, {
+        isAnime: context.isAnime,
+        searchTitle: context.searchTitle,
+        signature: context.signature,
+        enabledSites,
+        currentId: context.tmdbId,
+      });
+    }
+    return;
+  }
+
+  const token = ++requestSeq;
+  lastProcessedSignature = context.signature;
+  lastResultForSignature = null;
+
+  const response = await requestLookup(context.ids, forceRefresh);
+
+  if (token !== requestSeq) {
+    return;
+  }
+
+  if (!response || !response.ok) {
+    lastProcessedSignature = null;
+    return;
+  }
+
+  if (window.location.pathname !== pathname) {
+    return;
+  }
+
+  const activeTarget =
+    findTmdbInjectionTarget(document) ??
+    (context.target.element.isConnected ? context.target : null);
+  if (!activeTarget) {
+    return;
+  }
+
+  lastResultForSignature = response.data;
+  renderTmdbWatchCompanionLinks(activeTarget, response.data, {
+    isAnime: context.isAnime,
+    searchTitle: context.searchTitle,
+    signature: context.signature,
+    enabledSites,
+    currentId: context.tmdbId,
+  });
+}
+
 async function processCurrentPage(forceRefresh = false): Promise<void> {
   if (isDisposed || !isExtensionContextValid()) {
     teardown();
@@ -672,6 +756,8 @@ async function processCurrentPage(forceRefresh = false): Promise<void> {
     await processImdbPage(pathname, forceRefresh);
   } else if (isKinopoiskHostname(window.location.hostname)) {
     await processKinopoiskPage(pathname, forceRefresh);
+  } else if (isTmdbHostname(window.location.hostname)) {
+    await processTmdbPage(pathname, forceRefresh);
   } else {
     await processMyShowsPage(pathname, forceRefresh);
   }

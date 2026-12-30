@@ -12,7 +12,7 @@ export type SiteId =
   | 'trakt'
   | 'mal';
 
-export type HostSiteId = 'myshows' | 'crunchyroll' | 'disneyplus' | 'imdb' | 'kinopoisk';
+export type HostSiteId = 'myshows' | 'crunchyroll' | 'disneyplus' | 'imdb' | 'kinopoisk' | 'tmdb';
 
 export interface SiteOption {
   id: SiteId;

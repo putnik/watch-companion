@@ -25,6 +25,10 @@ import {
   type KinopoiskInjectionTarget,
 } from './kinopoisk.ts';
 import {
+  isTmdbDarkSurface,
+  type TmdbInjectionTarget,
+} from './tmdb.ts';
+import {
   findNativeTabPanels,
   findNextNativeElementSibling,
   type MyShowsTabsTarget,
@@ -55,6 +59,10 @@ function formatMatchSourceLabel(matchedBy: WikidataLookupResult['matchedBy']): s
       return 'IMDb';
     case 'kinopoisk':
       return 'Кинопоиску';
+    case 'tmdbMovie':
+      return 'TMDB (P4947)';
+    case 'tmdbTv':
+      return 'TMDB (P4983)';
     case 'crunchyrollLegacy':
       return 'старому ID Crunchyroll (P4110)';
     case 'disneyPlusSeries':
@@ -140,6 +148,24 @@ function buildDescriptorForSite(
             ariaLabel: isLinked
               ? `Открыть в Викиданных (${result.wikidataId})`
               : `Открыть в Викиданных (${result.wikidataId}), нет связи P2603`,
+            isMissing: !isLinked,
+          };
+        }
+
+        if (host === 'tmdb') {
+          const isLinked =
+            result.matchedBy === 'tmdbMovie' ||
+            result.matchedBy === 'tmdbTv' ||
+            Boolean(currentId && result.tmdbId === currentId);
+          return {
+            kind: 'wikidata',
+            href: result.wikidataUrl,
+            title: isLinked
+              ? `Викиданные (${result.wikidataId})`
+              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи TMDB (P4947/P4983)`,
+            ariaLabel: isLinked
+              ? `Открыть в Викиданных (${result.wikidataId})`
+              : `Открыть в Викиданных (${result.wikidataId}), нет связи TMDB`,
             isMissing: !isLinked,
           };
         }
@@ -468,6 +494,33 @@ export function buildKinopoiskLinkDescriptors(
   for (const site of sites) {
     const descriptor = buildDescriptorForSite(site, result, {
       host: 'kinopoisk',
+      isAnime: Boolean(options.isAnime),
+      searchTitle: options.searchTitle,
+      currentId: options.currentId,
+    });
+    if (descriptor) {
+      links.push(descriptor);
+    }
+  }
+
+  return links;
+}
+
+export function buildTmdbLinkDescriptors(
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    enabledSites?: readonly SiteId[];
+    currentId?: string;
+  },
+): LinkDescriptor[] {
+  const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'tmdb');
+  const links: LinkDescriptor[] = [];
+
+  for (const site of sites) {
+    const descriptor = buildDescriptorForSite(site, result, {
+      host: 'tmdb',
       isAnime: Boolean(options.isAnime),
       searchTitle: options.searchTitle,
       currentId: options.currentId,
@@ -814,6 +867,13 @@ export function hasRenderedImdbSignature(
 
 export function hasRenderedKinopoiskSignature(
   target: KinopoiskInjectionTarget,
+  signature: string,
+): boolean {
+  return hasRenderedImdbSignature(target, signature);
+}
+
+export function hasRenderedTmdbSignature(
+  target: TmdbInjectionTarget,
   signature: string,
 ): boolean {
   return hasRenderedImdbSignature(target, signature);
@@ -1255,6 +1315,68 @@ export function renderKinopoiskWatchCompanionLinks(
       anchor.className = item.isMissing
         ? 'watchcompanion-provider watchcompanion-kp-provider watchcompanion-provider--missing'
         : 'watchcompanion-provider watchcompanion-kp-provider';
+      anchor.href = item.href;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      anchor.title = item.title;
+      anchor.setAttribute('aria-label', item.ariaLabel);
+      anchor.dataset.watchcompanion = item.kind;
+      anchor.dataset.watchcompanionSignature = options.signature;
+
+      anchor.appendChild(createIconForKind(item.kind));
+      wrapper.appendChild(anchor);
+    }
+
+    if (target.placement === 'append') {
+      target.element.appendChild(wrapper);
+    } else if (target.placement === 'before') {
+      target.element.insertAdjacentElement('beforebegin', wrapper);
+    } else {
+      target.element.insertAdjacentElement('afterend', wrapper);
+    }
+  });
+}
+
+export function renderTmdbWatchCompanionLinks(
+  target: TmdbInjectionTarget,
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    signature: string;
+    enabledSites: readonly SiteId[];
+    currentId?: string;
+  },
+): void {
+  const descriptors = buildTmdbLinkDescriptors(result, {
+    isAnime: options.isAnime,
+    searchTitle: options.searchTitle,
+    enabledSites: options.enabledSites,
+    currentId: options.currentId,
+  });
+
+  requestAnimationFrame(() => {
+    if (!target.element.isConnected) return;
+
+    clearWatchCompanionLinks(document);
+
+    if (descriptors.length === 0) {
+      return;
+    }
+
+    const isDark = isTmdbDarkSurface(target.element);
+    const wrapper = document.createElement('div');
+    wrapper.className = isDark
+      ? `watchcompanion-tmdb-links watchcompanion-tmdb-links--${target.variant} watchcompanion-tmdb-links--dark`
+      : `watchcompanion-tmdb-links watchcompanion-tmdb-links--${target.variant}`;
+    wrapper.dataset.watchcompanion = 'container';
+    wrapper.dataset.watchcompanionSignature = options.signature;
+
+    for (const item of descriptors) {
+      const anchor = document.createElement('a');
+      anchor.className = item.isMissing
+        ? 'watchcompanion-provider watchcompanion-tmdb-provider watchcompanion-provider--missing'
+        : 'watchcompanion-provider watchcompanion-tmdb-provider';
       anchor.href = item.href;
       anchor.target = '_blank';
       anchor.rel = 'noopener noreferrer';

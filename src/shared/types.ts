@@ -2,6 +2,8 @@ export type MatchSource =
   | 'myshows'
   | 'imdb'
   | 'kinopoisk'
+  | 'tmdbMovie'
+  | 'tmdbTv'
   | 'crunchyroll'
   | 'crunchyrollLegacy'
   | 'disneyPlus'
@@ -18,6 +20,8 @@ export interface ExternalIds {
   myshowsId?: string;
   imdbId?: string;
   kinopoiskId?: string;
+  tmdbMovieId?: string;
+  tmdbTvId?: string;
   crunchyrollId?: string;
   crunchyrollLegacyId?: string;
   disneyPlusId?: string;
