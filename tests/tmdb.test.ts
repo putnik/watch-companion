@@ -7,7 +7,6 @@ import {
   extractTmdbSearchTitle,
   findTmdbInjectionTarget,
   humanizeTmdbSlug,
-  isTmdbDarkSurface,
   isTmdbHostname,
   parseTmdbPath,
 } from '../src/content/tmdb.ts';
@@ -360,14 +359,4 @@ test('findTmdbInjectionTarget places links after ul.auto.actions and falls back 
   assert.equal(fallbackTarget.element, headerInfoEl as unknown as HTMLElement);
   assert.equal(fallbackTarget.placement, 'before');
   assert.equal(fallbackTarget.variant, 'block');
-
-  // Surface detection defaults to dark and recognizes light hero class
-  assert.equal(
-    isTmdbDarkSurface({ closest: () => null } as unknown as HTMLElement),
-    true,
-  );
-  const lightHeroNode = {
-    closest: (sel: string) => (sel.includes('.white') ? {} : null),
-  } as unknown as HTMLElement;
-  assert.equal(isTmdbDarkSurface(lightHeroNode), false);
 });

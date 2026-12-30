@@ -268,56 +268,6 @@ export function findTmdbInjectionTarget(doc: Document): TmdbInjectionTarget | nu
   return null;
 }
 
-function parseRgbColor(value: string): { r: number; g: number; b: number; a: number } | null {
-  const match = value.match(
-    /rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)/i,
-  );
-  if (!match) return null;
-  const r = Number(match[1]);
-  const g = Number(match[2]);
-  const b = Number(match[3]);
-  const a = match[4] !== undefined ? Number(match[4]) : 1;
-  if (![r, g, b, a].every(Number.isFinite)) return null;
-  return { r, g, b, a };
-}
-
-function getColorLuminance(rgb: { r: number; g: number; b: number }): number {
-  return 0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b;
-}
-
-export function isTmdbDarkSurface(element: HTMLElement): boolean {
-  const hero =
-    typeof element.closest === 'function'
-      ? element.closest<HTMLElement>('section.header, .header_poster_wrapper, #original_header') ??
-        element
-      : element;
-
-  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
-    const textColor = parseRgbColor(window.getComputedStyle(hero).color ?? '');
-    if (textColor && textColor.a > 0.2) {
-      return getColorLuminance(textColor) > 160;
-    }
-
-    let node: HTMLElement | null = hero;
-    while (node) {
-      const bg = parseRgbColor(window.getComputedStyle(node).backgroundColor ?? '');
-      if (bg && bg.a > 0.2) {
-        return getColorLuminance(bg) < 128;
-      }
-      node = node.parentElement;
-    }
-  }
-
-  if (typeof hero.closest === 'function') {
-    if (hero.closest('.header.large.border.first.white, .header_poster_wrapper.false')) {
-      return false;
-    }
-  }
-
-  // TMDB title hero banners default to dark backdrop overlays.
-  return true;
-}
-
 export function extractTmdbPageContext(
   doc: Document,
   pathname: string,

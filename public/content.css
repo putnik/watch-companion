@@ -100,37 +100,76 @@
 }
 
 .watchcompanion-ms-provider {
-  width: 36px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border-radius: 6px;
-  background: rgba(128, 128, 128, 0.08);
-  border: 1px solid rgba(128, 128, 128, 0.16);
+  border-radius: 8px;
+  background: #f2f3f5;
+  border: none;
   box-sizing: border-box;
   text-decoration: none;
+  cursor: pointer;
   transition:
     background-color 0.15s ease,
-    border-color 0.15s ease,
     opacity 0.15s ease,
     transform 0.15s ease,
     filter 0.15s ease;
 }
 
 .watchcompanion-ms-provider:hover {
-  background: rgba(128, 128, 128, 0.16);
-  border-color: rgba(128, 128, 128, 0.3);
+  background: #e5e7eb;
   opacity: 1;
+  transform: scale(1.04);
+}
+
+.watchcompanion-ms-provider.watchcompanion-provider--missing {
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-ms-provider.watchcompanion-provider--missing .watchcompanion-provider__icon {
+  filter: grayscale(1);
+  opacity: 0.45;
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+.watchcompanion-ms-provider.watchcompanion-provider--missing:hover {
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-ms-provider.watchcompanion-provider--missing:hover .watchcompanion-provider__icon {
+  filter: grayscale(1);
+  opacity: 0.85;
 }
 
 .dark-mode .watchcompanion-ms-provider {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .dark-mode .watchcompanion-ms-provider:hover {
-  background: rgba(255, 255, 255, 0.13);
-  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.16);
   opacity: 1;
+}
+
+.dark-mode .watchcompanion-ms-provider.watchcompanion-provider--missing {
+  filter: none;
+  opacity: 1;
+}
+
+.dark-mode .watchcompanion-ms-provider.watchcompanion-provider--missing .watchcompanion-provider__icon {
+  filter: grayscale(1) brightness(1.3);
+  opacity: 0.45;
+}
+
+.dark-mode .watchcompanion-ms-provider.watchcompanion-provider--missing:hover {
+  filter: none;
+  opacity: 1;
+}
+
+.dark-mode .watchcompanion-ms-provider.watchcompanion-provider--missing:hover .watchcompanion-provider__icon {
+  filter: grayscale(1) brightness(1.45);
+  opacity: 0.85;
 }
 
 .watchcompanion-cr-links {
@@ -142,42 +181,42 @@
 }
 
 .watchcompanion-cr-links--inline {
-  margin-left: 8px;
+  margin-top: 8px;
+  margin-left: 0;
+  margin-bottom: 0;
 }
 
 .watchcompanion-cr-links--block {
   display: flex;
-  margin-top: 10px;
-  margin-bottom: 6px;
+  margin-top: 8px;
+  margin-bottom: 0;
 }
 
 .watchcompanion-cr-provider {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border-radius: 4px;
+  border-radius: 2px;
   background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: none;
   box-sizing: border-box;
   text-decoration: none;
   cursor: pointer;
   transition:
     background-color 0.15s ease,
-    border-color 0.15s ease,
     opacity 0.15s ease,
     transform 0.15s ease,
     filter 0.15s ease;
 }
 
 .watchcompanion-cr-provider:hover {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: #f47521;
+  background: rgba(255, 255, 255, 0.18);
   opacity: 1;
-  transform: translateY(-1px);
+  transform: scale(1.05);
 }
 
 .watchcompanion-cr-provider:focus-visible {
-  outline: 2px solid #f47521;
+  outline: 2px solid rgba(255, 255, 255, 0.7);
   outline-offset: 2px;
 }
 
@@ -196,15 +235,24 @@
 }
 
 .watchcompanion-cr-provider.watchcompanion-provider--missing {
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-cr-provider.watchcompanion-provider--missing .watchcompanion-provider__icon {
   filter: grayscale(1) brightness(1.35);
-  opacity: 0.5;
-  border-color: rgba(255, 255, 255, 0.12);
+  opacity: 0.45;
+  transition: opacity 0.15s ease, filter 0.15s ease;
 }
 
 .watchcompanion-cr-provider.watchcompanion-provider--missing:hover {
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-cr-provider.watchcompanion-provider--missing:hover .watchcompanion-provider__icon {
   filter: grayscale(1) brightness(1.5);
   opacity: 0.85;
-  border-color: rgba(255, 255, 255, 0.35);
 }
 
 .watchcompanion-dp-links {
@@ -228,28 +276,27 @@
 }
 
 .watchcompanion-dp-provider {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border-radius: 6px;
-  background: rgba(249, 249, 249, 0.1);
-  border: 1px solid rgba(249, 249, 249, 0.22);
+  border-radius: 50%;
+  background: rgba(249, 249, 249, 0.12);
+  border: none;
+  backdrop-filter: blur(8px);
   box-sizing: border-box;
   text-decoration: none;
   cursor: pointer;
   transition:
     background-color 0.15s ease,
-    border-color 0.15s ease,
     opacity 0.15s ease,
     transform 0.15s ease,
     filter 0.15s ease;
 }
 
 .watchcompanion-dp-provider:hover {
-  background: rgba(249, 249, 249, 0.2);
-  border-color: rgba(249, 249, 249, 0.42);
+  background: rgba(249, 249, 249, 0.24);
   opacity: 1;
-  transform: translateY(-1px);
+  transform: scale(1.05);
 }
 
 .watchcompanion-dp-provider:focus-visible {
@@ -264,15 +311,24 @@
 }
 
 .watchcompanion-dp-provider.watchcompanion-provider--missing {
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-dp-provider.watchcompanion-provider--missing .watchcompanion-provider__icon {
   filter: grayscale(1) brightness(1.35);
-  opacity: 0.5;
-  border-color: rgba(249, 249, 249, 0.14);
+  opacity: 0.45;
+  transition: opacity 0.15s ease, filter 0.15s ease;
 }
 
 .watchcompanion-dp-provider.watchcompanion-provider--missing:hover {
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-dp-provider.watchcompanion-provider--missing:hover .watchcompanion-provider__icon {
   filter: grayscale(1) brightness(1.5);
   opacity: 0.85;
-  border-color: rgba(249, 249, 249, 0.35);
 }
 
 .watchcompanion-imdb-links {
@@ -297,18 +353,17 @@
 }
 
 .watchcompanion-imdb-provider {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border-radius: 6px;
+  border-radius: 50%;
   background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: none;
   box-sizing: border-box;
   text-decoration: none;
   cursor: pointer;
   transition:
     background-color 0.15s ease,
-    border-color 0.15s ease,
     opacity 0.15s ease,
     transform 0.15s ease,
     filter 0.15s ease;
@@ -316,13 +371,12 @@
 
 .watchcompanion-imdb-provider:hover {
   background: rgba(255, 255, 255, 0.16);
-  border-color: #f5c518;
   opacity: 1;
-  transform: translateY(-1px);
+  transform: scale(1.05);
 }
 
 .watchcompanion-imdb-provider:focus-visible {
-  outline: 2px solid #f5c518;
+  outline: 2px solid rgba(255, 255, 255, 0.7);
   outline-offset: 2px;
 }
 
@@ -333,15 +387,26 @@
 }
 
 .watchcompanion-imdb-provider.watchcompanion-provider--missing {
+  background: rgba(255, 255, 255, 0.045);
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-imdb-provider.watchcompanion-provider--missing .watchcompanion-provider__icon {
   filter: grayscale(1) brightness(1.35);
-  opacity: 0.5;
-  border-color: rgba(255, 255, 255, 0.12);
+  opacity: 0.45;
+  transition: opacity 0.15s ease, filter 0.15s ease;
 }
 
 .watchcompanion-imdb-provider.watchcompanion-provider--missing:hover {
+  background: rgba(255, 255, 255, 0.13);
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-imdb-provider.watchcompanion-provider--missing:hover .watchcompanion-provider__icon {
   filter: grayscale(1) brightness(1.5);
   opacity: 0.85;
-  border-color: rgba(255, 255, 255, 0.35);
 }
 
 .watchcompanion-kp-links {
@@ -370,18 +435,17 @@
 }
 
 .watchcompanion-kp-provider {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border-radius: 8px;
+  border-radius: 50%;
   background: rgba(0, 0, 0, 0.05);
-  border: 1px solid rgba(0, 0, 0, 0.12);
+  border: none;
   box-sizing: border-box;
   text-decoration: none;
   cursor: pointer;
   transition:
     background-color 0.15s ease,
-    border-color 0.15s ease,
     opacity 0.15s ease,
     transform 0.15s ease,
     filter 0.15s ease;
@@ -389,9 +453,8 @@
 
 .watchcompanion-kp-provider:hover {
   background: rgba(0, 0, 0, 0.1);
-  border-color: rgba(0, 0, 0, 0.24);
   opacity: 1;
-  transform: translateY(-1px);
+  transform: scale(1.05);
 }
 
 .watchcompanion-kp-provider:focus-visible {
@@ -404,14 +467,36 @@
   height: 16px;
 }
 
+.watchcompanion-kp-provider.watchcompanion-provider--missing {
+  background: rgba(0, 0, 0, 0.035);
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-kp-provider.watchcompanion-provider--missing .watchcompanion-provider__icon {
+  filter: grayscale(1);
+  opacity: 0.45;
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+.watchcompanion-kp-provider.watchcompanion-provider--missing:hover {
+  background: rgba(0, 0, 0, 0.09);
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-kp-provider.watchcompanion-provider--missing:hover .watchcompanion-provider__icon {
+  filter: grayscale(1);
+  opacity: 0.85;
+}
+
 .watchcompanion-kp-links--dark .watchcompanion-kp-provider {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
 }
 
 .watchcompanion-kp-links--dark .watchcompanion-kp-provider:hover {
-  background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.38);
+  background: rgba(255, 255, 255, 0.24);
 }
 
 .watchcompanion-kp-links--dark .watchcompanion-kp-provider:focus-visible {
@@ -423,15 +508,25 @@
 }
 
 .watchcompanion-kp-links--dark .watchcompanion-kp-provider.watchcompanion-provider--missing {
+  background: rgba(255, 255, 255, 0.08);
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-kp-links--dark .watchcompanion-kp-provider.watchcompanion-provider--missing .watchcompanion-provider__icon {
   filter: grayscale(1) brightness(1.35);
-  opacity: 0.5;
-  border-color: rgba(255, 255, 255, 0.14);
+  opacity: 0.45;
 }
 
 .watchcompanion-kp-links--dark .watchcompanion-kp-provider.watchcompanion-provider--missing:hover {
+  background: rgba(255, 255, 255, 0.18);
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-kp-links--dark .watchcompanion-kp-provider.watchcompanion-provider--missing:hover .watchcompanion-provider__icon {
   filter: grayscale(1) brightness(1.5);
   opacity: 0.85;
-  border-color: rgba(255, 255, 255, 0.35);
 }
 
 .watchcompanion-tmdb-links {

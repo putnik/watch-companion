@@ -24,10 +24,7 @@ import {
   isKinopoiskDarkSurface,
   type KinopoiskInjectionTarget,
 } from './kinopoisk.ts';
-import {
-  isTmdbDarkSurface,
-  type TmdbInjectionTarget,
-} from './tmdb.ts';
+import type { TmdbInjectionTarget } from './tmdb.ts';
 import {
   findNativeTabPanels,
   findNextNativeElementSibling,
@@ -1364,11 +1361,8 @@ export function renderTmdbWatchCompanionLinks(
       return;
     }
 
-    const isDark = isTmdbDarkSurface(target.element);
     const wrapper = document.createElement('div');
-    wrapper.className = isDark
-      ? `watchcompanion-tmdb-links watchcompanion-tmdb-links--${target.variant} watchcompanion-tmdb-links--dark`
-      : `watchcompanion-tmdb-links watchcompanion-tmdb-links--${target.variant}`;
+    wrapper.className = `watchcompanion-tmdb-links watchcompanion-tmdb-links--${target.variant}`;
     wrapper.dataset.watchcompanion = 'container';
     wrapper.dataset.watchcompanionSignature = options.signature;
 
