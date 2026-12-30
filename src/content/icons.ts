@@ -354,11 +354,11 @@ export function createTmdbIcon(): SVGSVGElement {
 }
 
 /**
- * Trakt.tv purple rounded checkmark emblem.
+ * Official Trakt.tv circlemark emblem.
  */
 export function createTraktIcon(): SVGSVGElement {
   const svg = createSvgElement('svg', {
-    viewBox: '0 0 24 24',
+    viewBox: '0 0 48 48',
     width: '20',
     height: '20',
     'aria-hidden': 'true',
@@ -366,26 +366,36 @@ export function createTraktIcon(): SVGSVGElement {
   });
 
   svg.appendChild(
-    createSvgElement('rect', {
-      x: '1',
-      y: '1',
-      width: '22',
-      height: '22',
-      rx: '5',
-      fill: '#9F42C6',
+    createSvgElement('circle', {
+      cx: '24',
+      cy: '24',
+      r: '24',
+      fill: 'oklch(49% .217 289)',
     }),
   );
 
-  svg.appendChild(
+  const mark = createSvgElement('g', {
+    transform: 'translate(9.6 9.6) scale(0.47213)',
+    fill: 'none',
+    stroke: '#ffffff',
+    'stroke-width': '6',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+  });
+
+  mark.appendChild(
     createSvgElement('path', {
-      d: 'M6.5 12.7l3.6 3.6 7.4-8.1',
-      fill: 'none',
-      stroke: '#FFFFFF',
-      'stroke-width': '2.7',
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round',
+      d: 'M56.00 38.95A27.5 27.5 0 1 1 36.19 3.20',
     }),
   );
+
+  mark.appendChild(
+    createSvgElement('path', {
+      d: 'M16.93 27.11L35.82 42.96M29.92 34.75L53.89 6.17M56.69 18.31L42.49 35.24M26.88 22.41L23.36 19.45',
+    }),
+  );
+
+  svg.appendChild(mark);
 
   return svg;
 }

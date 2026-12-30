@@ -81,6 +81,15 @@ import {
   isTmdbHostname,
   parseTmdbPath,
 } from './tmdb.ts';
+import {
+  TRAKT_BRIDGE_SOURCE,
+  extractTraktPageContext,
+  findTraktInjectionTarget,
+  isTraktHostname,
+  parseTraktPath,
+  recordTraktBridgeMetadata,
+  type TraktBridgeMetadataItem,
+} from './trakt.ts';
 import { showTrackSyncToast } from './toast.ts';
 import {
   clearWatchCompanionLinks,
@@ -92,6 +101,7 @@ import {
   hasRenderedPlexSignature,
   hasRenderedSignature,
   hasRenderedTmdbSignature,
+  hasRenderedTraktSignature,
   renderCrunchyrollWatchCompanionLinks,
   renderDisneyPlusWatchCompanionLinks,
   renderImdbWatchCompanionLinks,
@@ -99,6 +109,7 @@ import {
   renderOkkoWatchCompanionLinks,
   renderPlexWatchCompanionLinks,
   renderTmdbWatchCompanionLinks,
+  renderTraktWatchCompanionLinks,
   renderWatchCompanionLinks,
   wasRemovedByWatchCompanion,
 } from './ui.ts';
@@ -245,6 +256,28 @@ function handleBridgeMessage(event: MessageEvent): void {
         })),
       });
       scheduleCheck(40);
+    }
+    return;
+  }
+
+  if (payload.source === TRAKT_BRIDGE_SOURCE) {
+    if (payload.type === 'MEDIA_METADATA' && Array.isArray(payload.items)) {
+      const items = payload.items as TraktBridgeMetadataItem[];
+      const changed = recordTraktBridgeMetadata(items);
+      emitDebugLog('trakt_bridge_metadata', {
+        count: items.length,
+        changed,
+        items: items.slice(0, 10).map((it) => ({
+          traktId: it.traktId,
+          traktMovieId: it.traktMovieId ?? null,
+          imdbId: it.imdbId ?? null,
+          rt: it.rottenTomatoesId ?? null,
+          lb: it.letterboxdId ?? null,
+        })),
+      });
+      if (changed) {
+        scheduleCheck(40);
+      }
     }
   }
 }
@@ -813,6 +846,84 @@ async function processTmdbPage(pathname: string, forceRefresh: boolean): Promise
   });
 }
 
+async function processTraktPage(pathname: string, forceRefresh: boolean): Promise<void> {
+  if (!parseTraktPath(pathname)) {
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const enabledSites = await ensureEnabledSites();
+  if (!enabledSites || isDisposed || window.location.pathname !== pathname) {
+    return;
+  }
+
+  const hostSites = getSitesForHost(enabledSites, 'trakt');
+  if (hostSites.length === 0) {
+    requestSeq++;
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const context = extractTraktPageContext(document, pathname, enabledSites);
+  if (!context) {
+    return;
+  }
+
+  if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
+    if (!hasRenderedTraktSignature(context.target, context.signature)) {
+      renderTraktWatchCompanionLinks(context.target, lastResultForSignature, {
+        isAnime: context.isAnime,
+        searchTitle: context.searchTitle,
+        signature: context.signature,
+        enabledSites,
+        currentId: context.traktId,
+        currentMovieId: context.traktMovieId,
+      });
+    }
+    return;
+  }
+
+  const token = ++requestSeq;
+  lastProcessedSignature = context.signature;
+  lastResultForSignature = null;
+
+  const response = await requestLookup(context.ids, forceRefresh);
+
+  if (token !== requestSeq) {
+    return;
+  }
+
+  if (!response || !response.ok) {
+    lastProcessedSignature = null;
+    return;
+  }
+
+  if (window.location.pathname !== pathname) {
+    return;
+  }
+
+  const activeTarget =
+    findTraktInjectionTarget(document) ??
+    (context.target.element.isConnected ? context.target : null);
+  if (!activeTarget) {
+    return;
+  }
+
+  lastResultForSignature = response.data;
+  renderTraktWatchCompanionLinks(activeTarget, response.data, {
+    isAnime: context.isAnime,
+    searchTitle: context.searchTitle,
+    signature: context.signature,
+    enabledSites,
+    currentId: context.traktId,
+    currentMovieId: context.traktMovieId,
+  });
+}
+
 async function processOkkoPage(pathname: string, forceRefresh: boolean): Promise<void> {
   const parsedPath = parseOkkoPath(pathname);
   if (!parsedPath) {
@@ -1034,6 +1145,8 @@ async function processCurrentPage(forceRefresh = false): Promise<void> {
     await processKinopoiskPage(pathname, forceRefresh);
   } else if (isTmdbHostname(window.location.hostname)) {
     await processTmdbPage(pathname, forceRefresh);
+  } else if (isTraktHostname(window.location.hostname)) {
+    await processTraktPage(pathname, forceRefresh);
   } else {
     await processMyShowsPage(pathname, forceRefresh);
   }
@@ -1126,6 +1239,12 @@ function init(): void {
     window.addEventListener('message', handleBridgeMessage);
     window.postMessage(
       { source: PLEX_BRIDGE_SOURCE, type: 'REQUEST_BUFFERED_METADATA' },
+      window.location.origin,
+    );
+  } else if (isTraktHostname(window.location.hostname)) {
+    window.addEventListener('message', handleBridgeMessage);
+    window.postMessage(
+      { source: TRAKT_BRIDGE_SOURCE, type: 'REQUEST_BUFFERED_METADATA' },
       window.location.origin,
     );
   }

@@ -30,6 +30,10 @@ import type { OkkoInjectionTarget } from './okko.ts';
 import type { PlexInjectionTarget } from './plex.ts';
 import type { TmdbInjectionTarget } from './tmdb.ts';
 import {
+  isTraktDarkSurface,
+  type TraktInjectionTarget,
+} from './trakt.ts';
+import {
   findNativeTabPanels,
   findNextNativeElementSibling,
   type MyShowsTabsTarget,
@@ -78,6 +82,14 @@ function formatMatchSourceLabel(matchedBy: WikidataLookupResult['matchedBy']): s
     case 'plex':
     case 'plexParent':
       return 'Plex (P11460)';
+    case 'trakt':
+      return 'Trakt.tv (P8013)';
+    case 'traktMovie':
+      return 'Trakt.tv (P12492)';
+    case 'rottenTomatoes':
+      return 'Rotten Tomatoes (P1258)';
+    case 'letterboxd':
+      return 'Letterboxd (P6127)';
     default:
       return 'другому ID';
   }
@@ -217,6 +229,25 @@ function buildDescriptorForSite(
             ariaLabel: isLinked
               ? `Открыть в Викиданных (${result.wikidataId})`
               : `Открыть в Викиданных (${result.wikidataId}), нет связи TMDB`,
+            isMissing: !isLinked,
+          };
+        }
+
+        if (host === 'trakt') {
+          const isLinked =
+            result.matchedBy === 'trakt' ||
+            result.matchedBy === 'traktMovie' ||
+            Boolean(currentId && result.traktId?.toLowerCase() === currentId.toLowerCase()) ||
+            Boolean(parentId && result.traktMovieId === parentId);
+          return {
+            kind: 'wikidata',
+            href: result.wikidataUrl,
+            title: isLinked
+              ? `Викиданные (${result.wikidataId})`
+              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Trakt.tv (P8013/P12492)`,
+            ariaLabel: isLinked
+              ? `Открыть в Викиданных (${result.wikidataId})`
+              : `Открыть в Викиданных (${result.wikidataId}), нет связи Trakt.tv`,
             isMissing: !isLinked,
           };
         }
@@ -688,6 +719,35 @@ export function buildTmdbLinkDescriptors(
   return links;
 }
 
+export function buildTraktLinkDescriptors(
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    enabledSites?: readonly SiteId[];
+    currentId?: string;
+    currentMovieId?: string;
+  },
+): LinkDescriptor[] {
+  const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'trakt');
+  const links: LinkDescriptor[] = [];
+
+  for (const site of sites) {
+    const descriptor = buildDescriptorForSite(site, result, {
+      host: 'trakt',
+      isAnime: Boolean(options.isAnime),
+      searchTitle: options.searchTitle,
+      currentId: options.currentId,
+      parentId: options.currentMovieId,
+    });
+    if (descriptor) {
+      links.push(descriptor);
+    }
+  }
+
+  return links;
+}
+
 function createIconForKind(kind: LinkDescriptor['kind']): SVGSVGElement {
   switch (kind) {
     case 'wikidata':
@@ -1047,6 +1107,13 @@ export function hasRenderedOkkoSignature(
 
 export function hasRenderedPlexSignature(
   target: PlexInjectionTarget,
+  signature: string,
+): boolean {
+  return hasRenderedImdbSignature(target, signature);
+}
+
+export function hasRenderedTraktSignature(
+  target: TraktInjectionTarget,
   signature: string,
 ): boolean {
   return hasRenderedImdbSignature(target, signature);
@@ -1733,6 +1800,62 @@ export function renderPlexWatchCompanionLinks(
     const linksInner = mountLinksInShadowRoot(wrapper, {
       innerClassName: linksClassName,
       providerClassName: `watchcompanion-plex-provider watchcompanion-plex-provider--${target.surface}`,
+      descriptors,
+      signature: options.signature,
+    });
+
+    if (target.placement === 'append') {
+      target.element.appendChild(wrapper);
+    } else if (target.placement === 'before') {
+      target.element.insertAdjacentElement('beforebegin', wrapper);
+    } else {
+      target.element.insertAdjacentElement('afterend', wrapper);
+    }
+    scheduleHiddenLinksFallbackCheck(linksInner);
+  });
+}
+
+export function renderTraktWatchCompanionLinks(
+  target: TraktInjectionTarget,
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    signature: string;
+    enabledSites: readonly SiteId[];
+    currentId?: string;
+    currentMovieId?: string;
+  },
+): void {
+  const descriptors = buildTraktLinkDescriptors(result, {
+    isAnime: options.isAnime,
+    searchTitle: options.searchTitle,
+    enabledSites: options.enabledSites,
+    currentId: options.currentId,
+    currentMovieId: options.currentMovieId,
+  });
+
+  requestAnimationFrame(() => {
+    if (!target.element.isConnected) return;
+
+    clearWatchCompanionLinks(document);
+
+    if (descriptors.length === 0) {
+      return;
+    }
+
+    const isDark = isTraktDarkSurface(target.element.ownerDocument ?? document);
+    const wrapper = document.createElement('div');
+    const linksClassName = isDark
+      ? `watchcompanion-trakt-links watchcompanion-trakt-links--${target.variant} watchcompanion-trakt-links--dark`
+      : `watchcompanion-trakt-links watchcompanion-trakt-links--${target.variant}`;
+    wrapper.className = linksClassName;
+    wrapper.dataset.watchcompanion = 'container';
+    wrapper.dataset.watchcompanionSignature = options.signature;
+
+    const linksInner = mountLinksInShadowRoot(wrapper, {
+      innerClassName: linksClassName,
+      providerClassName: 'watchcompanion-trakt-provider',
       descriptors,
       signature: options.signature,
     });

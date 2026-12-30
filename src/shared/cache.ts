@@ -1,7 +1,7 @@
 import type { CachedLookupEntry, CacheStats, WikidataLookupResult } from './types.ts';
 
 export const CACHE_KEY_NAMESPACE = 'wd_cache:';
-export const CACHE_KEY_PREFIX = 'wd_cache:v10:';
+export const CACHE_KEY_PREFIX = 'wd_cache:v11:';
 export const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 export interface StorageAreaLike {

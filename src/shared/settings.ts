@@ -22,7 +22,8 @@ export type HostSiteId =
   | 'plex'
   | 'imdb'
   | 'kinopoisk'
-  | 'tmdb';
+  | 'tmdb'
+  | 'trakt';
 
 export interface SiteOption {
   id: SiteId;

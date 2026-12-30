@@ -161,6 +161,10 @@ export function buildTraktUrl(traktId: string): string {
   return `https://trakt.tv/${encodedPath}`;
 }
 
+export function buildTraktMovieUrl(traktMovieId: string): string {
+  return `https://trakt.tv/movies/${encodeURIComponent(traktMovieId)}`;
+}
+
 export function buildTraktSearchUrl(query: string): string {
   const url = new URL('https://trakt.tv/search');
   const trimmed = query.trim();

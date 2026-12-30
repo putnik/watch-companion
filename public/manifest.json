@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "WatchCompanion — MyShows, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиск, TMDB & Wikidata",
+  "name": "WatchCompanion — MyShows, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиск, TMDB, Trakt & Wikidata",
   "version": "1.0.0",
-  "description": "Показывает на страницах MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиска и TMDB ссылки между сервисами через Wikidata и автоматически отмечает просмотренные эпизоды и фильмы.",
+  "description": "Показывает на страницах MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиска, TMDB и Trakt.tv ссылки между сервисами через Wikidata и автоматически отмечает просмотренные эпизоды и фильмы.",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
@@ -53,6 +53,16 @@
     },
     {
       "matches": [
+        "https://trakt.tv/*",
+        "https://www.trakt.tv/*",
+        "https://app.trakt.tv/*"
+      ],
+      "js": ["trakt-bridge.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
         "https://myshows.me/*",
         "https://*.myshows.me/*",
         "https://www.crunchyroll.com/*",
@@ -70,7 +80,10 @@
         "https://kinopoisk.ru/*",
         "https://m.kinopoisk.ru/*",
         "https://www.themoviedb.org/*",
-        "https://themoviedb.org/*"
+        "https://themoviedb.org/*",
+        "https://trakt.tv/*",
+        "https://www.trakt.tv/*",
+        "https://app.trakt.tv/*"
       ],
       "js": ["content.js"],
       "css": ["content.css"],

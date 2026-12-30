@@ -17,7 +17,7 @@
 | [IMDb](https://www.imdb.com/) | База данных | [P345](https://www.wikidata.org/wiki/Property:P345) | Да (фильмы, сериалы) | Да | Нет | Нет |
 | [Кинопоиск](https://www.kinopoisk.ru/) | База данных | [P2603](https://www.wikidata.org/wiki/Property:P2603) | Да (фильмы, сериалы) | Да | Нет | Нет |
 | [TMDB](https://www.themoviedb.org/) | База данных | [P4983](https://www.wikidata.org/wiki/Property:P4983), [P4947](https://www.wikidata.org/wiki/Property:P4947) | Да (сериалы, фильмы) | Да | Нет | Нет |
-| [Trakt.tv](https://trakt.tv/) | Трекер | [P8013](https://www.wikidata.org/wiki/Property:P8013) | Нет | Да | Нет | Нет |
+| [Trakt.tv](https://trakt.tv/) | Трекер | [P8013](https://www.wikidata.org/wiki/Property:P8013), [P12492](https://www.wikidata.org/wiki/Property:P12492) | Да (сериалы, фильмы) | Да | Нет | Нет |
 | [MyAnimeList](https://myanimelist.net/) | Трекер | [P4086](https://www.wikidata.org/wiki/Property:P4086) | Нет | Да¹ | Нет | Нет |
 
 > ¹ Если прямая связь в Викиданных отсутствует, ссылка на поиск по Crunchyroll и MyAnimeList показывается только для аниме. На страницах онлайн-кинотеатров ссылки-заглушки на поиск в других кинотеатрах не отображаются.

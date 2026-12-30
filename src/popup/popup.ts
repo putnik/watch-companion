@@ -224,7 +224,7 @@ async function handleRefreshPage(): Promise<void> {
     setStatus('Страница обновлена');
   } catch {
     setStatus(
-      'Откройте поддерживаемую страницу на MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиске или TMDB',
+      'Откройте поддерживаемую страницу на MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиске, TMDB или Trakt.tv',
     );
   } finally {
     refreshBtn.disabled = false;

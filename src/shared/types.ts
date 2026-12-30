@@ -11,7 +11,11 @@ export type MatchSource =
   | 'disneyPlusMovie'
   | 'okkoMovie'
   | 'plex'
-  | 'plexParent';
+  | 'plexParent'
+  | 'trakt'
+  | 'traktMovie'
+  | 'rottenTomatoes'
+  | 'letterboxd';
 
 export type SiteRole = 'cinema' | 'tracker' | 'database';
 
@@ -33,6 +37,10 @@ export interface ExternalIds {
   okkoMovieId?: string;
   plexId?: string;
   plexParentId?: string;
+  traktId?: string;
+  traktMovieId?: string;
+  rottenTomatoesId?: string;
+  letterboxdId?: string;
 }
 
 export interface WikidataLookupResult {
@@ -55,6 +63,7 @@ export interface WikidataLookupResult {
   tmdbId: string | null;
   tmdbUrl: string | null;
   traktId: string | null;
+  traktMovieId: string | null;
   traktUrl: string | null;
   malId: string | null;
   malUrl: string | null;

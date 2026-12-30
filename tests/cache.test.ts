@@ -60,6 +60,7 @@ const sampleResult: WikidataLookupResult = {
   tmdbId: null,
   tmdbUrl: null,
   traktId: null,
+  traktMovieId: null,
   traktUrl: null,
   malId: null,
   malUrl: null,
