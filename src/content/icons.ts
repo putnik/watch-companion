@@ -404,6 +404,61 @@ export function createTraktIcon(): SVGSVGElement {
 }
 
 /**
+ * Official Letterboxd three-dot decal emblem on its dark #202830 disc with white overlap lenses.
+ */
+export function createLetterboxdIcon(): SVGSVGElement {
+  const svg = createSvgElement('svg', {
+    viewBox: '0 0 512 512',
+    width: '20',
+    height: '20',
+    'aria-hidden': 'true',
+    class: 'watchcompanion-provider__icon watchcompanion-provider__icon--letterboxd',
+  });
+
+  svg.appendChild(
+    createSvgElement('circle', {
+      cx: '256',
+      cy: '256',
+      r: '256',
+      fill: '#202830',
+    }),
+  );
+
+  svg.appendChild(
+    createSvgElement('path', {
+      fill: '#FFFFFF',
+      d: 'M195.1 293.9c-6.9-11-10.9-24-10.9-37.9s4-26.9 10.9-37.9C202 229 206 242 206 256c0 13.9-4 26.9-10.9 37.9m121.8 0c-6.9-11-10.9-24-10.9-37.9s4-26.9 10.9-37.9c6.9 11 10.9 24 10.9 37.9s-4 26.9-10.9 37.9',
+    }),
+  );
+
+  svg.appendChild(
+    createSvgElement('path', {
+      fill: '#00E054',
+      'fill-rule': 'evenodd',
+      d: 'M316.9 218.1c-12.7-20.3-35.2-33.7-60.9-33.7s-48.2 13.5-60.9 33.7C202 229 206 242 206 256c0 13.9-4 26.9-10.9 37.9c12.7 20.3 35.2 33.7 60.9 33.7s48.2-13.5 60.9-33.7c-6.9-11-10.9-24-10.9-37.9c0-14 4-27 10.9-37.9',
+    }),
+  );
+
+  svg.appendChild(
+    createSvgElement('path', {
+      fill: '#40BCF4',
+      'fill-rule': 'evenodd',
+      d: 'M377.8 184.3c-25.7 0-48.2 13.5-60.9 33.7c6.9 11 10.9 24 10.9 37.9s-4 26.9-10.9 37.9c12.7 20.3 35.2 33.7 60.9 33.7c39.6 0 71.8-32.1 71.8-71.7c-.1-39.4-32.2-71.5-71.8-71.5',
+    }),
+  );
+
+  svg.appendChild(
+    createSvgElement('path', {
+      fill: '#FF8000',
+      'fill-rule': 'evenodd',
+      d: 'M184.2 256c0-13.9 4-26.9 10.9-37.9c-12.7-20.3-35.2-33.7-60.9-33.7c-39.6 0-71.8 32.1-71.8 71.7s32.1 71.7 71.8 71.7c25.7 0 48.2-13.5 60.9-33.7c-6.9-11.2-10.9-24.2-10.9-38.1',
+    }),
+  );
+
+  return svg;
+}
+
+/**
  * MyAnimeList signature royal-blue badge with bold white "MAL" wordmark.
  */
 export function createMalIcon(): SVGSVGElement {
@@ -464,6 +519,8 @@ export function createSiteIcon(siteId: SiteId): SVGSVGElement {
       return createTmdbIcon();
     case 'trakt':
       return createTraktIcon();
+    case 'letterboxd':
+      return createLetterboxdIcon();
     case 'mal':
       return createMalIcon();
   }

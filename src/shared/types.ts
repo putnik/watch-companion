@@ -67,6 +67,8 @@ export interface WikidataLookupResult {
   traktId: string | null;
   traktMovieId: string | null;
   traktUrl: string | null;
+  letterboxdId: string | null;
+  letterboxdUrl: string | null;
   malId: string | null;
   malUrl: string | null;
   matchedBy: MatchSource | null;

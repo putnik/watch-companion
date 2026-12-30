@@ -12,6 +12,7 @@ import {
   buildDisneyPlusSearchUrl,
   buildImdbSearchUrl,
   buildKinopoiskSearchUrl,
+  buildLetterboxdSearchUrl,
   buildMalSearchUrl,
   buildMyShowsSearchUrl,
   buildOkkoSearchUrl,
@@ -28,6 +29,7 @@ import {
   type KinopoiskInjectionTarget,
 } from './kinopoisk.ts';
 import type { OkkoInjectionTarget } from './okko.ts';
+import type { LetterboxdInjectionTarget } from './letterboxd.ts';
 import type { PlexInjectionTarget } from './plex.ts';
 import type { TmdbInjectionTarget } from './tmdb.ts';
 import {
@@ -44,6 +46,7 @@ import {
   createDisneyPlusIcon,
   createImdbIcon,
   createKinopoiskIcon,
+  createLetterboxdIcon,
   createMalIcon,
   createMyShowsIcon,
   createOkkoIcon,
@@ -250,6 +253,23 @@ function buildDescriptorForSite(
             ariaLabel: isLinked
               ? `Открыть в Викиданных (${result.wikidataId})`
               : `Открыть в Викиданных (${result.wikidataId}), нет связи Trakt.tv`,
+            isMissing: !isLinked,
+          };
+        }
+
+        if (host === 'letterboxd') {
+          const isLinked =
+            result.matchedBy === 'letterboxd' ||
+            Boolean(currentId && result.letterboxdId?.toLowerCase() === currentId.toLowerCase());
+          return {
+            kind: 'wikidata',
+            href: result.wikidataUrl,
+            title: isLinked
+              ? `Викиданные (${result.wikidataId})`
+              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Letterboxd (P6127)`,
+            ariaLabel: isLinked
+              ? `Открыть в Викиданных (${result.wikidataId})`
+              : `Открыть в Викиданных (${result.wikidataId}), нет связи Letterboxd (P6127)`,
             isMissing: !isLinked,
           };
         }
@@ -497,6 +517,30 @@ function buildDescriptorForSite(
           ? `Не привязано к Trakt.tv — искать «${searchTitle}»`
           : 'Поиск на Trakt.tv',
         ariaLabel: 'Поиск на Trakt.tv',
+        isMissing: true,
+      };
+    }
+
+    case 'letterboxd': {
+      if (result.letterboxdUrl) {
+        return {
+          kind: 'letterboxd',
+          href: result.letterboxdUrl,
+          title: 'Letterboxd',
+          ariaLabel: 'Открыть на Letterboxd',
+          isMissing: false,
+        };
+      }
+      if (!showMissingLinks) {
+        return null;
+      }
+      return {
+        kind: 'letterboxd',
+        href: buildLetterboxdSearchUrl(searchTitle),
+        title: searchTitle
+          ? `Не привязано к Letterboxd — искать «${searchTitle}»`
+          : 'Поиск на Letterboxd',
+        ariaLabel: 'Поиск на Letterboxd',
         isMissing: true,
       };
     }
@@ -800,6 +844,36 @@ export function buildTraktLinkDescriptors(
   return links;
 }
 
+export function buildLetterboxdLinkDescriptors(
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    enabledSites?: readonly SiteId[];
+    currentId?: string;
+    showMissingLinks?: boolean;
+  },
+): LinkDescriptor[] {
+  const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'letterboxd');
+  const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const links: LinkDescriptor[] = [];
+
+  for (const site of sites) {
+    const descriptor = buildDescriptorForSite(site, result, {
+      host: 'letterboxd',
+      isAnime: Boolean(options.isAnime),
+      searchTitle: options.searchTitle,
+      currentId: options.currentId,
+      showMissingLinks,
+    });
+    if (descriptor) {
+      links.push(descriptor);
+    }
+  }
+
+  return links;
+}
+
 function createIconForKind(kind: LinkDescriptor['kind']): SVGSVGElement {
   switch (kind) {
     case 'wikidata':
@@ -822,6 +896,8 @@ function createIconForKind(kind: LinkDescriptor['kind']): SVGSVGElement {
       return createTmdbIcon();
     case 'trakt':
       return createTraktIcon();
+    case 'letterboxd':
+      return createLetterboxdIcon();
     case 'mal':
       return createMalIcon();
   }
@@ -1166,6 +1242,13 @@ export function hasRenderedPlexSignature(
 
 export function hasRenderedTraktSignature(
   target: TraktInjectionTarget,
+  signature: string,
+): boolean {
+  return hasRenderedImdbSignature(target, signature);
+}
+
+export function hasRenderedLetterboxdSignature(
+  target: LetterboxdInjectionTarget,
   signature: string,
 ): boolean {
   return hasRenderedImdbSignature(target, signature);
@@ -1926,6 +2009,59 @@ export function renderTraktWatchCompanionLinks(
     const linksInner = mountLinksInShadowRoot(wrapper, {
       innerClassName: linksClassName,
       providerClassName: 'watchcompanion-trakt-provider',
+      descriptors,
+      signature: options.signature,
+    });
+
+    if (target.placement === 'append') {
+      target.element.appendChild(wrapper);
+    } else if (target.placement === 'before') {
+      target.element.insertAdjacentElement('beforebegin', wrapper);
+    } else {
+      target.element.insertAdjacentElement('afterend', wrapper);
+    }
+    scheduleHiddenLinksFallbackCheck(linksInner);
+  });
+}
+
+export function renderLetterboxdWatchCompanionLinks(
+  target: LetterboxdInjectionTarget,
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    signature: string;
+    enabledSites: readonly SiteId[];
+    currentId?: string;
+    showMissingLinks?: boolean;
+  },
+): void {
+  const descriptors = buildLetterboxdLinkDescriptors(result, {
+    isAnime: options.isAnime,
+    searchTitle: options.searchTitle,
+    enabledSites: options.enabledSites,
+    currentId: options.currentId,
+    showMissingLinks: options.showMissingLinks,
+  });
+
+  requestAnimationFrame(() => {
+    if (!target.element.isConnected) return;
+
+    clearWatchCompanionLinks(document);
+
+    if (descriptors.length === 0) {
+      return;
+    }
+
+    const wrapper = document.createElement('div');
+    const linksClassName = `watchcompanion-lb-links watchcompanion-lb-links--${target.variant}`;
+    wrapper.className = linksClassName;
+    wrapper.dataset.watchcompanion = 'container';
+    wrapper.dataset.watchcompanionSignature = options.signature;
+
+    const linksInner = mountLinksInShadowRoot(wrapper, {
+      innerClassName: linksClassName,
+      providerClassName: 'watchcompanion-lb-provider',
       descriptors,
       signature: options.signature,
     });

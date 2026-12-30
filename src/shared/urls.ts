@@ -174,6 +174,19 @@ export function buildTraktSearchUrl(query: string): string {
   return url.toString();
 }
 
+export function buildLetterboxdUrl(filmSlug: string): string {
+  const cleaned = filmSlug.trim().replace(/^\/+|\/+$/g, '');
+  return `https://letterboxd.com/film/${encodeURIComponent(cleaned)}/`;
+}
+
+export function buildLetterboxdSearchUrl(query: string): string {
+  const trimmed = query.trim();
+  if (!trimmed) {
+    return 'https://letterboxd.com/search/';
+  }
+  return `https://letterboxd.com/search/films/${encodeURIComponent(trimmed)}/`;
+}
+
 export function buildMalUrl(malId: string): string {
   return `https://myanimelist.net/anime/${encodeURIComponent(malId)}`;
 }

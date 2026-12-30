@@ -12,6 +12,7 @@ export type SiteId =
   | 'kinopoisk'
   | 'tmdb'
   | 'trakt'
+  | 'letterboxd'
   | 'mal';
 
 export type HostSiteId =
@@ -23,7 +24,8 @@ export type HostSiteId =
   | 'imdb'
   | 'kinopoisk'
   | 'tmdb'
-  | 'trakt';
+  | 'trakt'
+  | 'letterboxd';
 
 export interface SiteOption {
   id: SiteId;
@@ -65,6 +67,7 @@ export const SUPPORTED_SITES: readonly SiteOption[] = [
   { id: 'kinopoisk', label: 'Кинопоиск', roles: ['database'], country: 'RU' },
   { id: 'tmdb', label: 'TMDB', roles: ['database'], country: 'global' },
   { id: 'trakt', label: 'Trakt.tv', roles: ['tracker'], country: 'global' },
+  { id: 'letterboxd', label: 'Letterboxd', roles: ['database'], country: 'global' },
   { id: 'mal', label: 'MyAnimeList', roles: ['tracker'], country: 'global' },
 ] as const;
 

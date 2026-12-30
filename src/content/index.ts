@@ -60,6 +60,12 @@ import {
   parseKinopoiskPath,
 } from './kinopoisk.ts';
 import {
+  extractLetterboxdPageContext,
+  findLetterboxdInjectionTarget,
+  isLetterboxdHostname,
+  parseLetterboxdPath,
+} from './letterboxd.ts';
+import {
   extractMyShowsPageContext,
   findMyShowsTabsTarget,
   parseMyShowsPath,
@@ -100,6 +106,7 @@ import {
   hasRenderedDisneyPlusSignature,
   hasRenderedImdbSignature,
   hasRenderedKinopoiskSignature,
+  hasRenderedLetterboxdSignature,
   hasRenderedOkkoSignature,
   hasRenderedPlexSignature,
   hasRenderedSignature,
@@ -109,6 +116,7 @@ import {
   renderDisneyPlusWatchCompanionLinks,
   renderImdbWatchCompanionLinks,
   renderKinopoiskWatchCompanionLinks,
+  renderLetterboxdWatchCompanionLinks,
   renderOkkoWatchCompanionLinks,
   renderPlexWatchCompanionLinks,
   renderTmdbWatchCompanionLinks,
@@ -1001,6 +1009,94 @@ async function processTraktPage(pathname: string, forceRefresh: boolean): Promis
   });
 }
 
+async function processLetterboxdPage(pathname: string, forceRefresh: boolean): Promise<void> {
+  if (!parseLetterboxdPath(pathname)) {
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const [enabledSites, showMissingLinks] = await Promise.all([
+    ensureEnabledSites(),
+    ensureShowMissingLinks(),
+  ]);
+  if (
+    !enabledSites ||
+    showMissingLinks === null ||
+    isDisposed ||
+    window.location.pathname !== pathname
+  ) {
+    return;
+  }
+
+  const hostSites = getSitesForHost(enabledSites, 'letterboxd');
+  if (hostSites.length === 0) {
+    requestSeq++;
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const context = extractLetterboxdPageContext(document, pathname, enabledSites);
+  if (!context) {
+    return;
+  }
+
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+
+  if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
+    if (!hasRenderedLetterboxdSignature(context.target, renderSignature)) {
+      renderLetterboxdWatchCompanionLinks(context.target, lastResultForSignature, {
+        isAnime: context.isAnime,
+        searchTitle: context.searchTitle,
+        signature: renderSignature,
+        enabledSites,
+        currentId: context.filmSlug,
+        showMissingLinks,
+      });
+    }
+    return;
+  }
+
+  const token = ++requestSeq;
+  lastProcessedSignature = context.signature;
+  lastResultForSignature = null;
+
+  const response = await requestLookup(context.ids, forceRefresh);
+
+  if (token !== requestSeq) {
+    return;
+  }
+
+  if (!response || !response.ok) {
+    lastProcessedSignature = null;
+    return;
+  }
+
+  if (window.location.pathname !== pathname) {
+    return;
+  }
+
+  const activeTarget =
+    findLetterboxdInjectionTarget(document) ??
+    (context.target.element.isConnected ? context.target : null);
+  if (!activeTarget) {
+    return;
+  }
+
+  lastResultForSignature = response.data;
+  renderLetterboxdWatchCompanionLinks(activeTarget, response.data, {
+    isAnime: context.isAnime,
+    searchTitle: context.searchTitle,
+    signature: renderSignature,
+    enabledSites,
+    currentId: context.filmSlug,
+    showMissingLinks,
+  });
+}
+
 async function processOkkoPage(pathname: string, forceRefresh: boolean): Promise<void> {
   const parsedPath = parseOkkoPath(pathname);
   if (!parsedPath) {
@@ -1238,6 +1334,8 @@ async function processCurrentPage(forceRefresh = false): Promise<void> {
     await processTmdbPage(pathname, forceRefresh);
   } else if (isTraktHostname(window.location.hostname)) {
     await processTraktPage(pathname, forceRefresh);
+  } else if (isLetterboxdHostname(window.location.hostname)) {
+    await processLetterboxdPage(pathname, forceRefresh);
   } else {
     await processMyShowsPage(pathname, forceRefresh);
   }
