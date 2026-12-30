@@ -8,11 +8,12 @@ export type MatchSource =
   | 'crunchyrollLegacy'
   | 'disneyPlus'
   | 'disneyPlusSeries'
-  | 'disneyPlusMovie';
+  | 'disneyPlusMovie'
+  | 'okkoMovie';
 
 export type SiteRole = 'cinema' | 'tracker' | 'database';
 
-export type CinemaId = 'crunchyroll' | 'disneyplus';
+export type CinemaId = 'crunchyroll' | 'disneyplus' | 'okko';
 
 export type TrackerId = 'myshows';
 
@@ -27,6 +28,7 @@ export interface ExternalIds {
   disneyPlusId?: string;
   disneyPlusSeriesId?: string;
   disneyPlusMovieId?: string;
+  okkoMovieId?: string;
 }
 
 export interface WikidataLookupResult {
@@ -38,6 +40,8 @@ export interface WikidataLookupResult {
   crunchyrollUrl: string | null;
   disneyPlusId: string | null;
   disneyPlusUrl: string | null;
+  okkoId: string | null;
+  okkoUrl: string | null;
   imdbId: string | null;
   imdbUrl: string | null;
   kinopoiskId: string | null;

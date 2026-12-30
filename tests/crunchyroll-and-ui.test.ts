@@ -237,6 +237,7 @@ test('global site settings preserve custom order, normalize, filter current host
     'myshows',
     'crunchyroll',
     'disneyplus',
+    'okko',
     'imdb',
     'kinopoisk',
     'tmdb',
@@ -284,6 +285,7 @@ test('global site settings preserve custom order, normalize, filter current host
     'imdb',
     'crunchyroll',
     'disneyplus',
+    'okko',
     'kinopoisk',
   ] as const;
   const saved = await setSiteSettings(

@@ -83,6 +83,18 @@ export function buildDisneyPlusSearchUrl(): string {
   return 'https://www.disneyplus.com/browse/search';
 }
 
+export function buildOkkoMovieUrl(movieId: string): string {
+  return `https://okko.tv/movie/${encodeURIComponent(movieId)}`;
+}
+
+export function buildOkkoSearchUrl(query: string): string {
+  const trimmed = query.trim();
+  if (!trimmed) {
+    return 'https://okko.tv/search';
+  }
+  return `https://okko.tv/search/${encodeURIComponent(trimmed)}`;
+}
+
 export function buildImdbUrl(imdbId: string): string {
   return `https://www.imdb.com/title/${encodeURIComponent(imdbId)}/`;
 }

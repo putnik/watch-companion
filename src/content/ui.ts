@@ -13,6 +13,7 @@ import {
   buildKinopoiskSearchUrl,
   buildMalSearchUrl,
   buildMyShowsSearchUrl,
+  buildOkkoSearchUrl,
   buildTmdbSearchUrl,
   buildTraktSearchUrl,
   buildWikidataSearchUrl,
@@ -24,6 +25,7 @@ import {
   isKinopoiskDarkSurface,
   type KinopoiskInjectionTarget,
 } from './kinopoisk.ts';
+import type { OkkoInjectionTarget } from './okko.ts';
 import type { TmdbInjectionTarget } from './tmdb.ts';
 import {
   findNativeTabPanels,
@@ -37,10 +39,12 @@ import {
   createKinopoiskIcon,
   createMalIcon,
   createMyShowsIcon,
+  createOkkoIcon,
   createTmdbIcon,
   createTraktIcon,
   createWikidataIcon,
 } from './icons.ts';
+import { applyShadowLinksStyles } from './shadow-styles.ts';
 
 export interface LinkDescriptor {
   kind: SiteId;
@@ -66,6 +70,8 @@ function formatMatchSourceLabel(matchedBy: WikidataLookupResult['matchedBy']): s
       return 'старому ID сериала Disney+ (P7596)';
     case 'disneyPlusMovie':
       return 'старому ID фильма Disney+ (P7595)';
+    case 'okkoMovie':
+      return 'Okko (P14727)';
     default:
       return 'другому ID';
   }
@@ -111,6 +117,23 @@ function buildDescriptorForSite(
             ariaLabel: isLinked
               ? `Открыть в Викиданных (${result.wikidataId})`
               : `Открыть в Викиданных (${result.wikidataId}), нет связи P13902`,
+            isMissing: !isLinked,
+          };
+        }
+
+        if (host === 'okko') {
+          const isLinked =
+            result.matchedBy === 'okkoMovie' ||
+            Boolean(currentId && result.okkoId?.toLowerCase() === currentId.toLowerCase());
+          return {
+            kind: 'wikidata',
+            href: result.wikidataUrl,
+            title: isLinked
+              ? `Викиданные (${result.wikidataId})`
+              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Okko (P14727)`,
+            ariaLabel: isLinked
+              ? `Открыть в Викиданных (${result.wikidataId})`
+              : `Открыть в Викиданных (${result.wikidataId}), нет связи P14727`,
             isMissing: !isLinked,
           };
         }
@@ -259,6 +282,30 @@ function buildDescriptorForSite(
           ? `Не привязано к Disney+ — открыть поиск («${searchTitle}»)`
           : 'Поиск на Disney+',
         ariaLabel: 'Поиск на Disney+',
+        isMissing: true,
+      };
+    }
+
+    case 'okko': {
+      if (result.okkoUrl) {
+        return {
+          kind: 'okko',
+          href: result.okkoUrl,
+          title: 'Okko',
+          ariaLabel: 'Открыть на Okko',
+          isMissing: false,
+        };
+      }
+      if (isCinemaSite(host)) {
+        return null;
+      }
+      return {
+        kind: 'okko',
+        href: buildOkkoSearchUrl(searchTitle),
+        title: searchTitle
+          ? `Не привязано к Okko — искать «${searchTitle}»`
+          : 'Поиск на Okko',
+        ariaLabel: 'Поиск на Okko',
         isMissing: true,
       };
     }
@@ -449,6 +496,33 @@ export function buildDisneyPlusLinkDescriptors(
   return links;
 }
 
+export function buildOkkoLinkDescriptors(
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    enabledSites?: readonly SiteId[];
+    currentId?: string;
+  },
+): LinkDescriptor[] {
+  const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'okko');
+  const links: LinkDescriptor[] = [];
+
+  for (const site of sites) {
+    const descriptor = buildDescriptorForSite(site, result, {
+      host: 'okko',
+      isAnime: Boolean(options.isAnime),
+      searchTitle: options.searchTitle,
+      currentId: options.currentId,
+    });
+    if (descriptor) {
+      links.push(descriptor);
+    }
+  }
+
+  return links;
+}
+
 export function buildImdbLinkDescriptors(
   result: WikidataLookupResult,
   options: {
@@ -538,6 +612,8 @@ function createIconForKind(kind: LinkDescriptor['kind']): SVGSVGElement {
       return createCrunchyrollIcon();
     case 'disneyplus':
       return createDisneyPlusIcon();
+    case 'okko':
+      return createOkkoIcon();
     case 'myshows':
       return createMyShowsIcon();
     case 'imdb':
@@ -876,6 +952,141 @@ export function hasRenderedTmdbSignature(
   return hasRenderedImdbSignature(target, signature);
 }
 
+export function hasRenderedOkkoSignature(
+  target: OkkoInjectionTarget,
+  signature: string,
+): boolean {
+  return hasRenderedImdbSignature(target, signature);
+}
+
+function isSafeHttpUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function openExternalLinkInNewTab(href: string): void {
+  if (!isSafeHttpUrl(href)) return;
+  window.open(href, '_blank', 'noopener,noreferrer');
+}
+
+export function replaceHiddenLinksWithButtons(container: HTMLElement): number {
+  if (typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
+    return 0;
+  }
+
+  const anchors = container.querySelectorAll<HTMLAnchorElement>('a.watchcompanion-provider');
+  let replaced = 0;
+
+  for (const anchor of Array.from(anchors)) {
+    const computed = window.getComputedStyle(anchor);
+    if (computed?.display !== 'none') continue;
+
+    const href = anchor.getAttribute('href') ?? anchor.href;
+    if (!href) continue;
+
+    const doc = anchor.ownerDocument ?? document;
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.setAttribute('role', 'link');
+    button.className = anchor.className;
+    if (anchor.title) {
+      button.title = anchor.title;
+    }
+    const ariaLabel = anchor.getAttribute('aria-label');
+    if (ariaLabel) {
+      button.setAttribute('aria-label', ariaLabel);
+    }
+    if (anchor.dataset.watchcompanion) {
+      button.dataset.watchcompanion = anchor.dataset.watchcompanion;
+    }
+    if (anchor.dataset.watchcompanionSignature) {
+      button.dataset.watchcompanionSignature = anchor.dataset.watchcompanionSignature;
+    }
+    button.dataset.watchcompanionFallback = 'button';
+
+    while (anchor.firstChild) {
+      button.appendChild(anchor.firstChild);
+    }
+
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      openExternalLinkInNewTab(href);
+    });
+    button.addEventListener('mousedown', (event) => {
+      if (event.button === 1) {
+        event.preventDefault();
+      }
+    });
+    button.addEventListener('auxclick', (event) => {
+      if (event.button === 1) {
+        event.preventDefault();
+        openExternalLinkInNewTab(href);
+      }
+    });
+
+    anchor.replaceWith(button);
+    replaced++;
+  }
+
+  return replaced;
+}
+
+function scheduleHiddenLinksFallbackCheck(container: HTMLElement): void {
+  replaceHiddenLinksWithButtons(container);
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      if (container.isConnected) {
+        replaceHiddenLinksWithButtons(container);
+      }
+    });
+  }
+}
+
+function mountLinksInShadowRoot(
+  host: HTMLElement,
+  options: {
+    innerClassName: string;
+    providerClassName: string;
+    descriptors: readonly LinkDescriptor[];
+    signature: string;
+  },
+): HTMLElement {
+  const doc = host.ownerDocument ?? document;
+  const inner = doc.createElement('div');
+  inner.className = options.innerClassName;
+
+  for (const item of options.descriptors) {
+    const anchor = doc.createElement('a');
+    anchor.className = item.isMissing
+      ? `watchcompanion-provider ${options.providerClassName} watchcompanion-provider--missing`
+      : `watchcompanion-provider ${options.providerClassName}`;
+    anchor.href = item.href;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    anchor.title = item.title;
+    anchor.setAttribute('aria-label', item.ariaLabel);
+    anchor.dataset.watchcompanion = item.kind;
+    anchor.dataset.watchcompanionSignature = options.signature;
+
+    anchor.appendChild(createIconForKind(item.kind));
+    inner.appendChild(anchor);
+  }
+
+  if (typeof host.attachShadow === 'function') {
+    const shadow = host.attachShadow({ mode: 'closed' });
+    applyShadowLinksStyles(shadow);
+    shadow.appendChild(inner);
+  } else {
+    host.appendChild(inner);
+  }
+
+  return inner;
+}
+
 export function renderWatchCompanionLinks(
   target: MyShowsTabsTarget,
   result: WikidataLookupResult,
@@ -917,27 +1128,12 @@ export function renderWatchCompanionLinks(
     panelEl.setAttribute('role', 'tabpanel');
     panelEl.hidden = true;
 
-    const linksRow = document.createElement('div');
-    linksRow.className = 'watchcompanion-ms-tabpanel__links';
-
-    for (const item of descriptors) {
-      const anchor = document.createElement('a');
-      anchor.className = item.isMissing
-        ? 'watchcompanion-provider watchcompanion-ms-provider watchcompanion-provider--missing'
-        : 'watchcompanion-provider watchcompanion-ms-provider';
-      anchor.href = item.href;
-      anchor.target = '_blank';
-      anchor.rel = 'noopener noreferrer';
-      anchor.title = item.title;
-      anchor.setAttribute('aria-label', item.ariaLabel);
-      anchor.dataset.watchcompanion = item.kind;
-      anchor.dataset.watchcompanionSignature = options.signature;
-
-      anchor.appendChild(createIconForKind(item.kind));
-      linksRow.appendChild(anchor);
-    }
-
-    panelEl.appendChild(linksRow);
+    const linksInner = mountLinksInShadowRoot(panelEl, {
+      innerClassName: 'watchcompanion-ms-tabpanel__links',
+      providerClassName: 'watchcompanion-ms-provider',
+      descriptors,
+      signature: options.signature,
+    });
 
     // Insert our tab right after the last of Описание / Актёры / Новости / Лучшие серии.
     insertAfterSkippingComments(target.insertAfterTab, tabEl);
@@ -951,6 +1147,7 @@ export function renderWatchCompanionLinks(
     } else {
       insertAfterSkippingComments(target.headerBlock, panelEl);
     }
+    scheduleHiddenLinksFallbackCheck(linksInner);
 
     const controller: ActiveMyShowsTabController = {
       tabsList: target.tabsList,
@@ -1018,6 +1215,7 @@ export function renderWatchCompanionLinks(
 
         controller.panelEl.hidden = false;
         controller.isLinksActive = true;
+        replaceHiddenLinksWithButtons(linksInner);
       },
       deactivate(clickedNativeTab = null) {
         if (!controller.isLinksActive) return;
@@ -1127,32 +1325,24 @@ export function renderCrunchyrollWatchCompanionLinks(
     }
 
     const wrapper = document.createElement('div');
-    wrapper.className = `watchcompanion-cr-links watchcompanion-cr-links--${target.variant}`;
+    const linksClassName = `watchcompanion-cr-links watchcompanion-cr-links--${target.variant}`;
+    wrapper.className = linksClassName;
     wrapper.dataset.watchcompanion = 'container';
     wrapper.dataset.watchcompanionSignature = options.signature;
 
-    for (const item of descriptors) {
-      const anchor = document.createElement('a');
-      anchor.className = item.isMissing
-        ? 'watchcompanion-provider watchcompanion-cr-provider watchcompanion-provider--missing'
-        : 'watchcompanion-provider watchcompanion-cr-provider';
-      anchor.href = item.href;
-      anchor.target = '_blank';
-      anchor.rel = 'noopener noreferrer';
-      anchor.title = item.title;
-      anchor.setAttribute('aria-label', item.ariaLabel);
-      anchor.dataset.watchcompanion = item.kind;
-      anchor.dataset.watchcompanionSignature = options.signature;
-
-      anchor.appendChild(createIconForKind(item.kind));
-      wrapper.appendChild(anchor);
-    }
+    const linksInner = mountLinksInShadowRoot(wrapper, {
+      innerClassName: linksClassName,
+      providerClassName: 'watchcompanion-cr-provider',
+      descriptors,
+      signature: options.signature,
+    });
 
     if (target.placement === 'append') {
       target.element.appendChild(wrapper);
     } else {
       target.element.insertAdjacentElement('afterend', wrapper);
     }
+    scheduleHiddenLinksFallbackCheck(linksInner);
   });
 }
 
@@ -1184,32 +1374,24 @@ export function renderDisneyPlusWatchCompanionLinks(
     }
 
     const wrapper = document.createElement('div');
-    wrapper.className = `watchcompanion-dp-links watchcompanion-dp-links--${target.variant}`;
+    const linksClassName = `watchcompanion-dp-links watchcompanion-dp-links--${target.variant}`;
+    wrapper.className = linksClassName;
     wrapper.dataset.watchcompanion = 'container';
     wrapper.dataset.watchcompanionSignature = options.signature;
 
-    for (const item of descriptors) {
-      const anchor = document.createElement('a');
-      anchor.className = item.isMissing
-        ? 'watchcompanion-provider watchcompanion-dp-provider watchcompanion-provider--missing'
-        : 'watchcompanion-provider watchcompanion-dp-provider';
-      anchor.href = item.href;
-      anchor.target = '_blank';
-      anchor.rel = 'noopener noreferrer';
-      anchor.title = item.title;
-      anchor.setAttribute('aria-label', item.ariaLabel);
-      anchor.dataset.watchcompanion = item.kind;
-      anchor.dataset.watchcompanionSignature = options.signature;
-
-      anchor.appendChild(createIconForKind(item.kind));
-      wrapper.appendChild(anchor);
-    }
+    const linksInner = mountLinksInShadowRoot(wrapper, {
+      innerClassName: linksClassName,
+      providerClassName: 'watchcompanion-dp-provider',
+      descriptors,
+      signature: options.signature,
+    });
 
     if (target.placement === 'append') {
       target.element.appendChild(wrapper);
     } else {
       target.element.insertAdjacentElement('afterend', wrapper);
     }
+    scheduleHiddenLinksFallbackCheck(linksInner);
   });
 }
 
@@ -1241,26 +1423,17 @@ export function renderImdbWatchCompanionLinks(
     }
 
     const wrapper = document.createElement('div');
-    wrapper.className = `watchcompanion-imdb-links watchcompanion-imdb-links--${target.variant}`;
+    const linksClassName = `watchcompanion-imdb-links watchcompanion-imdb-links--${target.variant}`;
+    wrapper.className = linksClassName;
     wrapper.dataset.watchcompanion = 'container';
     wrapper.dataset.watchcompanionSignature = options.signature;
 
-    for (const item of descriptors) {
-      const anchor = document.createElement('a');
-      anchor.className = item.isMissing
-        ? 'watchcompanion-provider watchcompanion-imdb-provider watchcompanion-provider--missing'
-        : 'watchcompanion-provider watchcompanion-imdb-provider';
-      anchor.href = item.href;
-      anchor.target = '_blank';
-      anchor.rel = 'noopener noreferrer';
-      anchor.title = item.title;
-      anchor.setAttribute('aria-label', item.ariaLabel);
-      anchor.dataset.watchcompanion = item.kind;
-      anchor.dataset.watchcompanionSignature = options.signature;
-
-      anchor.appendChild(createIconForKind(item.kind));
-      wrapper.appendChild(anchor);
-    }
+    const linksInner = mountLinksInShadowRoot(wrapper, {
+      innerClassName: linksClassName,
+      providerClassName: 'watchcompanion-imdb-provider',
+      descriptors,
+      signature: options.signature,
+    });
 
     if (target.placement === 'append') {
       target.element.appendChild(wrapper);
@@ -1269,6 +1442,7 @@ export function renderImdbWatchCompanionLinks(
     } else {
       target.element.insertAdjacentElement('afterend', wrapper);
     }
+    scheduleHiddenLinksFallbackCheck(linksInner);
   });
 }
 
@@ -1301,28 +1475,19 @@ export function renderKinopoiskWatchCompanionLinks(
 
     const isDark = isKinopoiskDarkSurface(target.element);
     const wrapper = document.createElement('div');
-    wrapper.className = isDark
+    const linksClassName = isDark
       ? `watchcompanion-kp-links watchcompanion-kp-links--${target.variant} watchcompanion-kp-links--dark`
       : `watchcompanion-kp-links watchcompanion-kp-links--${target.variant}`;
+    wrapper.className = linksClassName;
     wrapper.dataset.watchcompanion = 'container';
     wrapper.dataset.watchcompanionSignature = options.signature;
 
-    for (const item of descriptors) {
-      const anchor = document.createElement('a');
-      anchor.className = item.isMissing
-        ? 'watchcompanion-provider watchcompanion-kp-provider watchcompanion-provider--missing'
-        : 'watchcompanion-provider watchcompanion-kp-provider';
-      anchor.href = item.href;
-      anchor.target = '_blank';
-      anchor.rel = 'noopener noreferrer';
-      anchor.title = item.title;
-      anchor.setAttribute('aria-label', item.ariaLabel);
-      anchor.dataset.watchcompanion = item.kind;
-      anchor.dataset.watchcompanionSignature = options.signature;
-
-      anchor.appendChild(createIconForKind(item.kind));
-      wrapper.appendChild(anchor);
-    }
+    const linksInner = mountLinksInShadowRoot(wrapper, {
+      innerClassName: linksClassName,
+      providerClassName: 'watchcompanion-kp-provider',
+      descriptors,
+      signature: options.signature,
+    });
 
     if (target.placement === 'append') {
       target.element.appendChild(wrapper);
@@ -1331,6 +1496,7 @@ export function renderKinopoiskWatchCompanionLinks(
     } else {
       target.element.insertAdjacentElement('afterend', wrapper);
     }
+    scheduleHiddenLinksFallbackCheck(linksInner);
   });
 }
 
@@ -1362,26 +1528,17 @@ export function renderTmdbWatchCompanionLinks(
     }
 
     const wrapper = document.createElement('div');
-    wrapper.className = `watchcompanion-tmdb-links watchcompanion-tmdb-links--${target.variant}`;
+    const linksClassName = `watchcompanion-tmdb-links watchcompanion-tmdb-links--${target.variant}`;
+    wrapper.className = linksClassName;
     wrapper.dataset.watchcompanion = 'container';
     wrapper.dataset.watchcompanionSignature = options.signature;
 
-    for (const item of descriptors) {
-      const anchor = document.createElement('a');
-      anchor.className = item.isMissing
-        ? 'watchcompanion-provider watchcompanion-tmdb-provider watchcompanion-provider--missing'
-        : 'watchcompanion-provider watchcompanion-tmdb-provider';
-      anchor.href = item.href;
-      anchor.target = '_blank';
-      anchor.rel = 'noopener noreferrer';
-      anchor.title = item.title;
-      anchor.setAttribute('aria-label', item.ariaLabel);
-      anchor.dataset.watchcompanion = item.kind;
-      anchor.dataset.watchcompanionSignature = options.signature;
-
-      anchor.appendChild(createIconForKind(item.kind));
-      wrapper.appendChild(anchor);
-    }
+    const linksInner = mountLinksInShadowRoot(wrapper, {
+      innerClassName: linksClassName,
+      providerClassName: 'watchcompanion-tmdb-provider',
+      descriptors,
+      signature: options.signature,
+    });
 
     if (target.placement === 'append') {
       target.element.appendChild(wrapper);
@@ -1390,5 +1547,57 @@ export function renderTmdbWatchCompanionLinks(
     } else {
       target.element.insertAdjacentElement('afterend', wrapper);
     }
+    scheduleHiddenLinksFallbackCheck(linksInner);
+  });
+}
+
+export function renderOkkoWatchCompanionLinks(
+  target: OkkoInjectionTarget,
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    signature: string;
+    enabledSites: readonly SiteId[];
+    currentId?: string;
+  },
+): void {
+  const descriptors = buildOkkoLinkDescriptors(result, {
+    isAnime: options.isAnime,
+    searchTitle: options.searchTitle,
+    enabledSites: options.enabledSites,
+    currentId: options.currentId,
+  });
+
+  requestAnimationFrame(() => {
+    if (!target.element.isConnected) return;
+
+    clearWatchCompanionLinks(document);
+
+    if (descriptors.length === 0) {
+      return;
+    }
+
+    const wrapper = document.createElement('div');
+    const linksClassName = `watchcompanion-okko-links watchcompanion-okko-links--${target.variant}`;
+    wrapper.className = linksClassName;
+    wrapper.dataset.watchcompanion = 'container';
+    wrapper.dataset.watchcompanionSignature = options.signature;
+
+    const linksInner = mountLinksInShadowRoot(wrapper, {
+      innerClassName: linksClassName,
+      providerClassName: 'watchcompanion-okko-provider',
+      descriptors,
+      signature: options.signature,
+    });
+
+    if (target.placement === 'append') {
+      target.element.appendChild(wrapper);
+    } else if (target.placement === 'before') {
+      target.element.insertAdjacentElement('beforebegin', wrapper);
+    } else {
+      target.element.insertAdjacentElement('afterend', wrapper);
+    }
+    scheduleHiddenLinksFallbackCheck(linksInner);
   });
 }

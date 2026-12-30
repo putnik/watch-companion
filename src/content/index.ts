@@ -24,6 +24,7 @@ import {
   type DisneyPlusPlayMetadata,
 } from './cinemas/disneyplus-watch.ts';
 import { extractCurrentWatchEpisode } from './cinemas/index.ts';
+import { rememberOkkoMovieContext } from './cinemas/okko-watch.ts';
 import {
   extractCrunchyrollPageContext,
   findCrunchyrollInjectionTarget,
@@ -54,6 +55,12 @@ import {
   parseMyShowsPath,
 } from './myshows.ts';
 import {
+  extractOkkoPageContext,
+  findOkkoInjectionTarget,
+  isOkkoHostname,
+  parseOkkoPath,
+} from './okko.ts';
+import {
   extractTmdbPageContext,
   findTmdbInjectionTarget,
   isTmdbHostname,
@@ -66,12 +73,14 @@ import {
   hasRenderedDisneyPlusSignature,
   hasRenderedImdbSignature,
   hasRenderedKinopoiskSignature,
+  hasRenderedOkkoSignature,
   hasRenderedSignature,
   hasRenderedTmdbSignature,
   renderCrunchyrollWatchCompanionLinks,
   renderDisneyPlusWatchCompanionLinks,
   renderImdbWatchCompanionLinks,
   renderKinopoiskWatchCompanionLinks,
+  renderOkkoWatchCompanionLinks,
   renderTmdbWatchCompanionLinks,
   renderWatchCompanionLinks,
   wasRemovedByWatchCompanion,
@@ -730,6 +739,85 @@ async function processTmdbPage(pathname: string, forceRefresh: boolean): Promise
   });
 }
 
+async function processOkkoPage(pathname: string, forceRefresh: boolean): Promise<void> {
+  const parsedPath = parseOkkoPath(pathname);
+  if (!parsedPath) {
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const enabledSites = await ensureEnabledSites();
+  if (!enabledSites || isDisposed || window.location.pathname !== pathname) {
+    return;
+  }
+
+  const context = extractOkkoPageContext(document, pathname, enabledSites);
+  rememberOkkoMovieContext(document, parsedPath.movieId, context?.searchTitle);
+
+  const hostSites = getSitesForHost(enabledSites, 'okko');
+  if (hostSites.length === 0) {
+    requestSeq++;
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  if (!context) {
+    return;
+  }
+
+  if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
+    if (!hasRenderedOkkoSignature(context.target, context.signature)) {
+      renderOkkoWatchCompanionLinks(context.target, lastResultForSignature, {
+        isAnime: context.isAnime,
+        searchTitle: context.searchTitle,
+        signature: context.signature,
+        enabledSites,
+        currentId: context.movieId,
+      });
+    }
+    return;
+  }
+
+  const token = ++requestSeq;
+  lastProcessedSignature = context.signature;
+  lastResultForSignature = null;
+
+  const response = await requestLookup(context.ids, forceRefresh);
+
+  if (token !== requestSeq) {
+    return;
+  }
+
+  if (!response || !response.ok) {
+    lastProcessedSignature = null;
+    return;
+  }
+
+  if (window.location.pathname !== pathname) {
+    return;
+  }
+
+  const activeTarget =
+    findOkkoInjectionTarget(document) ??
+    (context.target.element.isConnected ? context.target : null);
+  if (!activeTarget) {
+    return;
+  }
+
+  lastResultForSignature = response.data;
+  renderOkkoWatchCompanionLinks(activeTarget, response.data, {
+    isAnime: context.isAnime,
+    searchTitle: context.searchTitle,
+    signature: context.signature,
+    enabledSites,
+    currentId: context.movieId,
+  });
+}
+
 async function processCurrentPage(forceRefresh = false): Promise<void> {
   if (isDisposed || !isExtensionContextValid()) {
     teardown();
@@ -752,6 +840,8 @@ async function processCurrentPage(forceRefresh = false): Promise<void> {
     await processCrunchyrollPage(pathname, forceRefresh);
   } else if (isDisneyPlusHostname(window.location.hostname)) {
     await processDisneyPlusPage(pathname, forceRefresh);
+  } else if (isOkkoHostname(window.location.hostname)) {
+    await processOkkoPage(pathname, forceRefresh);
   } else if (isImdbHostname(window.location.hostname)) {
     await processImdbPage(pathname, forceRefresh);
   } else if (isKinopoiskHostname(window.location.hostname)) {

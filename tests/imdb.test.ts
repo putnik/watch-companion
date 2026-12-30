@@ -168,7 +168,7 @@ test('buildImdbLinkDescriptors excludes IMDb, handles P345 Wikidata state, anime
     matchedBy: 'imdb' as const,
   };
 
-  // Default sites on non-anime IMDb show -> Wikidata, MyShows, Disney+ (gray search); Crunchyroll omitted
+  // Default sites on non-anime IMDb show -> Wikidata, MyShows, Disney+, Okko (gray search); Crunchyroll omitted
   const nonAnimeDefaults = buildImdbLinkDescriptors(fullResult, {
     isAnime: false,
     searchTitle: 'Breaking Bad',
@@ -180,6 +180,7 @@ test('buildImdbLinkDescriptors excludes IMDb, handles P345 Wikidata state, anime
       { kind: 'wikidata', isMissing: false },
       { kind: 'myshows', isMissing: false },
       { kind: 'disneyplus', isMissing: true },
+      { kind: 'okko', isMissing: true },
     ],
   );
 

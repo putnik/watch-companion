@@ -114,6 +114,29 @@ export function createDisneyPlusIcon(): SVGSVGElement {
 }
 
 /**
+ * Official Okko short emblem (letter "o" with three dots from okko.tv #okko-short).
+ * Uses currentColor so CSS switches cleanly between black (light surface) and white (dark surface).
+ */
+export function createOkkoIcon(): SVGSVGElement {
+  const svg = createSvgElement('svg', {
+    viewBox: '0 0 32 32',
+    width: '20',
+    height: '20',
+    'aria-hidden': 'true',
+    class: 'watchcompanion-provider__icon watchcompanion-provider__icon--okko',
+  });
+
+  svg.appendChild(
+    createSvgElement('path', {
+      d: 'M15.99 7.32c-6.837 0-12.406 5.499-12.406 12.356S9.153 32 15.99 32s12.437-5.498 12.437-12.324S22.858 7.32 15.99 7.32m0 19.522c-3.805 0-6.93-3.367-6.93-7.166s3.125-7.197 6.93-7.197 6.961 3.367 6.961 7.197-3.125 7.166-6.961 7.166M8.874 5.467c1.485 0 2.723-1.235 2.723-2.749A2.724 2.724 0 0 0 8.874 0C7.39 0 6.121 1.236 6.121 2.718c0 1.483 1.237 2.75 2.753 2.75M23.106 5.467c1.485 0 2.722-1.235 2.722-2.749A2.724 2.724 0 0 0 23.106 0c-1.485 0-2.754 1.236-2.754 2.718 0 1.483 1.238 2.75 2.754 2.75M15.99 5.467c1.485 0 2.722-1.235 2.722-2.749A2.724 2.724 0 0 0 15.99 0c-1.485 0-2.754 1.236-2.754 2.718 0 1.483 1.238 2.75 2.754 2.75',
+      fill: 'currentColor',
+    }),
+  );
+
+  return svg;
+}
+
+/**
  * MyShows TV emblem in official brand red.
  */
 export function createMyShowsIcon(): SVGSVGElement {

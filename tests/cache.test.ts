@@ -49,6 +49,8 @@ const sampleResult: WikidataLookupResult = {
   crunchyrollUrl: null,
   disneyPlusId: null,
   disneyPlusUrl: null,
+  okkoId: null,
+  okkoUrl: null,
   imdbId: null,
   imdbUrl: null,
   kinopoiskId: null,

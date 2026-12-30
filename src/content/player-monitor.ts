@@ -112,6 +112,8 @@ function emitDebugLog(event: string, data: Record<string, unknown>): void {
 function isTrackableVideoElement(video: HTMLVideoElement): boolean {
   if (!video.isConnected) return false;
   if (video.readyState < 2) return false;
+  // Ignore ambient muted looping background preview videos on title detail pages.
+  if (video.loop && video.muted) return false;
   const src = (video.currentSrc || video.src || '').trim();
   if (!src) return false;
 

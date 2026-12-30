@@ -200,7 +200,7 @@ test('buildTmdbLinkDescriptors excludes TMDB, handles P4947/P4983 Wikidata state
     matchedBy: 'tmdbMovie' as const,
   };
 
-  // Default sites on non-anime TMDB movie -> Wikidata (colored), MyShows (gray search), Disney+ (gray search); Crunchyroll omitted
+  // Default sites on non-anime TMDB movie -> Wikidata (colored), MyShows (gray search), Disney+ & Okko (gray search); Crunchyroll omitted
   const defaults = buildTmdbLinkDescriptors(movieResult, {
     isAnime: false,
     searchTitle: 'The Twilight Saga: Breaking Dawn - Part 1',
@@ -212,6 +212,7 @@ test('buildTmdbLinkDescriptors excludes TMDB, handles P4947/P4983 Wikidata state
       { kind: 'wikidata', isMissing: false },
       { kind: 'myshows', isMissing: true },
       { kind: 'disneyplus', isMissing: true },
+      { kind: 'okko', isMissing: true },
     ],
   );
 

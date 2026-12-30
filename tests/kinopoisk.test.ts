@@ -182,7 +182,7 @@ test('buildKinopoiskLinkDescriptors excludes Kinopoisk, handles P2603 Wikidata s
     matchedBy: 'kinopoisk' as const,
   };
 
-  // Default sites on non-anime Kinopoisk show -> Wikidata, MyShows, Disney+ (gray search); Crunchyroll omitted
+  // Default sites on non-anime Kinopoisk show -> Wikidata, MyShows, Disney+, Okko (gray search); Crunchyroll omitted
   const nonAnimeDefaults = buildKinopoiskLinkDescriptors(fullResult, {
     isAnime: false,
     searchTitle: 'Breaking Bad',
@@ -194,6 +194,7 @@ test('buildKinopoiskLinkDescriptors excludes Kinopoisk, handles P2603 Wikidata s
       { kind: 'wikidata', isMissing: false },
       { kind: 'myshows', isMissing: false },
       { kind: 'disneyplus', isMissing: true },
+      { kind: 'okko', isMissing: true },
     ],
   );
 

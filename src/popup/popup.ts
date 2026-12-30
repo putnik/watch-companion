@@ -789,7 +789,9 @@ async function handleRefreshPage(): Promise<void> {
     setStatus('Страница обновлена');
     await loadCacheStats();
   } catch {
-    setStatus('Откройте поддерживаемую страницу на MyShows.me, Crunchyroll, Disney+, IMDb, Кинопоиске или TMDB');
+    setStatus(
+      'Откройте поддерживаемую страницу на MyShows.me, Crunchyroll, Disney+, Okko, IMDb, Кинопоиске или TMDB',
+    );
   } finally {
     refreshBtn.disabled = false;
   }

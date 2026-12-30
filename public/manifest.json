@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "WatchCompanion — MyShows, Crunchyroll, Disney+, IMDb, Кинопоиск, TMDB & Wikidata",
+  "name": "WatchCompanion — MyShows, Crunchyroll, Disney+, Okko, IMDb, Кинопоиск, TMDB & Wikidata",
   "version": "1.0.0",
-  "description": "Показывает на страницах MyShows.me, Crunchyroll, Disney+, IMDb, Кинопоиска и TMDB ссылки между сервисами через Wikidata и автоматически отмечает просмотренные эпизоды в трекерах.",
+  "description": "Показывает на страницах MyShows.me, Crunchyroll, Disney+, Okko, IMDb, Кинопоиска и TMDB ссылки между сервисами через Wikidata и автоматически отмечает просмотренные эпизоды и фильмы.",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
@@ -47,6 +47,8 @@
         "https://crunchyroll.com/*",
         "https://www.disneyplus.com/*",
         "https://disneyplus.com/*",
+        "https://okko.tv/*",
+        "https://www.okko.tv/*",
         "https://www.imdb.com/*",
         "https://imdb.com/*",
         "https://m.imdb.com/*",
@@ -66,7 +68,9 @@
         "https://crunchyroll.com/*",
         "https://static.crunchyroll.com/*",
         "https://www.disneyplus.com/*",
-        "https://disneyplus.com/*"
+        "https://disneyplus.com/*",
+        "https://okko.tv/*",
+        "https://*.okko.tv/*"
       ],
       "js": ["player-monitor.js"],
       "all_frames": true,
