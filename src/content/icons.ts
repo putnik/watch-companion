@@ -136,13 +136,13 @@ export function createMyShowsIcon(): SVGSVGElement {
 }
 
 /**
- * IMDb signature yellow badge with bold black wordmark.
+ * Official IMDb yellow badge with black wordmark.
  */
 export function createImdbIcon(): SVGSVGElement {
   const svg = createSvgElement('svg', {
-    viewBox: '0 0 28 16',
-    width: '24',
-    height: '14',
+    viewBox: '0 0 64 32',
+    width: '26',
+    height: '13',
     'aria-hidden': 'true',
     class: 'watchcompanion-provider__icon watchcompanion-provider__icon--imdb',
   });
@@ -151,25 +151,36 @@ export function createImdbIcon(): SVGSVGElement {
     createSvgElement('rect', {
       x: '0',
       y: '0',
-      width: '28',
-      height: '16',
-      rx: '2.5',
+      width: '64',
+      height: '32',
+      rx: '4',
       fill: '#F5C518',
     }),
   );
 
-  const label = createSvgElement('text', {
-    x: '14',
-    y: '11.6',
-    'text-anchor': 'middle',
+  const wordmark = createSvgElement('g', {
+    transform: 'translate(8, 7)',
     fill: '#000000',
-    'font-family': 'Arial Narrow, Impact, Arial, sans-serif',
-    'font-weight': '900',
-    'font-size': '10.2',
-    'letter-spacing': '-0.3',
+    'fill-rule': 'nonzero',
   });
-  label.textContent = 'IMDb';
-  svg.appendChild(label);
+
+  wordmark.appendChild(
+    createSvgElement('polygon', {
+      points: '0 18 5 18 5 0 0 0',
+    }),
+  );
+
+  const paths = [
+    'M15.6725178,0 L14.5534833,8.40846934 L13.8582008,3.83502426 C13.65661,2.37009263 13.4632474,1.09175121 13.278113,0 L7,0 L7,18 L11.2416347,18 L11.2580911,6.11380679 L13.0436094,18 L16.0633571,18 L17.7583653,5.8517865 L17.7707076,18 L22,18 L22,0 L15.6725178,0 Z',
+    'M24,18 L24,0 L31.8045586,0 C33.5693522,0 35,1.41994415 35,3.17660424 L35,14.8233958 C35,16.5777858 33.5716617,18 31.8045586,18 L24,18 Z M29.8322479,3.2395236 C29.6339219,3.13233348 29.2545158,3.08072342 28.7026524,3.08072342 L28.7026524,14.8914865 C29.4312846,14.8914865 29.8796736,14.7604764 30.0478195,14.4865461 C30.2159654,14.2165858 30.3021941,13.486105 30.3021941,12.2871637 L30.3021941,5.3078959 C30.3021941,4.49404499 30.272014,3.97397442 30.2159654,3.74371416 C30.1599168,3.5134539 30.0348852,3.34671372 29.8322479,3.2395236 Z',
+    'M44.4299079,4.50685823 L44.749518,4.50685823 C46.5447098,4.50685823 48,5.91267586 48,7.64486762 L48,14.8619906 C48,16.5950653 46.5451816,18 44.749518,18 L44.4299079,18 C43.3314617,18 42.3602746,17.4736618 41.7718697,16.6682739 L41.4838962,17.7687785 L37,17.7687785 L37,0 L41.7843263,0 L41.7843263,5.78053556 C42.4024982,5.01015739 43.3551514,4.50685823 44.4299079,4.50685823 Z M43.4055679,13.2842155 L43.4055679,9.01907814 C43.4055679,8.31433946 43.3603268,7.85185468 43.2660746,7.63896485 C43.1718224,7.42607505 42.7955881,7.2893916 42.5316822,7.2893916 C42.267776,7.2893916 41.8607934,7.40047379 41.7816216,7.58767002 L41.7816216,9.01907814 L41.7816216,13.4207851 L41.7816216,14.8074788 C41.8721037,15.0130276 42.2602358,15.1274059 42.5316822,15.1274059 C42.8031285,15.1274059 43.1982131,15.0166981 43.281155,14.8074788 C43.3640968,14.5982595 43.4055679,14.0880581 43.4055679,13.2842155 Z',
+  ];
+
+  for (const d of paths) {
+    wordmark.appendChild(createSvgElement('path', { d }));
+  }
+
+  svg.appendChild(wordmark);
 
   return svg;
 }
@@ -261,75 +272,38 @@ export function createKinopoiskIcon(): SVGSVGElement {
 }
 
 /**
- * TMDB stacked square emblem in official navy, mint, and cyan colors.
+ * Official TMDB stacked logo (blue_square_2) with mint-to-cyan linear gradient.
  */
 export function createTmdbIcon(): SVGSVGElement {
   const svg = createSvgElement('svg', {
-    viewBox: '0 0 24 24',
-    width: '21',
-    height: '21',
+    viewBox: '0 0 185.04 133.4',
+    width: '25',
+    height: '18',
     'aria-hidden': 'true',
     class: 'watchcompanion-provider__icon watchcompanion-provider__icon--tmdb',
   });
 
-  svg.appendChild(
-    createSvgElement('rect', {
-      x: '0.75',
-      y: '0.75',
-      width: '22.5',
-      height: '22.5',
-      rx: '4.5',
-      fill: '#0D253F',
-      stroke: '#01B4E4',
-      'stroke-width': '1.2',
-    }),
-  );
-
-  const tm = createSvgElement('text', {
-    x: '3',
-    y: '10.6',
-    fill: '#90CEA1',
-    'font-family': 'Arial, sans-serif',
-    'font-weight': '800',
-    'font-size': '7.4',
-    'letter-spacing': '-0.3',
+  const defs = createSvgElement('defs', {});
+  const grad = createSvgElement('linearGradient', {
+    id: 'watchcompanion-tmdb-grad',
+    x1: '0',
+    y1: '66.7',
+    x2: '185.04',
+    y2: '66.7',
+    gradientUnits: 'userSpaceOnUse',
   });
-  tm.textContent = 'TM';
-  svg.appendChild(tm);
+  grad.appendChild(createSvgElement('stop', { offset: '0', 'stop-color': '#90cea1' }));
+  grad.appendChild(createSvgElement('stop', { offset: '0.56', 'stop-color': '#3cbec9' }));
+  grad.appendChild(createSvgElement('stop', { offset: '1', 'stop-color': '#00b3e5' }));
+  defs.appendChild(grad);
+  svg.appendChild(defs);
 
   svg.appendChild(
-    createSvgElement('rect', {
-      x: '15.8',
-      y: '5.1',
-      width: '5.1',
-      height: '5.2',
-      rx: '2.6',
-      fill: '#01B4E4',
+    createSvgElement('path', {
+      d: 'M51.06,66.7h0A17.67,17.67,0,0,1,68.73,49h-.1A17.67,17.67,0,0,1,86.3,66.7h0A17.67,17.67,0,0,1,68.63,84.37h.1A17.67,17.67,0,0,1,51.06,66.7Zm82.67-31.33h32.9A17.67,17.67,0,0,0,184.3,17.7h0A17.67,17.67,0,0,0,166.63,0h-32.9A17.67,17.67,0,0,0,116.06,17.7h0A17.67,17.67,0,0,0,133.73,35.37Zm-113,98h63.9A17.67,17.67,0,0,0,102.3,115.7h0A17.67,17.67,0,0,0,84.63,98H20.73A17.67,17.67,0,0,0,3.06,115.7h0A17.67,17.67,0,0,0,20.73,133.37Zm83.92-49h6.25L125.5,49h-8.35l-8.9,23.2h-.1L99.4,49H90.5Zm32.45,0h7.8V49h-7.8Zm22.2,0h24.95V77.2H167.1V70h15.35V62.8H167.1V56.2h16.25V49h-24ZM10.1,35.4h7.8V6.9H28V0H0V6.9H10.1ZM39,35.4h7.8V20.1H61.9V35.4h7.8V0H61.9V13.2H46.75V0H39Zm41.25,0h25V28.2H88V21h15.35V13.8H88V7.2h16.25V0h-24Zm-79,49H9V57.25h.1l9,27.15H24l9.3-27.15h.1V84.4h7.8V49H29.45l-8.2,23.1h-.1L13,49H1.2Zm112.09,49H126a24.59,24.59,0,0,0,7.56-1.15,19.52,19.52,0,0,0,6.35-3.37,16.37,16.37,0,0,0,4.37-5.5A16.91,16.91,0,0,0,146,115.8a18.5,18.5,0,0,0-1.68-8.25,15.1,15.1,0,0,0-4.52-5.53A18.55,18.55,0,0,0,133.07,99,33.54,33.54,0,0,0,125,98H113.29Zm7.81-28.2h4.6a17.43,17.43,0,0,1,4.67.62,11.68,11.68,0,0,1,3.88,1.88,9,9,0,0,1,2.62,3.18,9.87,9.87,0,0,1,1,4.52,11.92,11.92,0,0,1-1,5.08,8.69,8.69,0,0,1-2.67,3.34,10.87,10.87,0,0,1-4,1.83,21.57,21.57,0,0,1-5,.55H121.1Zm36.14,28.2h14.5a23.11,23.11,0,0,0,4.73-.5,13.38,13.38,0,0,0,4.27-1.65,9.42,9.42,0,0,0,3.1-3,8.52,8.52,0,0,0,1.2-4.68,9.16,9.16,0,0,0-.55-3.2,7.79,7.79,0,0,0-1.57-2.62,8.38,8.38,0,0,0-2.45-1.85,10,10,0,0,0-3.18-1v-.1a9.28,9.28,0,0,0,4.43-2.82,7.42,7.42,0,0,0,1.67-5,8.34,8.34,0,0,0-1.15-4.65,7.88,7.88,0,0,0-3-2.73,12.9,12.9,0,0,0-4.17-1.3,34.42,34.42,0,0,0-4.63-.32h-13.2Zm7.8-28.8h5.3a10.79,10.79,0,0,1,1.85.17,5.77,5.77,0,0,1,1.7.58,3.33,3.33,0,0,1,1.23,1.13,3.22,3.22,0,0,1,.47,1.82,3.63,3.63,0,0,1-.42,1.8,3.34,3.34,0,0,1-1.13,1.2,4.78,4.78,0,0,1-1.57.65,8.16,8.16,0,0,1-1.78.2H165Zm0,14.15h5.9a15.12,15.12,0,0,1,2.05.15,7.83,7.83,0,0,1,2,.55,4,4,0,0,1,1.58,1.17,3.13,3.13,0,0,1,.62,2,3.71,3.71,0,0,1-.47,1.95,4,4,0,0,1-1.23,1.3,4.78,4.78,0,0,1-1.67.7,8.91,8.91,0,0,1-1.83.2h-7Z',
+      fill: 'url(#watchcompanion-tmdb-grad)',
     }),
   );
-
-  svg.appendChild(
-    createSvgElement('rect', {
-      x: '3.1',
-      y: '13.6',
-      width: '5.1',
-      height: '5.2',
-      rx: '2.6',
-      fill: '#90CEA1',
-    }),
-  );
-
-  const db = createSvgElement('text', {
-    x: '9.3',
-    y: '18.9',
-    fill: '#01B4E4',
-    'font-family': 'Arial, sans-serif',
-    'font-weight': '800',
-    'font-size': '7.4',
-    'letter-spacing': '-0.3',
-  });
-  db.textContent = 'DB';
-  svg.appendChild(db);
 
   return svg;
 }
