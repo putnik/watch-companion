@@ -191,7 +191,7 @@ test('buildLinkDescriptors covers all Wikidata (P12035 / fallback / missing) and
   assert.equal(foundByKpAnime.length, 5);
   assert.equal(foundByKpAnime[0]?.isMissing, true);
   assert.equal(foundByKpAnime[0]?.href, 'https://www.wikidata.org/wiki/Q222');
-  assert.match(foundByKpAnime[0]?.title ?? '', /Кинопоиску.*P12035/);
+  assert.match(foundByKpAnime[0]?.title ?? '', /Kinopoisk.*P12035/);
   assert.equal(foundByKpAnime[1]?.isMissing, true);
   assert.equal(
     foundByKpAnime[1]?.href,

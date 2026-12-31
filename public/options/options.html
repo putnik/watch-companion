@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Настройки — WatchCompanion</title>
+    <title>Settings — WatchCompanion</title>
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
@@ -19,7 +19,7 @@
           />
           <div>
             <h1 class="options__title">WatchCompanion</h1>
-            <p class="options__subtitle">Настройки расширения</p>
+            <p class="options__subtitle" data-i18n="options.subtitle">Extension settings</p>
           </div>
         </div>
         <p class="options__status" id="status" role="status" aria-live="polite"></p>
@@ -27,23 +27,81 @@
 
       <main class="options__main">
         <section class="options__card">
-          <div class="options__card-header">
-            <h2 class="options__section-title">Сайты и порядок ссылок</h2>
-            <span class="options__badge" id="sites-count">6 / 11</span>
+          <h2 class="options__section-title" data-i18n="options.language.sectionTitle">Language</h2>
+          <div class="options__setting-row options__setting-row--center">
+            <div class="options__setting-text">
+              <label
+                class="options__setting-label"
+                for="language-select"
+                data-i18n="options.language.label"
+              >
+                Interface language
+              </label>
+              <p
+                class="options__setting-hint"
+                id="language-hint"
+                data-i18n="options.language.hint"
+              >
+                Applies to extension settings, popup, link tooltips, and notifications.
+              </p>
+            </div>
+            <div class="options__select-wrap options__select-wrap--compact">
+              <select
+                class="options__select"
+                id="language-select"
+                aria-describedby="language-hint"
+              >
+                <option value="en">English</option>
+                <option value="ru">Русский</option>
+              </select>
+              <svg
+                class="options__select-chevron"
+                viewBox="0 0 12 12"
+                width="12"
+                height="12"
+                aria-hidden="true"
+              >
+                <path
+                  d="M2.5 4.5L6 8L9.5 4.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
           </div>
-          <p class="options__description">
-            Выберите сайты, которые должны отображаться в блоке ссылок. Перетащите строки в списке
-            выбранных или используйте кнопки ↑↓, чтобы изменить порядок.
+        </section>
+
+        <section class="options__card">
+          <div class="options__card-header">
+            <h2 class="options__section-title" data-i18n="options.sites.sectionTitle">
+              Sites and link order
+            </h2>
+            <span class="options__badge" id="sites-count">6 / 14</span>
+          </div>
+          <p class="options__description" data-i18n="options.sites.description">
+            Choose which sites appear in the links block. Drag rows in the selected list or use the
+            ↑↓ buttons to change the order.
           </p>
 
           <div class="options__setting-row options__setting-row--inline">
             <div class="options__setting-text">
-              <label class="options__setting-label" for="show-missing-links-toggle">
-                Показывать серые ссылки на поиск
+              <label
+                class="options__setting-label"
+                for="show-missing-links-toggle"
+                data-i18n="options.sites.showMissingLabel"
+              >
+                Show gray search links
               </label>
-              <p class="options__setting-hint" id="show-missing-links-hint">
-                Если прямая ссылка в Викиданных не найдена, показывать неактивную серую иконку со
-                ссылкой на поиск.
+              <p
+                class="options__setting-hint"
+                id="show-missing-links-hint"
+                data-i18n="options.sites.showMissingHint"
+              >
+                When no direct link is found on Wikidata, show an inactive gray icon linking to
+                search.
               </p>
             </div>
             <input
@@ -56,34 +114,61 @@
 
           <div class="options__sites-group">
             <div class="options__group-header">
-              <h3 class="options__subsection-title">Выбранные</h3>
+              <h3 class="options__subsection-title" data-i18n="options.sites.selectedTitle">
+                Selected
+              </h3>
               <span class="options__badge" id="selected-sites-count">0</span>
             </div>
-            <p class="options__empty" id="selected-sites-empty" hidden>
-              Нет выбранных сайтов. Отметьте нужные сайты в списке ниже.
+            <p
+              class="options__empty"
+              id="selected-sites-empty"
+              data-i18n="options.sites.selectedEmpty"
+              hidden
+            >
+              No sites selected. Check the sites you need in the list below.
             </p>
             <ol
               class="options__sites-list"
               id="selected-sites-list"
-              aria-label="Выбранные сайты"
+              aria-label="Selected sites"
+              data-i18n-aria-label="options.sites.selectedAriaLabel"
             ></ol>
           </div>
 
           <div class="options__sites-group options__sites-group--unselected">
             <div class="options__group-header">
-              <h3 class="options__subsection-title">Невыбранные</h3>
+              <h3 class="options__subsection-title" data-i18n="options.sites.unselectedTitle">
+                Unselected
+              </h3>
               <span class="options__badge" id="unselected-sites-count">0</span>
             </div>
 
-            <div class="options__filters" role="region" aria-label="Фильтры невыбранных сайтов">
+            <div
+              class="options__filters"
+              role="region"
+              aria-label="Unselected sites filters"
+              data-i18n-aria-label="options.sites.filtersAriaLabel"
+            >
               <div class="options__filter-field">
-                <label class="options__filter-label" for="unselected-role-filter">Тип</label>
+                <label
+                  class="options__filter-label"
+                  for="unselected-role-filter"
+                  data-i18n="options.sites.filterRoleLabel"
+                >
+                  Type
+                </label>
                 <div class="options__select-wrap">
                   <select class="options__select" id="unselected-role-filter">
-                    <option value="all">Все типы</option>
-                    <option value="cinema">Кинотеатры</option>
-                    <option value="tracker">Трекеры</option>
-                    <option value="database">Базы данных</option>
+                    <option value="all" data-i18n="options.sites.filterRoleAll">All types</option>
+                    <option value="cinema" data-i18n="options.sites.filterRoleCinema">
+                      Online cinemas
+                    </option>
+                    <option value="tracker" data-i18n="options.sites.filterRoleTracker">
+                      Trackers
+                    </option>
+                    <option value="database" data-i18n="options.sites.filterRoleDatabase">
+                      Databases
+                    </option>
                   </select>
                   <svg
                     class="options__select-chevron"
@@ -104,10 +189,18 @@
                 </div>
               </div>
               <div class="options__filter-field">
-                <label class="options__filter-label" for="unselected-country-filter">Страна</label>
+                <label
+                  class="options__filter-label"
+                  for="unselected-country-filter"
+                  data-i18n="options.sites.filterCountryLabel"
+                >
+                  Country
+                </label>
                 <div class="options__select-wrap">
                   <select class="options__select" id="unselected-country-filter">
-                    <option value="all">Все страны</option>
+                    <option value="all" data-i18n="options.sites.filterCountryAll">
+                      All countries
+                    </option>
                   </select>
                   <svg
                     class="options__select-chevron"
@@ -131,9 +224,10 @@
                 type="button"
                 class="options__button options__button--small options__filter-reset"
                 id="unselected-filter-reset"
+                data-i18n="options.sites.filterReset"
                 hidden
               >
-                Сбросить
+                Reset
               </button>
             </div>
 
@@ -141,24 +235,35 @@
             <ul
               class="options__sites-list"
               id="unselected-sites-list"
-              aria-label="Невыбранные сайты"
+              aria-label="Unselected sites"
+              data-i18n-aria-label="options.sites.unselectedAriaLabel"
             ></ul>
           </div>
         </section>
 
         <section class="options__card">
           <div class="options__title-row">
-            <h2 class="options__section-title">Отслеживание просмотров (скробблинг)</h2>
+            <h2 class="options__section-title" data-i18n="options.tracking.sectionTitle">
+              Watch tracking (scrobbling)
+            </h2>
             <span class="options__badge options__badge--beta">beta</span>
           </div>
           <div class="options__setting-row">
             <div class="options__setting-text">
-              <label class="options__setting-label" for="auto-track-toggle">
-                Автоотметка серий и фильмов (≥ 85%)
+              <label
+                class="options__setting-label"
+                for="auto-track-toggle"
+                data-i18n="options.tracking.autoTrackLabel"
+              >
+                Auto-mark episodes and movies
               </label>
-              <p class="options__setting-hint" id="auto-track-hint">
-                При просмотре ≥ 85% длительности или завершении видео на Crunchyroll, Disney+,
-                Okko и Plex автоматически отмечает просмотр на MyShows.
+              <p
+                class="options__setting-hint"
+                id="auto-track-hint"
+                data-i18n="options.tracking.autoTrackHint"
+              >
+                Automatically marks an item as watched on MyShows when playback reaches ≥ 85% or
+                finishes on Crunchyroll, Disney+, Okko, or Plex.
               </p>
             </div>
             <input
@@ -172,30 +277,47 @@
         </section>
 
         <section class="options__card">
-          <h2 class="options__section-title">Кеш</h2>
+          <h2 class="options__section-title" data-i18n="options.cache.sectionTitle">Cache</h2>
           <div class="options__setting-row">
             <div class="options__setting-text">
-              <div class="options__setting-label">Кеш запросов к Викиданным (24 ч)</div>
+              <div class="options__setting-label" data-i18n="options.cache.label">
+                Wikidata query cache (24h)
+              </div>
               <p class="options__setting-hint">
-                Хранит найденные связи между сервисами в локальном хранилище браузера:
-                <strong class="options__cache-value" id="cache-count">Загрузка…</strong>
+                <span data-i18n="options.cache.hintPrefix">
+                  Stores found cross-service links in browser local storage:
+                </span>
+                <strong class="options__cache-value" id="cache-count">Loading…</strong>
               </p>
             </div>
-            <button type="button" class="options__button" id="clear-cache">
-              Очистить кеш
+            <button
+              type="button"
+              class="options__button"
+              id="clear-cache"
+              data-i18n="options.cache.clearButton"
+            >
+              Clear cache
             </button>
           </div>
         </section>
 
         <section class="options__card">
-          <h2 class="options__section-title">Отладка</h2>
+          <h2 class="options__section-title" data-i18n="options.debug.sectionTitle">Debugging</h2>
           <div class="options__setting-row">
             <div class="options__setting-text">
-              <label class="options__setting-label" for="debug-mode-toggle">
-                Debug-режим (логи)
+              <label
+                class="options__setting-label"
+                for="debug-mode-toggle"
+                data-i18n="options.debug.label"
+              >
+                Debug mode (logs)
               </label>
-              <p class="options__setting-hint" id="debug-mode-hint">
-                Записывает события определения серий и синхронизации с трекерами для диагностики.
+              <p
+                class="options__setting-hint"
+                id="debug-mode-hint"
+                data-i18n="options.debug.hint"
+              >
+                Records episode detection and tracker sync events for diagnostics.
               </p>
             </div>
             <input
@@ -209,19 +331,33 @@
           <div class="options__debug-panel" id="debug-logs-panel" hidden>
             <div class="options__debug-toolbar">
               <div class="options__debug-title-group">
-                <h3 class="options__subsection-title">Логи отладки</h3>
+                <h3 class="options__subsection-title" data-i18n="options.debug.logsTitle">
+                  Debug logs
+                </h3>
                 <span class="options__badge" id="debug-logs-count">0</span>
               </div>
               <div class="options__debug-actions" id="debug-logs-toolbar" hidden>
-                <button type="button" class="options__button options__button--small" id="copy-debug-logs">
-                  Копировать JSON
+                <button
+                  type="button"
+                  class="options__button options__button--small"
+                  id="copy-debug-logs"
+                  data-i18n="options.debug.copyJson"
+                >
+                  Copy JSON
                 </button>
-                <button type="button" class="options__button options__button--small" id="clear-debug-logs">
-                  Очистить
+                <button
+                  type="button"
+                  class="options__button options__button--small"
+                  id="clear-debug-logs"
+                  data-i18n="options.debug.clear"
+                >
+                  Clear
                 </button>
               </div>
             </div>
-            <p class="options__empty" id="debug-logs-empty">Логов пока нет</p>
+            <p class="options__empty" id="debug-logs-empty" data-i18n="options.debug.empty">
+              No logs yet
+            </p>
             <ol class="options__debug-list" id="debug-logs-list"></ol>
           </div>
         </section>

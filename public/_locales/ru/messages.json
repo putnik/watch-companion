@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "WatchCompanion — MyShows, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиск, TMDB, Trakt, Letterboxd, Rotten Tomatoes, Metacritic & Wikidata"
+  },
+  "extDescription": {
+    "message": "Показывает на страницах MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиска, TMDB, Trakt.tv, Letterboxd, Rotten Tomatoes и Metacritic ссылки между сервисами через Wikidata и автоматически отмечает просмотренные эпизоды и фильмы."
+  }
+}

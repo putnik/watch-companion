@@ -173,6 +173,15 @@ body {
   background: var(--wc-surface);
 }
 
+.options__setting-row--center {
+  align-items: center;
+}
+
+.options__select-wrap--compact {
+  min-width: 160px;
+  flex-shrink: 0;
+}
+
 .options__setting-text {
   display: flex;
   flex-direction: column;
@@ -192,6 +201,8 @@ body {
 }
 
 .options__cache-value {
+  display: block;
+  margin-top: 2px;
   color: var(--wc-text);
   font-weight: 600;
 }

@@ -354,7 +354,7 @@ export function createMyShowsTracker(deps: MyShowsTrackerDeps = {}): WatchTracke
           { episodeId: numericEpisodeId },
         );
         if (!epState.ok) {
-          return { status: 'auth_required', message: 'Войдите в аккаунт MyShows' };
+          return { status: 'auth_required', message: 'Sign in to your MyShows account' };
         }
         if (epState.result?.watchDate) {
           return { status: 'already_watched' };
@@ -375,7 +375,7 @@ export function createMyShowsTracker(deps: MyShowsTrackerDeps = {}): WatchTracke
             { showId: numericShowId },
           );
           if (!showState.ok) {
-            return { status: 'auth_required', message: 'Войдите в аккаунт MyShows' };
+            return { status: 'auth_required', message: 'Sign in to your MyShows account' };
           }
           const status = showState.result?.watchStatus?.toLowerCase() ?? '';
           isWatchingShow = ACTIVE_WATCH_STATUSES.has(status);
@@ -391,7 +391,7 @@ export function createMyShowsTracker(deps: MyShowsTrackerDeps = {}): WatchTracke
             status: 'watching',
           });
           if (!setStatus.ok) {
-            return { status: 'auth_required', message: 'Войдите в аккаунт MyShows' };
+            return { status: 'auth_required', message: 'Sign in to your MyShows account' };
           }
         }
       }
@@ -401,7 +401,7 @@ export function createMyShowsTracker(deps: MyShowsTrackerDeps = {}): WatchTracke
         id: numericEpisodeId,
       });
       if (!checkRes.ok) {
-        return { status: 'auth_required', message: 'Войдите в аккаунт MyShows' };
+        return { status: 'auth_required', message: 'Sign in to your MyShows account' };
       }
 
       return { status: 'marked' };

@@ -3,13 +3,18 @@ import {
   DEFAULT_DEBUG_MODE_ENABLED,
   DEFAULT_ENABLED_SITES,
   DEFAULT_SHOW_MISSING_LINKS,
+  LANGUAGE_STORAGE_KEY,
   SETTINGS_STORAGE_KEY,
   SHOW_MISSING_LINKS_STORAGE_KEY,
+  detectBrowserLanguage,
   getDebugModeEnabled,
   getEnabledSites,
+  getLanguage,
   getShowMissingLinks,
   getSitesForHost,
   normalizeEnabledSites,
+  normalizeLanguage,
+  type Language,
   type SiteId,
 } from '../shared/settings.ts';
 import type {
@@ -161,6 +166,7 @@ let debounceTimer: number | null = null;
 let playCaptureTimer: number | null = null;
 let enabledSitesCache: SiteId[] | null = null;
 let showMissingLinksCache: boolean | null = null;
+let languageCache: Language | null = null;
 let debugEnabled = DEFAULT_DEBUG_MODE_ENABLED;
 let isDisposed = false;
 let domObserver: MutationObserver | null = null;
@@ -391,8 +397,32 @@ async function ensureShowMissingLinks(): Promise<boolean | null> {
   return showMissingLinksCache;
 }
 
-function withRenderSignature(baseSignature: string, showMissingLinks: boolean): string {
-  return `${baseSignature}|missing=${showMissingLinks ? '1' : '0'}`;
+async function ensureLanguage(): Promise<Language | null> {
+  if (isDisposed || !isExtensionContextValid()) {
+    teardown();
+    return null;
+  }
+  if (languageCache !== null) {
+    return languageCache;
+  }
+  try {
+    languageCache = await getLanguage();
+  } catch (err) {
+    if (isContextInvalidatedError(err) || !isExtensionContextValid()) {
+      teardown();
+      return null;
+    }
+    languageCache = detectBrowserLanguage();
+  }
+  return languageCache;
+}
+
+function withRenderSignature(
+  baseSignature: string,
+  showMissingLinks: boolean,
+  language: Language,
+): string {
+  return `${baseSignature}|missing=${showMissingLinks ? '1' : '0'}|lang=${language}`;
 }
 
 async function requestLookup(
@@ -428,11 +458,18 @@ async function processMyShowsPage(pathname: string, forceRefresh: boolean): Prom
     return;
   }
 
-  const [enabledSites, showMissingLinks] = await Promise.all([
+  const [enabledSites, showMissingLinks, language] = await Promise.all([
     ensureEnabledSites(),
     ensureShowMissingLinks(),
+    ensureLanguage(),
   ]);
-  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
+  if (
+    !enabledSites ||
+    showMissingLinks === null ||
+    !language ||
+    isDisposed ||
+    window.location.pathname !== pathname
+  ) {
     return;
   }
 
@@ -450,7 +487,7 @@ async function processMyShowsPage(pathname: string, forceRefresh: boolean): Prom
     return;
   }
 
-  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks, language);
 
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
     if (!hasRenderedSignature(context.target, renderSignature)) {
@@ -461,6 +498,7 @@ async function processMyShowsPage(pathname: string, forceRefresh: boolean): Prom
         enabledSites,
         currentId: context.ids.myshowsId,
         showMissingLinks,
+        language,
       });
     }
     return;
@@ -504,6 +542,7 @@ async function processMyShowsPage(pathname: string, forceRefresh: boolean): Prom
     enabledSites,
     currentId: context.ids.myshowsId,
     showMissingLinks,
+    language,
   });
 }
 
@@ -515,11 +554,18 @@ async function processCrunchyrollPage(pathname: string, forceRefresh: boolean): 
     return;
   }
 
-  const [enabledSites, showMissingLinks] = await Promise.all([
+  const [enabledSites, showMissingLinks, language] = await Promise.all([
     ensureEnabledSites(),
     ensureShowMissingLinks(),
+    ensureLanguage(),
   ]);
-  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
+  if (
+    !enabledSites ||
+    showMissingLinks === null ||
+    !language ||
+    isDisposed ||
+    window.location.pathname !== pathname
+  ) {
     return;
   }
 
@@ -537,7 +583,7 @@ async function processCrunchyrollPage(pathname: string, forceRefresh: boolean): 
     return;
   }
 
-  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks, language);
 
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
     if (!hasRenderedCrunchyrollSignature(context.target, renderSignature)) {
@@ -547,6 +593,7 @@ async function processCrunchyrollPage(pathname: string, forceRefresh: boolean): 
         enabledSites,
         currentId: context.seriesId,
         showMissingLinks,
+        language,
       });
     }
     return;
@@ -585,6 +632,7 @@ async function processCrunchyrollPage(pathname: string, forceRefresh: boolean): 
     enabledSites,
     currentId: context.seriesId,
     showMissingLinks,
+    language,
   });
 }
 
@@ -607,11 +655,18 @@ async function processDisneyPlusPage(pathname: string, forceRefresh: boolean): P
     return;
   }
 
-  const [enabledSites, showMissingLinks] = await Promise.all([
+  const [enabledSites, showMissingLinks, language] = await Promise.all([
     ensureEnabledSites(),
     ensureShowMissingLinks(),
+    ensureLanguage(),
   ]);
-  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
+  if (
+    !enabledSites ||
+    showMissingLinks === null ||
+    !language ||
+    isDisposed ||
+    window.location.pathname !== pathname
+  ) {
     return;
   }
 
@@ -638,7 +693,7 @@ async function processDisneyPlusPage(pathname: string, forceRefresh: boolean): P
     return;
   }
 
-  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks, language);
 
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
     if (!hasRenderedDisneyPlusSignature(context.target, renderSignature)) {
@@ -649,6 +704,7 @@ async function processDisneyPlusPage(pathname: string, forceRefresh: boolean): P
         enabledSites,
         currentId: context.currentId,
         showMissingLinks,
+        language,
       });
     }
     return;
@@ -688,6 +744,7 @@ async function processDisneyPlusPage(pathname: string, forceRefresh: boolean): P
     enabledSites,
     currentId: context.currentId,
     showMissingLinks,
+    language,
   });
 }
 
@@ -699,11 +756,18 @@ async function processImdbPage(pathname: string, forceRefresh: boolean): Promise
     return;
   }
 
-  const [enabledSites, showMissingLinks] = await Promise.all([
+  const [enabledSites, showMissingLinks, language] = await Promise.all([
     ensureEnabledSites(),
     ensureShowMissingLinks(),
+    ensureLanguage(),
   ]);
-  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
+  if (
+    !enabledSites ||
+    showMissingLinks === null ||
+    !language ||
+    isDisposed ||
+    window.location.pathname !== pathname
+  ) {
     return;
   }
 
@@ -721,7 +785,7 @@ async function processImdbPage(pathname: string, forceRefresh: boolean): Promise
     return;
   }
 
-  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks, language);
 
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
     if (!hasRenderedImdbSignature(context.target, renderSignature)) {
@@ -732,6 +796,7 @@ async function processImdbPage(pathname: string, forceRefresh: boolean): Promise
         enabledSites,
         currentId: context.imdbId,
         showMissingLinks,
+        language,
       });
     }
     return;
@@ -771,6 +836,7 @@ async function processImdbPage(pathname: string, forceRefresh: boolean): Promise
     enabledSites,
     currentId: context.imdbId,
     showMissingLinks,
+    language,
   });
 }
 
@@ -782,11 +848,18 @@ async function processKinopoiskPage(pathname: string, forceRefresh: boolean): Pr
     return;
   }
 
-  const [enabledSites, showMissingLinks] = await Promise.all([
+  const [enabledSites, showMissingLinks, language] = await Promise.all([
     ensureEnabledSites(),
     ensureShowMissingLinks(),
+    ensureLanguage(),
   ]);
-  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
+  if (
+    !enabledSites ||
+    showMissingLinks === null ||
+    !language ||
+    isDisposed ||
+    window.location.pathname !== pathname
+  ) {
     return;
   }
 
@@ -804,7 +877,7 @@ async function processKinopoiskPage(pathname: string, forceRefresh: boolean): Pr
     return;
   }
 
-  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks, language);
 
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
     if (!hasRenderedKinopoiskSignature(context.target, renderSignature)) {
@@ -815,6 +888,7 @@ async function processKinopoiskPage(pathname: string, forceRefresh: boolean): Pr
         enabledSites,
         currentId: context.kinopoiskId,
         showMissingLinks,
+        language,
       });
     }
     return;
@@ -854,6 +928,7 @@ async function processKinopoiskPage(pathname: string, forceRefresh: boolean): Pr
     enabledSites,
     currentId: context.kinopoiskId,
     showMissingLinks,
+    language,
   });
 }
 
@@ -865,11 +940,18 @@ async function processTmdbPage(pathname: string, forceRefresh: boolean): Promise
     return;
   }
 
-  const [enabledSites, showMissingLinks] = await Promise.all([
+  const [enabledSites, showMissingLinks, language] = await Promise.all([
     ensureEnabledSites(),
     ensureShowMissingLinks(),
+    ensureLanguage(),
   ]);
-  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
+  if (
+    !enabledSites ||
+    showMissingLinks === null ||
+    !language ||
+    isDisposed ||
+    window.location.pathname !== pathname
+  ) {
     return;
   }
 
@@ -887,7 +969,7 @@ async function processTmdbPage(pathname: string, forceRefresh: boolean): Promise
     return;
   }
 
-  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks, language);
 
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
     if (!hasRenderedTmdbSignature(context.target, renderSignature)) {
@@ -898,6 +980,7 @@ async function processTmdbPage(pathname: string, forceRefresh: boolean): Promise
         enabledSites,
         currentId: context.tmdbId,
         showMissingLinks,
+        language,
       });
     }
     return;
@@ -937,6 +1020,7 @@ async function processTmdbPage(pathname: string, forceRefresh: boolean): Promise
     enabledSites,
     currentId: context.tmdbId,
     showMissingLinks,
+    language,
   });
 }
 
@@ -948,11 +1032,18 @@ async function processTraktPage(pathname: string, forceRefresh: boolean): Promis
     return;
   }
 
-  const [enabledSites, showMissingLinks] = await Promise.all([
+  const [enabledSites, showMissingLinks, language] = await Promise.all([
     ensureEnabledSites(),
     ensureShowMissingLinks(),
+    ensureLanguage(),
   ]);
-  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
+  if (
+    !enabledSites ||
+    showMissingLinks === null ||
+    !language ||
+    isDisposed ||
+    window.location.pathname !== pathname
+  ) {
     return;
   }
 
@@ -970,7 +1061,7 @@ async function processTraktPage(pathname: string, forceRefresh: boolean): Promis
     return;
   }
 
-  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks, language);
 
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
     if (!hasRenderedTraktSignature(context.target, renderSignature)) {
@@ -982,6 +1073,7 @@ async function processTraktPage(pathname: string, forceRefresh: boolean): Promis
         currentId: context.traktId,
         currentMovieId: context.traktMovieId,
         showMissingLinks,
+        language,
       });
     }
     return;
@@ -1022,6 +1114,7 @@ async function processTraktPage(pathname: string, forceRefresh: boolean): Promis
     currentId: context.traktId,
     currentMovieId: context.traktMovieId,
     showMissingLinks,
+    language,
   });
 }
 
@@ -1033,13 +1126,15 @@ async function processLetterboxdPage(pathname: string, forceRefresh: boolean): P
     return;
   }
 
-  const [enabledSites, showMissingLinks] = await Promise.all([
+  const [enabledSites, showMissingLinks, language] = await Promise.all([
     ensureEnabledSites(),
     ensureShowMissingLinks(),
+    ensureLanguage(),
   ]);
   if (
     !enabledSites ||
     showMissingLinks === null ||
+    !language ||
     isDisposed ||
     window.location.pathname !== pathname
   ) {
@@ -1060,7 +1155,7 @@ async function processLetterboxdPage(pathname: string, forceRefresh: boolean): P
     return;
   }
 
-  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks, language);
 
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
     if (!hasRenderedLetterboxdSignature(context.target, renderSignature)) {
@@ -1071,6 +1166,7 @@ async function processLetterboxdPage(pathname: string, forceRefresh: boolean): P
         enabledSites,
         currentId: context.filmSlug,
         showMissingLinks,
+        language,
       });
     }
     return;
@@ -1110,6 +1206,7 @@ async function processLetterboxdPage(pathname: string, forceRefresh: boolean): P
     enabledSites,
     currentId: context.filmSlug,
     showMissingLinks,
+    language,
   });
 }
 
@@ -1121,13 +1218,15 @@ async function processRottenTomatoesPage(pathname: string, forceRefresh: boolean
     return;
   }
 
-  const [enabledSites, showMissingLinks] = await Promise.all([
+  const [enabledSites, showMissingLinks, language] = await Promise.all([
     ensureEnabledSites(),
     ensureShowMissingLinks(),
+    ensureLanguage(),
   ]);
   if (
     !enabledSites ||
     showMissingLinks === null ||
+    !language ||
     isDisposed ||
     window.location.pathname !== pathname
   ) {
@@ -1148,7 +1247,7 @@ async function processRottenTomatoesPage(pathname: string, forceRefresh: boolean
     return;
   }
 
-  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks, language);
 
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
     if (!hasRenderedRottenTomatoesSignature(context.target, renderSignature)) {
@@ -1159,6 +1258,7 @@ async function processRottenTomatoesPage(pathname: string, forceRefresh: boolean
         enabledSites,
         currentId: context.rottenTomatoesId,
         showMissingLinks,
+        language,
       });
     }
     return;
@@ -1198,6 +1298,7 @@ async function processRottenTomatoesPage(pathname: string, forceRefresh: boolean
     enabledSites,
     currentId: context.rottenTomatoesId,
     showMissingLinks,
+    language,
   });
 }
 
@@ -1209,13 +1310,15 @@ async function processMetacriticPage(pathname: string, forceRefresh: boolean): P
     return;
   }
 
-  const [enabledSites, showMissingLinks] = await Promise.all([
+  const [enabledSites, showMissingLinks, language] = await Promise.all([
     ensureEnabledSites(),
     ensureShowMissingLinks(),
+    ensureLanguage(),
   ]);
   if (
     !enabledSites ||
     showMissingLinks === null ||
+    !language ||
     isDisposed ||
     window.location.pathname !== pathname
   ) {
@@ -1236,7 +1339,7 @@ async function processMetacriticPage(pathname: string, forceRefresh: boolean): P
     return;
   }
 
-  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks, language);
 
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
     if (!hasRenderedMetacriticSignature(context.target, renderSignature)) {
@@ -1247,6 +1350,7 @@ async function processMetacriticPage(pathname: string, forceRefresh: boolean): P
         enabledSites,
         currentId: context.metacriticId,
         showMissingLinks,
+        language,
       });
     }
     return;
@@ -1286,6 +1390,7 @@ async function processMetacriticPage(pathname: string, forceRefresh: boolean): P
     enabledSites,
     currentId: context.metacriticId,
     showMissingLinks,
+    language,
   });
 }
 
@@ -1298,11 +1403,18 @@ async function processOkkoPage(pathname: string, forceRefresh: boolean): Promise
     return;
   }
 
-  const [enabledSites, showMissingLinks] = await Promise.all([
+  const [enabledSites, showMissingLinks, language] = await Promise.all([
     ensureEnabledSites(),
     ensureShowMissingLinks(),
+    ensureLanguage(),
   ]);
-  if (!enabledSites || showMissingLinks === null || isDisposed || window.location.pathname !== pathname) {
+  if (
+    !enabledSites ||
+    showMissingLinks === null ||
+    !language ||
+    isDisposed ||
+    window.location.pathname !== pathname
+  ) {
     return;
   }
 
@@ -1322,7 +1434,7 @@ async function processOkkoPage(pathname: string, forceRefresh: boolean): Promise
     return;
   }
 
-  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks, language);
 
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
     if (!hasRenderedOkkoSignature(context.target, renderSignature)) {
@@ -1333,6 +1445,7 @@ async function processOkkoPage(pathname: string, forceRefresh: boolean): Promise
         enabledSites,
         currentId: context.movieId,
         showMissingLinks,
+        language,
       });
     }
     return;
@@ -1372,6 +1485,7 @@ async function processOkkoPage(pathname: string, forceRefresh: boolean): Promise
     enabledSites,
     currentId: context.movieId,
     showMissingLinks,
+    language,
   });
 }
 
@@ -1385,11 +1499,18 @@ async function processPlexPage(routeKey: string, forceRefresh: boolean): Promise
     return;
   }
 
-  const [enabledSites, showMissingLinks] = await Promise.all([
+  const [enabledSites, showMissingLinks, language] = await Promise.all([
     ensureEnabledSites(),
     ensureShowMissingLinks(),
+    ensureLanguage(),
   ]);
-  if (!enabledSites || showMissingLinks === null || isDisposed || getCurrentRouteKey() !== routeKey) {
+  if (
+    !enabledSites ||
+    showMissingLinks === null ||
+    !language ||
+    isDisposed ||
+    getCurrentRouteKey() !== routeKey
+  ) {
     return;
   }
 
@@ -1436,7 +1557,7 @@ async function processPlexPage(routeKey: string, forceRefresh: boolean): Promise
     return;
   }
 
-  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks, language);
 
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
     if (!hasRenderedPlexSignature(context.target, renderSignature)) {
@@ -1448,6 +1569,7 @@ async function processPlexPage(routeKey: string, forceRefresh: boolean): Promise
         currentId: context.plexId,
         parentId: context.plexParentId,
         showMissingLinks,
+        language,
       });
     }
     return;
@@ -1488,6 +1610,7 @@ async function processPlexPage(routeKey: string, forceRefresh: boolean): Promise
     currentId: context.plexId,
     parentId: context.plexParentId,
     showMissingLinks,
+    language,
   });
 }
 
@@ -1648,7 +1771,8 @@ function init(): void {
 
     const change = changes[SETTINGS_STORAGE_KEY];
     const missingLinksChange = changes[SHOW_MISSING_LINKS_STORAGE_KEY];
-    if (!change && !missingLinksChange) return;
+    const languageChange = changes[LANGUAGE_STORAGE_KEY];
+    if (!change && !missingLinksChange && !languageChange) return;
 
     if (change) {
       enabledSitesCache = normalizeEnabledSites(change.newValue);
@@ -1658,6 +1782,12 @@ function init(): void {
         typeof missingLinksChange.newValue === 'boolean'
           ? missingLinksChange.newValue
           : DEFAULT_SHOW_MISSING_LINKS;
+    }
+    if (languageChange) {
+      languageCache =
+        typeof languageChange.newValue === 'string'
+          ? normalizeLanguage(languageChange.newValue)
+          : detectBrowserLanguage();
     }
     void processCurrentPage(false);
   });
@@ -1716,7 +1846,13 @@ function init(): void {
       }
       if (message?.type === 'TRACK_EPISODE_RESULT') {
         if (Array.isArray(message.results)) {
-          showTrackSyncToast(message.results);
+          const results = message.results;
+          void (async () => {
+            const language = (await ensureLanguage()) ?? detectBrowserLanguage();
+            if (!isDisposed) {
+              showTrackSyncToast(results, { language });
+            }
+          })();
         }
         sendResponse({ ok: true });
         return false;

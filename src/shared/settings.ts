@@ -1,5 +1,17 @@
 import type { StorageAreaLike } from './cache.ts';
+import {
+  DEFAULT_LANGUAGE,
+  detectBrowserLanguage,
+  formatCountryFilterLabel,
+  formatCountryLabel,
+  normalizeLanguage,
+  t,
+  type Language,
+  type MessageKey,
+} from './i18n.ts';
 import type { SiteCountry, SiteRole } from './types.ts';
+
+export { DEFAULT_LANGUAGE, detectBrowserLanguage, normalizeLanguage, type Language };
 
 export type SiteId =
   | 'wikidata'
@@ -48,27 +60,27 @@ export interface SiteCountryMeta {
 export const SITE_COUNTRIES: Readonly<Record<SiteCountry, SiteCountryMeta>> = {
   global: {
     code: 'global',
-    label: 'Глобальный сайт',
-    filterLabel: 'Глобальные',
+    label: 'Global site',
+    filterLabel: 'Global',
     flag: '🌐',
   },
   RU: {
     code: 'RU',
-    label: 'Россия',
-    filterLabel: 'Россия',
+    label: 'Russia',
+    filterLabel: 'Russia',
     flag: '🇷🇺',
   },
 };
 
 export const SUPPORTED_SITES: readonly SiteOption[] = [
-  { id: 'wikidata', label: 'Викиданные', roles: ['database'], country: 'global' },
+  { id: 'wikidata', label: 'Wikidata', roles: ['database'], country: 'global' },
   { id: 'myshows', label: 'MyShows', roles: ['tracker'], country: 'RU' },
   { id: 'crunchyroll', label: 'Crunchyroll', roles: ['cinema'], country: 'global' },
   { id: 'disneyplus', label: 'Disney+', roles: ['cinema'], country: 'global' },
   { id: 'okko', label: 'Okko', roles: ['cinema'], country: 'RU' },
   { id: 'plex', label: 'Plex', roles: ['cinema'], country: 'global' },
   { id: 'imdb', label: 'IMDb', roles: ['database'], country: 'global' },
-  { id: 'kinopoisk', label: 'Кинопоиск', roles: ['database'], country: 'RU' },
+  { id: 'kinopoisk', label: 'Kinopoisk', roles: ['database'], country: 'RU' },
   { id: 'tmdb', label: 'TMDB', roles: ['database'], country: 'global' },
   { id: 'trakt', label: 'Trakt.tv', roles: ['tracker'], country: 'global' },
   { id: 'letterboxd', label: 'Letterboxd', roles: ['database'], country: 'global' },
@@ -105,6 +117,7 @@ export const SITE_ORDER_STORAGE_KEY = 'wc_settings:site_order:v1';
 export const AUTO_TRACK_STORAGE_KEY = 'wc_settings:auto_track:v1';
 export const DEBUG_MODE_STORAGE_KEY = 'wc_settings:debug_mode:v1';
 export const SHOW_MISSING_LINKS_STORAGE_KEY = 'wc_settings:show_missing_links:v1';
+export const LANGUAGE_STORAGE_KEY = 'wc_settings:language:v1';
 
 export interface SiteSettings {
   enabledSites: SiteId[];
@@ -120,8 +133,29 @@ function getDefaultStorage(): StorageAreaLike {
   return chrome.storage.local;
 }
 
+const SITE_NAME_KEY_BY_ID: Readonly<Record<SiteId, MessageKey>> = {
+  wikidata: 'site.wikidata.name',
+  myshows: 'site.myshows.name',
+  crunchyroll: 'site.crunchyroll.name',
+  disneyplus: 'site.disneyplus.name',
+  okko: 'site.okko.name',
+  plex: 'site.plex.name',
+  imdb: 'site.imdb.name',
+  kinopoisk: 'site.kinopoisk.name',
+  tmdb: 'site.tmdb.name',
+  trakt: 'site.trakt.name',
+  letterboxd: 'site.letterboxd.name',
+  rottentomatoes: 'site.rottentomatoes.name',
+  metacritic: 'site.metacritic.name',
+  mal: 'site.mal.name',
+};
+
 export function getSiteOption(id: SiteId): SiteOption {
   return SITE_OPTION_BY_ID.get(id)!;
+}
+
+export function getSiteLabel(id: SiteId, lang: Language = DEFAULT_LANGUAGE): string {
+  return t(SITE_NAME_KEY_BY_ID[id], lang);
 }
 
 export function hasSiteRole(id: SiteId, role: SiteRole): boolean {
@@ -140,11 +174,19 @@ export function getSitesByRole(role: SiteRole): SiteId[] {
   return SUPPORTED_SITES.filter((site) => site.roles.includes(role)).map((site) => site.id);
 }
 
-export function getSiteCountryMeta(country: SiteCountry): SiteCountryMeta {
-  return SITE_COUNTRIES[country];
+export function getSiteCountryMeta(
+  country: SiteCountry,
+  lang: Language = DEFAULT_LANGUAGE,
+): SiteCountryMeta {
+  const base = SITE_COUNTRIES[country];
+  return {
+    ...base,
+    label: formatCountryLabel(country, lang),
+    filterLabel: formatCountryFilterLabel(country, lang),
+  };
 }
 
-export function getAvailableSiteCountries(): SiteCountry[] {
+export function getAvailableSiteCountries(lang: Language = DEFAULT_LANGUAGE): SiteCountry[] {
   const seen = new Set<SiteCountry>();
   for (const site of SUPPORTED_SITES) {
     seen.add(site.country);
@@ -152,9 +194,9 @@ export function getAvailableSiteCountries(): SiteCountry[] {
   return [...seen].sort((a, b) => {
     if (a === 'global') return -1;
     if (b === 'global') return 1;
-    return getSiteCountryMeta(a).filterLabel.localeCompare(
-      getSiteCountryMeta(b).filterLabel,
-      'ru',
+    return getSiteCountryMeta(a, lang).filterLabel.localeCompare(
+      getSiteCountryMeta(b, lang).filterLabel,
+      lang,
     );
   });
 }
@@ -445,4 +487,39 @@ export async function setShowMissingLinks(
   const value = Boolean(enabled);
   await storage.set({ [SHOW_MISSING_LINKS_STORAGE_KEY]: value });
   return value;
+}
+
+export async function getLanguage(
+  storage: StorageAreaLike = getDefaultStorage(),
+  browserLocale?: string | null,
+): Promise<Language> {
+  const stored = await storage.get(LANGUAGE_STORAGE_KEY);
+  const raw = stored[LANGUAGE_STORAGE_KEY];
+  if (typeof raw === 'string') {
+    return normalizeLanguage(raw);
+  }
+  return detectBrowserLanguage(browserLocale);
+}
+
+export async function initializeDefaultLanguage(
+  storage: StorageAreaLike = getDefaultStorage(),
+  browserLocale?: string | null,
+): Promise<Language> {
+  const stored = await storage.get(LANGUAGE_STORAGE_KEY);
+  const raw = stored[LANGUAGE_STORAGE_KEY];
+  if (typeof raw === 'string') {
+    return normalizeLanguage(raw);
+  }
+  const detected = detectBrowserLanguage(browserLocale);
+  await storage.set({ [LANGUAGE_STORAGE_KEY]: detected });
+  return detected;
+}
+
+export async function setLanguage(
+  language: Language,
+  storage: StorageAreaLike = getDefaultStorage(),
+): Promise<Language> {
+  const normalized = normalizeLanguage(language);
+  await storage.set({ [LANGUAGE_STORAGE_KEY]: normalized });
+  return normalized;
 }

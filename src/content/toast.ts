@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, t, type Language } from '../shared/i18n.ts';
 import type { TrackerSyncResult } from '../shared/types.ts';
 import { buildMyShowsUrl } from '../shared/urls.ts';
 
@@ -24,7 +25,10 @@ function getTrackerLoginUrl(tracker: TrackerSyncResult['tracker']): string {
   }
 }
 
-function pickPrimaryNotification(results: readonly TrackerSyncResult[]): {
+export function pickPrimaryNotification(
+  results: readonly TrackerSyncResult[],
+  lang: Language = DEFAULT_LANGUAGE,
+): {
   tone: 'success' | 'warning' | 'info';
   title: string;
   detail: string;
@@ -35,8 +39,8 @@ function pickPrimaryNotification(results: readonly TrackerSyncResult[]): {
     const epPart = [marked.episodeLabel, marked.episodeTitle].filter(Boolean).join(' — ');
     return {
       tone: 'success',
-      title: `${marked.trackerLabel}: серия отмечена`,
-      detail: epPart || 'Эпизод помечен просмотренным',
+      title: t('toast.marked.title', lang, { tracker: marked.trackerLabel }),
+      detail: epPart || t('toast.marked.detailFallback', lang),
       ...(marked.episodeUrl ? { href: marked.episodeUrl } : {}),
     };
   }
@@ -45,8 +49,8 @@ function pickPrimaryNotification(results: readonly TrackerSyncResult[]): {
   if (authRequired) {
     return {
       tone: 'warning',
-      title: `${authRequired.trackerLabel}: требуется вход`,
-      detail: 'Войдите в аккаунт, чтобы отмечать серии автоматически',
+      title: t('toast.authRequired.title', lang, { tracker: authRequired.trackerLabel }),
+      detail: t('toast.authRequired.detail', lang),
       href: getTrackerLoginUrl(authRequired.tracker),
     };
   }
@@ -55,8 +59,8 @@ function pickPrimaryNotification(results: readonly TrackerSyncResult[]): {
   if (notMatched) {
     return {
       tone: 'info',
-      title: `${notMatched.trackerLabel}: серия не найдена`,
-      detail: 'Не удалось точно сопоставить эпизод',
+      title: t('toast.notMatched.title', lang, { tracker: notMatched.trackerLabel }),
+      detail: t('toast.notMatched.detail', lang),
     };
   }
 
@@ -64,8 +68,8 @@ function pickPrimaryNotification(results: readonly TrackerSyncResult[]): {
   if (errored) {
     return {
       tone: 'warning',
-      title: `${errored.trackerLabel}: ошибка отметки`,
-      detail: errored.error || 'Попробуйте позже',
+      title: t('toast.error.title', lang, { tracker: errored.trackerLabel }),
+      detail: errored.error || t('toast.error.detailFallback', lang),
     };
   }
 
@@ -74,9 +78,14 @@ function pickPrimaryNotification(results: readonly TrackerSyncResult[]): {
 
 export function showTrackSyncToast(
   results: readonly TrackerSyncResult[],
-  fallbackShowId?: string | null,
+  options?: {
+    fallbackShowId?: string | null;
+    language?: Language;
+  },
 ): void {
-  const notification = pickPrimaryNotification(results);
+  const lang = options?.language ?? DEFAULT_LANGUAGE;
+  const fallbackShowId = options?.fallbackShowId;
+  const notification = pickPrimaryNotification(results, lang);
   if (!notification) return;
 
   requestAnimationFrame(() => {
@@ -117,7 +126,7 @@ export function showTrackSyncToast(
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'watchcompanion-toast__close';
-    closeBtn.setAttribute('aria-label', 'Закрыть уведомление');
+    closeBtn.setAttribute('aria-label', t('toast.closeAriaLabel', lang));
     closeBtn.textContent = '×';
     closeBtn.addEventListener('click', () => {
       clearActiveToast();

@@ -7,6 +7,17 @@ import {
   type DebugLogEntry,
 } from '../shared/debug-log.ts';
 import {
+  SUPPORTED_LANGUAGES,
+  applyTranslations,
+  detectBrowserLanguage,
+  formatCacheEntryCount,
+  formatSiteRoleLabel,
+  normalizeLanguage,
+  t,
+  type Language,
+  type MessageKey,
+} from '../shared/i18n.ts';
+import {
   AUTO_TRACK_STORAGE_KEY,
   DEBUG_MODE_STORAGE_KEY,
   DEFAULT_AUTO_TRACK_ENABLED,
@@ -14,6 +25,7 @@ import {
   DEFAULT_ENABLED_SITES,
   DEFAULT_SHOW_MISSING_LINKS,
   DEFAULT_SITE_ORDER,
+  LANGUAGE_STORAGE_KEY,
   SETTINGS_STORAGE_KEY,
   SHOW_MISSING_LINKS_STORAGE_KEY,
   SITE_ORDER_STORAGE_KEY,
@@ -22,14 +34,17 @@ import {
   getAutoTrackEnabled,
   getAvailableSiteCountries,
   getDebugModeEnabled,
+  getLanguage,
   getShowMissingLinks,
   getSiteCountryMeta,
+  getSiteLabel,
   getSiteOption,
   getSiteSettings,
   moveSelectedSite,
   moveSiteRelative,
   setAutoTrackEnabled,
   setDebugModeEnabled,
+  setLanguage,
   setShowMissingLinks,
   setSiteSettings,
   splitSitesBySelection,
@@ -47,6 +62,7 @@ import type {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const statusEl = document.getElementById('status') as HTMLParagraphElement | null;
+const languageSelectEl = document.getElementById('language-select') as HTMLSelectElement | null;
 const sitesCountEl = document.getElementById('sites-count') as HTMLSpanElement | null;
 const selectedSitesCountEl = document.getElementById(
   'selected-sites-count',
@@ -90,14 +106,17 @@ const clearDebugLogsBtn = document.getElementById('clear-debug-logs') as HTMLBut
 const debugLogsEmptyEl = document.getElementById('debug-logs-empty') as HTMLParagraphElement | null;
 const debugLogsListEl = document.getElementById('debug-logs-list') as HTMLOListElement | null;
 
+let currentLanguage: Language = detectBrowserLanguage();
 let siteOrder: SiteId[] = [...DEFAULT_SITE_ORDER];
 let selectedSites = new Set<SiteId>();
 let unselectedRoleFilter: SiteRoleFilter = 'all';
 let unselectedCountryFilter: SiteCountryFilter = 'all';
 let debugModeEnabled = DEFAULT_DEBUG_MODE_ENABLED;
 let cachedDebugLogs: DebugLogEntry[] = [];
+let cacheStatsState: 'loading' | 'loaded' | 'unavailable' = 'loading';
+let cachedValidCount = 0;
 let isSaving = false;
-let pendingSaveStatus: string | null = null;
+let pendingSaveStatusKey: MessageKey | null = null;
 
 let draggedSiteId: SiteId | null = null;
 let dropTarget: { siteId: SiteId; position: 'before' | 'after' } | null = null;
@@ -115,22 +134,66 @@ function updateSitesCount(): void {
 }
 
 function formatPrimarySiteRole(roles: readonly SiteRole[]): string | null {
-  if (roles.includes('cinema')) return 'кинотеатр';
-  if (roles.includes('tracker')) return 'трекер';
-  if (roles.includes('database')) return 'база данных';
+  if (roles.includes('cinema')) return formatSiteRoleLabel('cinema', currentLanguage);
+  if (roles.includes('tracker')) return formatSiteRoleLabel('tracker', currentLanguage);
+  if (roles.includes('database')) return formatSiteRoleLabel('database', currentLanguage);
   return null;
 }
 
-function initCountryFilterOptions(): void {
+function initLanguageOptions(): void {
+  if (!languageSelectEl) return;
+  languageSelectEl.textContent = '';
+  for (const optionMeta of SUPPORTED_LANGUAGES) {
+    const option = document.createElement('option');
+    option.value = optionMeta.code;
+    option.textContent = optionMeta.label;
+    languageSelectEl.appendChild(option);
+  }
+  languageSelectEl.value = currentLanguage;
+}
+
+function renderCountryFilterOptions(): void {
   if (!unselectedCountryFilterEl) return;
 
-  for (const country of getAvailableSiteCountries()) {
-    const meta = getSiteCountryMeta(country);
+  unselectedCountryFilterEl.textContent = '';
+
+  const allOption = document.createElement('option');
+  allOption.value = 'all';
+  allOption.textContent = t('options.sites.filterCountryAll', currentLanguage);
+  unselectedCountryFilterEl.appendChild(allOption);
+
+  for (const country of getAvailableSiteCountries(currentLanguage)) {
+    const meta = getSiteCountryMeta(country, currentLanguage);
     const option = document.createElement('option');
     option.value = country;
     option.textContent = `${meta.flag} ${meta.filterLabel}`;
     unselectedCountryFilterEl.appendChild(option);
   }
+
+  unselectedCountryFilterEl.value = unselectedCountryFilter;
+}
+
+function renderCacheCount(): void {
+  if (!cacheCountEl) return;
+  if (cacheStatsState === 'loading') {
+    cacheCountEl.textContent = t('options.cache.loading', currentLanguage);
+  } else if (cacheStatsState === 'loaded') {
+    cacheCountEl.textContent = formatCacheEntryCount(cachedValidCount, currentLanguage);
+  } else {
+    cacheCountEl.textContent = t('options.cache.unavailable', currentLanguage);
+  }
+}
+
+function applyLanguage(lang: Language): void {
+  currentLanguage = lang;
+  if (languageSelectEl) {
+    languageSelectEl.value = lang;
+  }
+  applyTranslations(document, lang);
+  document.title = t('options.pageTitle', lang);
+  renderCountryFilterOptions();
+  renderSitesList();
+  renderCacheCount();
 }
 
 function createGripIcon(): SVGSVGElement {
@@ -177,8 +240,8 @@ function createArrowIcon(direction: 'up' | 'down'): SVGSVGElement {
   return svg;
 }
 
-function persistSiteSettings(statusText = 'Настройки сайтов сохранены'): void {
-  pendingSaveStatus = statusText;
+function persistSiteSettings(statusKey: MessageKey = 'options.sites.saved'): void {
+  pendingSaveStatusKey = statusKey;
   if (!isSaving) {
     void flushPendingSaves();
   }
@@ -187,9 +250,9 @@ function persistSiteSettings(statusText = 'Настройки сайтов со�
 async function flushPendingSaves(): Promise<void> {
   isSaving = true;
   try {
-    while (pendingSaveStatus !== null) {
-      const statusText = pendingSaveStatus;
-      pendingSaveStatus = null;
+    while (pendingSaveStatusKey !== null) {
+      const statusKey = pendingSaveStatusKey;
+      pendingSaveStatusKey = null;
 
       const orderSnapshot = [...siteOrder];
       const enabledSnapshot = orderSnapshot.filter((id) => selectedSites.has(id));
@@ -199,15 +262,15 @@ async function flushPendingSaves(): Promise<void> {
           enabledSites: enabledSnapshot,
           siteOrder: orderSnapshot,
         });
-        if (pendingSaveStatus === null) {
+        if (pendingSaveStatusKey === null) {
           siteOrder = saved.siteOrder;
           selectedSites = new Set(saved.enabledSites);
           updateSitesCount();
-          setStatus(statusText);
+          setStatus(t(statusKey, currentLanguage));
         }
       } catch {
-        if (pendingSaveStatus === null) {
-          setStatus('Не удалось сохранить настройки');
+        if (pendingSaveStatusKey === null) {
+          setStatus(t('options.sites.saveFailed', currentLanguage));
         }
       }
     }
@@ -245,7 +308,7 @@ function commitOrderChange(
 
   siteOrder = nextOrder;
   renderSitesList();
-  persistSiteSettings('Порядок сайтов сохранён');
+  persistSiteSettings('options.sites.orderSaved');
 
   if (focusAfter && selectedSitesListEl) {
     const escapedId = CSS.escape(focusAfter.siteId);
@@ -273,7 +336,8 @@ function createSiteItemElement(
   },
 ): HTMLLIElement {
   const site = getSiteOption(siteId);
-  const countryMeta = getSiteCountryMeta(site.country);
+  const siteLabel = getSiteLabel(site.id, currentLanguage);
+  const countryMeta = getSiteCountryMeta(site.country, currentLanguage);
   const checkboxId = `site-toggle-${site.id}`;
 
   const item = document.createElement('li');
@@ -332,7 +396,7 @@ function createSiteItemElement(
     const handle = document.createElement('span');
     handle.className = 'options__site-handle';
     handle.setAttribute('aria-hidden', 'true');
-    handle.title = 'Перетащите, чтобы изменить порядок';
+    handle.title = t('options.sites.dragHandleTitle', currentLanguage);
     handle.appendChild(createGripIcon());
     item.appendChild(handle);
   }
@@ -374,7 +438,7 @@ function createSiteItemElement(
   const text = document.createElement('span');
   text.id = labelId;
   text.className = 'options__site-label';
-  text.textContent = site.label;
+  text.textContent = siteLabel;
   info.appendChild(text);
 
   const meta = document.createElement('span');
@@ -409,8 +473,11 @@ function createSiteItemElement(
     moveUpBtn.className = 'options__site-move';
     moveUpBtn.dataset.direction = 'up';
     moveUpBtn.disabled = options.index === 0;
-    moveUpBtn.title = 'Переместить выше';
-    moveUpBtn.setAttribute('aria-label', `Переместить «${site.label}» выше`);
+    moveUpBtn.title = t('options.sites.moveUpTitle', currentLanguage);
+    moveUpBtn.setAttribute(
+      'aria-label',
+      t('options.sites.moveUpAriaLabel', currentLanguage, { site: siteLabel }),
+    );
     moveUpBtn.appendChild(createArrowIcon('up'));
     moveUpBtn.addEventListener('click', () => {
       commitOrderChange(moveSelectedSite(siteOrder, selectedSites, site.id, 'up'), {
@@ -424,8 +491,11 @@ function createSiteItemElement(
     moveDownBtn.className = 'options__site-move';
     moveDownBtn.dataset.direction = 'down';
     moveDownBtn.disabled = options.index === options.total - 1;
-    moveDownBtn.title = 'Переместить ниже';
-    moveDownBtn.setAttribute('aria-label', `Переместить «${site.label}» ниже`);
+    moveDownBtn.title = t('options.sites.moveDownTitle', currentLanguage);
+    moveDownBtn.setAttribute(
+      'aria-label',
+      t('options.sites.moveDownAriaLabel', currentLanguage, { site: siteLabel }),
+    );
     moveDownBtn.appendChild(createArrowIcon('down'));
     moveDownBtn.addEventListener('click', () => {
       commitOrderChange(moveSelectedSite(siteOrder, selectedSites, site.id, 'down'), {
@@ -499,11 +569,10 @@ function renderSitesList(): void {
 
   if (unselectedSitesEmptyEl) {
     if (unselected.length === 0) {
-      unselectedSitesEmptyEl.textContent = 'Все доступные сайты уже выбраны.';
+      unselectedSitesEmptyEl.textContent = t('options.sites.allSelectedEmpty', currentLanguage);
       unselectedSitesEmptyEl.hidden = false;
     } else if (filteredUnselected.length === 0) {
-      unselectedSitesEmptyEl.textContent =
-        'Нет невыбранных сайтов, подходящих под выбранные фильтры.';
+      unselectedSitesEmptyEl.textContent = t('options.sites.noFilterMatchEmpty', currentLanguage);
       unselectedSitesEmptyEl.hidden = false;
     } else {
       unselectedSitesEmptyEl.hidden = true;
@@ -563,7 +632,7 @@ unselectedRoleFilterEl?.addEventListener('change', () => {
 
 unselectedCountryFilterEl?.addEventListener('change', () => {
   const value = unselectedCountryFilterEl.value;
-  if (value === 'all' || getAvailableSiteCountries().includes(value as SiteCountry)) {
+  if (value === 'all' || getAvailableSiteCountries(currentLanguage).includes(value as SiteCountry)) {
     unselectedCountryFilter = value as SiteCountryFilter;
   } else {
     unselectedCountryFilter = 'all';
@@ -578,6 +647,15 @@ unselectedFilterResetBtn?.addEventListener('click', () => {
   if (unselectedCountryFilterEl) unselectedCountryFilterEl.value = 'all';
   renderSitesList();
 });
+
+async function loadLanguageSetting(): Promise<void> {
+  try {
+    const lang = await getLanguage();
+    applyLanguage(lang);
+  } catch {
+    applyLanguage(detectBrowserLanguage());
+  }
+}
 
 async function loadSiteSettings(): Promise<void> {
   try {
@@ -699,9 +777,9 @@ async function handleCopyDebugLogs(): Promise<void> {
   try {
     const entries = await getDebugLogs();
     await navigator.clipboard.writeText(JSON.stringify(entries, null, 2));
-    setStatus(`Скопировано логов: ${entries.length}`);
+    setStatus(t('options.debug.copied', currentLanguage, { count: entries.length }));
   } catch {
-    setStatus('Не удалось скопировать логи');
+    setStatus(t('options.debug.copyFailed', currentLanguage));
   }
 }
 
@@ -711,9 +789,9 @@ async function handleClearDebugLogs(): Promise<void> {
   try {
     const removed = await clearDebugLogs();
     renderDebugLogs([]);
-    setStatus(`Логи очищены (удалено: ${removed})`);
+    setStatus(t('options.debug.cleared', currentLanguage, { count: removed }));
   } catch {
-    setStatus('Не удалось очистить логи');
+    setStatus(t('options.debug.clearFailed', currentLanguage));
   } finally {
     clearDebugLogsBtn.disabled = false;
   }
@@ -726,45 +804,61 @@ async function loadCacheStats(): Promise<void> {
       type: 'GET_CACHE_STATS',
     })) as CacheStatsResponse;
     if (response?.ok) {
-      cacheCountEl.textContent = `${response.stats.valid} записей`;
+      cacheStatsState = 'loaded';
+      cachedValidCount = response.stats.valid;
     } else {
-      cacheCountEl.textContent = 'Недоступно';
+      cacheStatsState = 'unavailable';
     }
   } catch {
-    cacheCountEl.textContent = 'Недоступно';
+    cacheStatsState = 'unavailable';
   }
+  renderCacheCount();
 }
 
 async function handleClearCache(): Promise<void> {
   if (!clearCacheBtn) return;
   clearCacheBtn.disabled = true;
-  setStatus('Очистка кеша…');
+  setStatus(t('options.cache.clearing', currentLanguage));
   try {
     const response = (await chrome.runtime.sendMessage({
       type: 'CLEAR_CACHE',
     })) as ClearCacheResponse;
     if (response?.ok) {
-      setStatus(`Удалено записей кеша: ${response.removed}`);
+      setStatus(t('options.cache.cleared', currentLanguage, { count: response.removed }));
       await loadCacheStats();
     } else {
-      setStatus('Не удалось очистить кеш');
+      setStatus(t('options.cache.clearFailed', currentLanguage));
     }
   } catch {
-    setStatus('Ошибка при очистке кеша');
+    setStatus(t('options.cache.clearError', currentLanguage));
   } finally {
     clearCacheBtn.disabled = false;
   }
 }
+
+languageSelectEl?.addEventListener('change', async () => {
+  const nextLanguage = normalizeLanguage(languageSelectEl.value);
+  try {
+    const saved = await setLanguage(nextLanguage);
+    applyLanguage(saved);
+    setStatus(t('options.language.saved', saved));
+  } catch {
+    setStatus(t('options.saveSettingFailed', currentLanguage));
+  }
+});
 
 showMissingLinksToggleEl?.addEventListener('change', async () => {
   const nextValue = Boolean(showMissingLinksToggleEl.checked);
   try {
     await setShowMissingLinks(nextValue);
     setStatus(
-      nextValue ? 'Показ серых ссылок на поиск включён' : 'Показ серых ссылок на поиск выключен',
+      t(
+        nextValue ? 'options.sites.showMissingEnabled' : 'options.sites.showMissingDisabled',
+        currentLanguage,
+      ),
     );
   } catch {
-    setStatus('Не удалось сохранить настройку');
+    setStatus(t('options.saveSettingFailed', currentLanguage));
   }
 });
 
@@ -772,9 +866,11 @@ autoTrackToggleEl?.addEventListener('change', async () => {
   const nextValue = Boolean(autoTrackToggleEl.checked);
   try {
     await setAutoTrackEnabled(nextValue);
-    setStatus(nextValue ? 'Автоотметка серий включена' : 'Автоотметка серий выключена');
+    setStatus(
+      t(nextValue ? 'options.tracking.enabled' : 'options.tracking.disabled', currentLanguage),
+    );
   } catch {
-    setStatus('Не удалось сохранить настройку');
+    setStatus(t('options.saveSettingFailed', currentLanguage));
   }
 });
 
@@ -783,9 +879,11 @@ debugModeToggleEl?.addEventListener('change', async () => {
   try {
     debugModeEnabled = await setDebugModeEnabled(nextValue);
     updateDebugLogsVisibility();
-    setStatus(nextValue ? 'Debug-режим включён' : 'Debug-режим выключен');
+    setStatus(
+      t(nextValue ? 'options.debug.enabled' : 'options.debug.disabled', currentLanguage),
+    );
   } catch {
-    setStatus('Не удалось сохранить настройку');
+    setStatus(t('options.saveSettingFailed', currentLanguage));
   }
 });
 
@@ -803,6 +901,12 @@ clearCacheBtn?.addEventListener('click', () => {
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== 'local') return;
+  if (changes[LANGUAGE_STORAGE_KEY]) {
+    const nextVal = changes[LANGUAGE_STORAGE_KEY].newValue;
+    applyLanguage(
+      typeof nextVal === 'string' ? normalizeLanguage(nextVal) : detectBrowserLanguage(),
+    );
+  }
   if (changes[DEBUG_LOGS_STORAGE_KEY]) {
     void loadDebugLogs();
   }
@@ -823,10 +927,16 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   }
 });
 
-initCountryFilterOptions();
-void loadSiteSettings();
-void loadShowMissingLinksSetting();
-void loadAutoTrackSetting();
-void loadDebugModeSetting();
-void loadDebugLogs();
-void loadCacheStats();
+initLanguageOptions();
+renderCountryFilterOptions();
+void (async () => {
+  await loadLanguageSetting();
+  await Promise.all([
+    loadSiteSettings(),
+    loadShowMissingLinksSetting(),
+    loadAutoTrackSetting(),
+    loadDebugModeSetting(),
+    loadDebugLogs(),
+    loadCacheStats(),
+  ]);
+})();

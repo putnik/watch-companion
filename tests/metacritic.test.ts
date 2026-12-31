@@ -491,7 +491,7 @@ test('buildMetacriticLinkDescriptors and renderMetacriticWatchCompanionLinks han
       kind: 'metacritic',
       href: 'https://www.metacritic.com/tv/harry-potter/',
       title: 'Metacritic',
-      ariaLabel: 'Открыть на Metacritic',
+      ariaLabel: 'Open on Metacritic',
       isMissing: false,
     },
   ]);

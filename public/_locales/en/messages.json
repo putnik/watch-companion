@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "WatchCompanion — MyShows, Crunchyroll, Disney+, Okko, Plex, IMDb, Kinopoisk, TMDB, Trakt, Letterboxd, Rotten Tomatoes, Metacritic & Wikidata"
+  },
+  "extDescription": {
+    "message": "Shows cross-service links via Wikidata on MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Kinopoisk, TMDB, Trakt.tv, Letterboxd, Rotten Tomatoes, and Metacritic pages, and automatically marks watched episodes and movies."
+  }
+}

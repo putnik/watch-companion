@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -18,8 +18,10 @@
             type="button"
             class="popup__icon-button"
             id="refresh-page"
-            aria-label="Обновить текущую страницу"
-            title="Обновить текущую страницу"
+            aria-label="Refresh current page"
+            title="Refresh current page"
+            data-i18n-aria-label="popup.refreshPage"
+            data-i18n-title="popup.refreshPage"
           >
             <svg
               viewBox="0 0 24 24"
@@ -40,8 +42,10 @@
             type="button"
             class="popup__icon-button"
             id="open-settings"
-            aria-label="Настройки"
-            title="Настройки"
+            aria-label="Settings"
+            title="Settings"
+            data-i18n-aria-label="popup.settings"
+            data-i18n-title="popup.settings"
           >
             <svg
               viewBox="0 0 24 24"
@@ -67,17 +71,25 @@
         <section class="popup__card popup__history-panel" id="history-panel">
           <div class="popup__history-header">
             <div class="popup__history-title-group">
-              <h2 class="popup__section-title">История просмотров</h2>
+              <h2 class="popup__section-title" data-i18n="popup.history.title">Watch history</h2>
               <span class="popup__history-count" id="history-count">0</span>
             </div>
-            <button type="button" class="popup__history-clear" id="clear-history" hidden>
-              Очистить
+            <button
+              type="button"
+              class="popup__history-clear"
+              id="clear-history"
+              data-i18n="popup.history.clear"
+              hidden
+            >
+              Clear
             </button>
           </div>
-          <p class="popup__history-hint" id="history-hint" hidden>
-            Клик открывает серию или сериал
+          <p class="popup__history-hint" id="history-hint" data-i18n="popup.history.hint" hidden>
+            Click to open episode or show
           </p>
-          <p class="popup__history-empty" id="history-empty">Просмотренных серий пока нет</p>
+          <p class="popup__history-empty" id="history-empty" data-i18n="popup.history.empty">
+            No watched episodes yet
+          </p>
           <ol class="popup__history-list" id="history-list"></ol>
         </section>
 

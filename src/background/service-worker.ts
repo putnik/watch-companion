@@ -18,7 +18,11 @@ import {
   WATCH_COMPLETION_THRESHOLD,
   isValidPlaybackCompletionForEpisode,
 } from '../shared/playback.ts';
-import { getAutoTrackEnabled, getDebugModeEnabled } from '../shared/settings.ts';
+import {
+  getAutoTrackEnabled,
+  getDebugModeEnabled,
+  initializeDefaultLanguage,
+} from '../shared/settings.ts';
 import {
   EMPTY_LOOKUP_RESULT,
   buildLookupCacheKey,
@@ -136,6 +140,7 @@ async function handleLookupShow(
 
 chrome.runtime.onInstalled.addListener(async () => {
   try {
+    await initializeDefaultLanguage();
     await ensurePruneAlarm();
     await pruneExpiredCache();
   } catch (err) {

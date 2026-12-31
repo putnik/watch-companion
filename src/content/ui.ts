@@ -1,6 +1,13 @@
 import {
+  DEFAULT_LANGUAGE,
+  formatMatchSourceLabel,
+  t,
+  type Language,
+} from '../shared/i18n.ts';
+import {
   DEFAULT_ENABLED_SITES,
   DEFAULT_SHOW_MISSING_LINKS,
+  getSiteLabel,
   getSitesForHost,
   isCinemaSite,
   type HostSiteId,
@@ -71,42 +78,78 @@ export interface LinkDescriptor {
   isMissing: boolean;
 }
 
-function formatMatchSourceLabel(matchedBy: WikidataLookupResult['matchedBy']): string {
-  switch (matchedBy) {
-    case 'imdb':
-      return 'IMDb';
-    case 'kinopoisk':
-      return 'Кинопоиску';
-    case 'tmdbMovie':
-      return 'TMDB (P4947)';
-    case 'tmdbTv':
-      return 'TMDB (P4983)';
-    case 'crunchyrollLegacy':
-      return 'старому ID Crunchyroll (P4110)';
-    case 'disneyPlusSeries':
-      return 'старому ID сериала Disney+ (P7596)';
-    case 'disneyPlusMovie':
-      return 'старому ID фильма Disney+ (P7595)';
-    case 'okkoMovie':
-      return 'Okko (P14727)';
-    case 'plex':
-    case 'plexParent':
-      return 'Plex (P11460)';
-    case 'trakt':
-      return 'Trakt.tv (P8013)';
-    case 'traktMovie':
-      return 'Trakt.tv (P12492)';
-    case 'rottenTomatoes':
-      return 'Rotten Tomatoes (P1258)';
-    case 'letterboxd':
-      return 'Letterboxd (P6127)';
-    case 'metacritic':
-      return 'Metacritic (P1712)';
-    case 'tvGuide':
-      return 'TV Guide (P3804)';
-    default:
-      return 'другому ID';
+function buildWikidataLinkedDescriptor(
+  result: WikidataLookupResult,
+  isLinked: boolean,
+  hostLinkFull: string,
+  hostLinkShort: string,
+  language: Language,
+): LinkDescriptor {
+  const id = result.wikidataId!;
+  return {
+    kind: 'wikidata',
+    href: result.wikidataUrl!,
+    title: isLinked
+      ? t('ui.wikidata.title', language, { id })
+      : t('ui.wikidata.unlinkedTitle', language, {
+          id,
+          source: formatMatchSourceLabel(result.matchedBy, language),
+          hostLink: hostLinkFull,
+        }),
+    ariaLabel: isLinked
+      ? t('ui.wikidata.ariaLabel', language, { id })
+      : t('ui.wikidata.unlinkedAriaLabel', language, {
+          id,
+          hostLinkShort,
+        }),
+    isMissing: !isLinked,
+  };
+}
+
+function buildStandardSiteDescriptor(
+  site: Exclude<SiteId, 'wikidata'>,
+  directUrl: string | null,
+  searchUrl: string,
+  options: {
+    searchTitle: string;
+    showMissingLinks: boolean;
+    allowMissingSearch?: boolean;
+    language: Language;
+  },
+): LinkDescriptor | null {
+  const { searchTitle, showMissingLinks, allowMissingSearch = true, language } = options;
+  const siteName = getSiteLabel(site, language);
+  const sitePrepositional =
+    site === 'kinopoisk' ? t('site.kinopoisk.prepositional', language) : siteName;
+  const siteDative = site === 'kinopoisk' ? t('site.kinopoisk.dative', language) : siteName;
+
+  if (directUrl) {
+    return {
+      kind: site,
+      href: directUrl,
+      title: siteName,
+      ariaLabel: t('ui.site.openOn', language, { site: sitePrepositional }),
+      isMissing: false,
+    };
   }
+
+  if (!showMissingLinks || !allowMissingSearch) {
+    return null;
+  }
+
+  return {
+    kind: site,
+    href: searchUrl,
+    title: searchTitle
+      ? t(
+          site === 'disneyplus' ? 'ui.site.notLinkedOpenSearch' : 'ui.site.notLinkedSearch',
+          language,
+          { site: siteDative, query: searchTitle },
+        )
+      : t('ui.site.searchOn', language, { site: sitePrepositional }),
+    ariaLabel: t('ui.site.searchOn', language, { site: sitePrepositional }),
+    isMissing: true,
+  };
 }
 
 function buildDescriptorForSite(
@@ -119,9 +162,10 @@ function buildDescriptorForSite(
     currentId?: string;
     parentId?: string;
     showMissingLinks: boolean;
+    language: Language;
   },
 ): LinkDescriptor | null {
-  const { host, isAnime, searchTitle, currentId, parentId, showMissingLinks } = options;
+  const { host, isAnime, searchTitle, currentId, parentId, showMissingLinks, language } = options;
 
   switch (site) {
     case 'wikidata': {
@@ -130,51 +174,39 @@ function buildDescriptorForSite(
           const isLinked =
             result.matchedBy === 'myshows' ||
             Boolean(currentId && result.myshowsId === currentId);
-          return {
-            kind: 'wikidata',
-            href: result.wikidataUrl,
-            title: isLinked
-              ? `Викиданные (${result.wikidataId})`
-              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи MyShows (P12035)`,
-            ariaLabel: isLinked
-              ? `Открыть в Викиданных (${result.wikidataId})`
-              : `Открыть в Викиданных (${result.wikidataId}), нет связи P12035`,
-            isMissing: !isLinked,
-          };
+          return buildWikidataLinkedDescriptor(
+            result,
+            isLinked,
+            'MyShows (P12035)',
+            'P12035',
+            language,
+          );
         }
 
         if (host === 'disneyplus') {
           const isLinked =
             result.matchedBy === 'disneyPlus' ||
             Boolean(currentId && result.disneyPlusId?.toLowerCase() === currentId.toLowerCase());
-          return {
-            kind: 'wikidata',
-            href: result.wikidataUrl,
-            title: isLinked
-              ? `Викиданные (${result.wikidataId})`
-              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Disney+ (P13902)`,
-            ariaLabel: isLinked
-              ? `Открыть в Викиданных (${result.wikidataId})`
-              : `Открыть в Викиданных (${result.wikidataId}), нет связи P13902`,
-            isMissing: !isLinked,
-          };
+          return buildWikidataLinkedDescriptor(
+            result,
+            isLinked,
+            'Disney+ (P13902)',
+            'P13902',
+            language,
+          );
         }
 
         if (host === 'okko') {
           const isLinked =
             result.matchedBy === 'okkoMovie' ||
             Boolean(currentId && result.okkoId?.toLowerCase() === currentId.toLowerCase());
-          return {
-            kind: 'wikidata',
-            href: result.wikidataUrl,
-            title: isLinked
-              ? `Викиданные (${result.wikidataId})`
-              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Okko (P14727)`,
-            ariaLabel: isLinked
-              ? `Открыть в Викиданных (${result.wikidataId})`
-              : `Открыть в Викиданных (${result.wikidataId}), нет связи P14727`,
-            isMissing: !isLinked,
-          };
+          return buildWikidataLinkedDescriptor(
+            result,
+            isLinked,
+            'Okko (P14727)',
+            'P14727',
+            language,
+          );
         }
 
         if (host === 'plex') {
@@ -183,51 +215,33 @@ function buildDescriptorForSite(
             result.matchedBy === 'plexParent' ||
             Boolean(currentId && result.plexId?.toLowerCase() === currentId.toLowerCase()) ||
             Boolean(parentId && result.plexId?.toLowerCase() === parentId.toLowerCase());
-          return {
-            kind: 'wikidata',
-            href: result.wikidataUrl,
-            title: isLinked
-              ? `Викиданные (${result.wikidataId})`
-              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Plex (P11460)`,
-            ariaLabel: isLinked
-              ? `Открыть в Викиданных (${result.wikidataId})`
-              : `Открыть в Викиданных (${result.wikidataId}), нет связи P11460`,
-            isMissing: !isLinked,
-          };
+          return buildWikidataLinkedDescriptor(
+            result,
+            isLinked,
+            'Plex (P11460)',
+            'P11460',
+            language,
+          );
         }
 
         if (host === 'imdb') {
           const isLinked =
             result.matchedBy === 'imdb' ||
             Boolean(currentId && result.imdbId?.toLowerCase() === currentId.toLowerCase());
-          return {
-            kind: 'wikidata',
-            href: result.wikidataUrl,
-            title: isLinked
-              ? `Викиданные (${result.wikidataId})`
-              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи IMDb (P345)`,
-            ariaLabel: isLinked
-              ? `Открыть в Викиданных (${result.wikidataId})`
-              : `Открыть в Викиданных (${result.wikidataId}), нет связи P345`,
-            isMissing: !isLinked,
-          };
+          return buildWikidataLinkedDescriptor(result, isLinked, 'IMDb (P345)', 'P345', language);
         }
 
         if (host === 'kinopoisk') {
           const isLinked =
             result.matchedBy === 'kinopoisk' ||
             Boolean(currentId && result.kinopoiskId === currentId);
-          return {
-            kind: 'wikidata',
-            href: result.wikidataUrl,
-            title: isLinked
-              ? `Викиданные (${result.wikidataId})`
-              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Кинопоиска (P2603)`,
-            ariaLabel: isLinked
-              ? `Открыть в Викиданных (${result.wikidataId})`
-              : `Открыть в Викиданных (${result.wikidataId}), нет связи P2603`,
-            isMissing: !isLinked,
-          };
+          return buildWikidataLinkedDescriptor(
+            result,
+            isLinked,
+            `${t('site.kinopoisk.genitive', language)} (P2603)`,
+            'P2603',
+            language,
+          );
         }
 
         if (host === 'tmdb') {
@@ -235,17 +249,13 @@ function buildDescriptorForSite(
             result.matchedBy === 'tmdbMovie' ||
             result.matchedBy === 'tmdbTv' ||
             Boolean(currentId && result.tmdbId === currentId);
-          return {
-            kind: 'wikidata',
-            href: result.wikidataUrl,
-            title: isLinked
-              ? `Викиданные (${result.wikidataId})`
-              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи TMDB (P4947/P4983)`,
-            ariaLabel: isLinked
-              ? `Открыть в Викиданных (${result.wikidataId})`
-              : `Открыть в Викиданных (${result.wikidataId}), нет связи TMDB`,
-            isMissing: !isLinked,
-          };
+          return buildWikidataLinkedDescriptor(
+            result,
+            isLinked,
+            'TMDB (P4947/P4983)',
+            'TMDB',
+            language,
+          );
         }
 
         if (host === 'trakt') {
@@ -254,34 +264,26 @@ function buildDescriptorForSite(
             result.matchedBy === 'traktMovie' ||
             Boolean(currentId && result.traktId?.toLowerCase() === currentId.toLowerCase()) ||
             Boolean(parentId && result.traktMovieId === parentId);
-          return {
-            kind: 'wikidata',
-            href: result.wikidataUrl,
-            title: isLinked
-              ? `Викиданные (${result.wikidataId})`
-              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Trakt.tv (P8013/P12492)`,
-            ariaLabel: isLinked
-              ? `Открыть в Викиданных (${result.wikidataId})`
-              : `Открыть в Викиданных (${result.wikidataId}), нет связи Trakt.tv`,
-            isMissing: !isLinked,
-          };
+          return buildWikidataLinkedDescriptor(
+            result,
+            isLinked,
+            'Trakt.tv (P8013/P12492)',
+            'Trakt.tv',
+            language,
+          );
         }
 
         if (host === 'letterboxd') {
           const isLinked =
             result.matchedBy === 'letterboxd' ||
             Boolean(currentId && result.letterboxdId?.toLowerCase() === currentId.toLowerCase());
-          return {
-            kind: 'wikidata',
-            href: result.wikidataUrl,
-            title: isLinked
-              ? `Викиданные (${result.wikidataId})`
-              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Letterboxd (P6127)`,
-            ariaLabel: isLinked
-              ? `Открыть в Викиданных (${result.wikidataId})`
-              : `Открыть в Викиданных (${result.wikidataId}), нет связи Letterboxd (P6127)`,
-            isMissing: !isLinked,
-          };
+          return buildWikidataLinkedDescriptor(
+            result,
+            isLinked,
+            'Letterboxd (P6127)',
+            'Letterboxd (P6127)',
+            language,
+          );
         }
 
         if (host === 'rottentomatoes') {
@@ -290,50 +292,38 @@ function buildDescriptorForSite(
             Boolean(
               currentId && result.rottenTomatoesId?.toLowerCase() === currentId.toLowerCase(),
             );
-          return {
-            kind: 'wikidata',
-            href: result.wikidataUrl,
-            title: isLinked
-              ? `Викиданные (${result.wikidataId})`
-              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Rotten Tomatoes (P1258)`,
-            ariaLabel: isLinked
-              ? `Открыть в Викиданных (${result.wikidataId})`
-              : `Открыть в Викиданных (${result.wikidataId}), нет связи Rotten Tomatoes (P1258)`,
-            isMissing: !isLinked,
-          };
+          return buildWikidataLinkedDescriptor(
+            result,
+            isLinked,
+            'Rotten Tomatoes (P1258)',
+            'Rotten Tomatoes (P1258)',
+            language,
+          );
         }
 
         if (host === 'metacritic') {
           const isLinked =
             result.matchedBy === 'metacritic' ||
             Boolean(currentId && result.metacriticId?.toLowerCase() === currentId.toLowerCase());
-          return {
-            kind: 'wikidata',
-            href: result.wikidataUrl,
-            title: isLinked
-              ? `Викиданные (${result.wikidataId})`
-              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Metacritic (P1712)`,
-            ariaLabel: isLinked
-              ? `Открыть в Викиданных (${result.wikidataId})`
-              : `Открыть в Викиданных (${result.wikidataId}), нет связи Metacritic (P1712)`,
-            isMissing: !isLinked,
-          };
+          return buildWikidataLinkedDescriptor(
+            result,
+            isLinked,
+            'Metacritic (P1712)',
+            'Metacritic (P1712)',
+            language,
+          );
         }
 
         const isLinked =
           result.matchedBy === 'crunchyroll' ||
           Boolean(currentId && result.crunchyrollId?.toUpperCase() === currentId.toUpperCase());
-        return {
-          kind: 'wikidata',
-          href: result.wikidataUrl,
-          title: isLinked
-            ? `Викиданные (${result.wikidataId})`
-            : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Crunchyroll (P11330)`,
-          ariaLabel: isLinked
-            ? `Открыть в Викиданных (${result.wikidataId})`
-            : `Открыть в Викиданных (${result.wikidataId}), нет связи P11330`,
-          isMissing: !isLinked,
-        };
+        return buildWikidataLinkedDescriptor(
+          result,
+          isLinked,
+          'Crunchyroll (P11330)',
+          'P11330',
+          language,
+        );
       }
 
       if (!showMissingLinks) {
@@ -344,324 +334,141 @@ function buildDescriptorForSite(
         kind: 'wikidata',
         href: buildWikidataSearchUrl(searchTitle),
         title: searchTitle
-          ? `Не привязано к Викиданным — искать «${searchTitle}»`
-          : 'Поиск в Викиданных',
-        ariaLabel: 'Поиск в Викиданных',
+          ? t('ui.wikidata.missingTitle', language, { query: searchTitle })
+          : t('ui.wikidata.searchLabel', language),
+        ariaLabel: t('ui.wikidata.searchLabel', language),
         isMissing: true,
       };
     }
 
-    case 'myshows': {
-      if (result.myshowsUrl) {
-        return {
-          kind: 'myshows',
-          href: result.myshowsUrl,
-          title: 'MyShows',
-          ariaLabel: 'Открыть на MyShows',
-          isMissing: false,
-        };
-      }
-      if (!showMissingLinks) {
-        return null;
-      }
-      return {
-        kind: 'myshows',
-        href: buildMyShowsSearchUrl(searchTitle),
-        title: searchTitle
-          ? `Не привязано к MyShows — искать «${searchTitle}»`
-          : 'Поиск на MyShows',
-        ariaLabel: 'Поиск на MyShows',
-        isMissing: true,
-      };
-    }
+    case 'myshows':
+      return buildStandardSiteDescriptor(
+        'myshows',
+        result.myshowsUrl,
+        buildMyShowsSearchUrl(searchTitle),
+        { searchTitle, showMissingLinks, language },
+      );
 
-    case 'crunchyroll': {
-      if (result.crunchyrollUrl) {
-        return {
-          kind: 'crunchyroll',
-          href: result.crunchyrollUrl,
-          title: 'Crunchyroll',
-          ariaLabel: 'Открыть на Crunchyroll',
-          isMissing: false,
-        };
-      }
-      if (!showMissingLinks || isCinemaSite(host) || !isAnime) {
-        return null;
-      }
-      return {
-        kind: 'crunchyroll',
-        href: buildCrunchyrollSearchUrl(searchTitle),
-        title: searchTitle
-          ? `Не привязано к Crunchyroll — искать «${searchTitle}»`
-          : 'Поиск на Crunchyroll',
-        ariaLabel: 'Поиск на Crunchyroll',
-        isMissing: true,
-      };
-    }
+    case 'crunchyroll':
+      return buildStandardSiteDescriptor(
+        'crunchyroll',
+        result.crunchyrollUrl,
+        buildCrunchyrollSearchUrl(searchTitle),
+        {
+          searchTitle,
+          showMissingLinks,
+          allowMissingSearch: !isCinemaSite(host) && isAnime,
+          language,
+        },
+      );
 
-    case 'disneyplus': {
-      if (result.disneyPlusUrl) {
-        return {
-          kind: 'disneyplus',
-          href: result.disneyPlusUrl,
-          title: 'Disney+',
-          ariaLabel: 'Открыть на Disney+',
-          isMissing: false,
-        };
-      }
-      if (!showMissingLinks || isCinemaSite(host)) {
-        return null;
-      }
-      return {
-        kind: 'disneyplus',
-        href: buildDisneyPlusSearchUrl(),
-        title: searchTitle
-          ? `Не привязано к Disney+ — открыть поиск («${searchTitle}»)`
-          : 'Поиск на Disney+',
-        ariaLabel: 'Поиск на Disney+',
-        isMissing: true,
-      };
-    }
+    case 'disneyplus':
+      return buildStandardSiteDescriptor(
+        'disneyplus',
+        result.disneyPlusUrl,
+        buildDisneyPlusSearchUrl(),
+        {
+          searchTitle,
+          showMissingLinks,
+          allowMissingSearch: !isCinemaSite(host),
+          language,
+        },
+      );
 
-    case 'okko': {
-      if (result.okkoUrl) {
-        return {
-          kind: 'okko',
-          href: result.okkoUrl,
-          title: 'Okko',
-          ariaLabel: 'Открыть на Okko',
-          isMissing: false,
-        };
-      }
-      if (!showMissingLinks || isCinemaSite(host)) {
-        return null;
-      }
-      return {
-        kind: 'okko',
-        href: buildOkkoSearchUrl(searchTitle),
-        title: searchTitle
-          ? `Не привязано к Okko — искать «${searchTitle}»`
-          : 'Поиск на Okko',
-        ariaLabel: 'Поиск на Okko',
-        isMissing: true,
-      };
-    }
+    case 'okko':
+      return buildStandardSiteDescriptor(
+        'okko',
+        result.okkoUrl,
+        buildOkkoSearchUrl(searchTitle),
+        {
+          searchTitle,
+          showMissingLinks,
+          allowMissingSearch: !isCinemaSite(host),
+          language,
+        },
+      );
 
-    case 'plex': {
-      if (result.plexUrl) {
-        return {
-          kind: 'plex',
-          href: result.plexUrl,
-          title: 'Plex',
-          ariaLabel: 'Открыть на Plex',
-          isMissing: false,
-        };
-      }
-      if (!showMissingLinks || isCinemaSite(host)) {
-        return null;
-      }
-      return {
-        kind: 'plex',
-        href: buildPlexSearchUrl(searchTitle),
-        title: searchTitle
-          ? `Не привязано к Plex — искать «${searchTitle}»`
-          : 'Поиск на Plex',
-        ariaLabel: 'Поиск на Plex',
-        isMissing: true,
-      };
-    }
+    case 'plex':
+      return buildStandardSiteDescriptor(
+        'plex',
+        result.plexUrl,
+        buildPlexSearchUrl(searchTitle),
+        {
+          searchTitle,
+          showMissingLinks,
+          allowMissingSearch: !isCinemaSite(host),
+          language,
+        },
+      );
 
-    case 'imdb': {
-      if (result.imdbUrl) {
-        return {
-          kind: 'imdb',
-          href: result.imdbUrl,
-          title: 'IMDb',
-          ariaLabel: 'Открыть на IMDb',
-          isMissing: false,
-        };
-      }
-      if (!showMissingLinks) {
-        return null;
-      }
-      return {
-        kind: 'imdb',
-        href: buildImdbSearchUrl(searchTitle),
-        title: searchTitle
-          ? `Не привязано к IMDb — искать «${searchTitle}»`
-          : 'Поиск на IMDb',
-        ariaLabel: 'Поиск на IMDb',
-        isMissing: true,
-      };
-    }
+    case 'imdb':
+      return buildStandardSiteDescriptor(
+        'imdb',
+        result.imdbUrl,
+        buildImdbSearchUrl(searchTitle),
+        { searchTitle, showMissingLinks, language },
+      );
 
-    case 'kinopoisk': {
-      if (result.kinopoiskUrl) {
-        return {
-          kind: 'kinopoisk',
-          href: result.kinopoiskUrl,
-          title: 'Кинопоиск',
-          ariaLabel: 'Открыть на Кинопоиске',
-          isMissing: false,
-        };
-      }
-      if (!showMissingLinks) {
-        return null;
-      }
-      return {
-        kind: 'kinopoisk',
-        href: buildKinopoiskSearchUrl(searchTitle),
-        title: searchTitle
-          ? `Не привязано к Кинопоиску — искать «${searchTitle}»`
-          : 'Поиск на Кинопоиске',
-        ariaLabel: 'Поиск на Кинопоиске',
-        isMissing: true,
-      };
-    }
+    case 'kinopoisk':
+      return buildStandardSiteDescriptor(
+        'kinopoisk',
+        result.kinopoiskUrl,
+        buildKinopoiskSearchUrl(searchTitle),
+        { searchTitle, showMissingLinks, language },
+      );
 
-    case 'tmdb': {
-      if (result.tmdbUrl) {
-        return {
-          kind: 'tmdb',
-          href: result.tmdbUrl,
-          title: 'TMDB',
-          ariaLabel: 'Открыть на TMDB',
-          isMissing: false,
-        };
-      }
-      if (!showMissingLinks) {
-        return null;
-      }
-      return {
-        kind: 'tmdb',
-        href: buildTmdbSearchUrl(searchTitle),
-        title: searchTitle
-          ? `Не привязано к TMDB — искать «${searchTitle}»`
-          : 'Поиск на TMDB',
-        ariaLabel: 'Поиск на TMDB',
-        isMissing: true,
-      };
-    }
+    case 'tmdb':
+      return buildStandardSiteDescriptor(
+        'tmdb',
+        result.tmdbUrl,
+        buildTmdbSearchUrl(searchTitle),
+        { searchTitle, showMissingLinks, language },
+      );
 
-    case 'trakt': {
-      if (result.traktUrl) {
-        return {
-          kind: 'trakt',
-          href: result.traktUrl,
-          title: 'Trakt.tv',
-          ariaLabel: 'Открыть на Trakt.tv',
-          isMissing: false,
-        };
-      }
-      if (!showMissingLinks) {
-        return null;
-      }
-      return {
-        kind: 'trakt',
-        href: buildTraktSearchUrl(searchTitle),
-        title: searchTitle
-          ? `Не привязано к Trakt.tv — искать «${searchTitle}»`
-          : 'Поиск на Trakt.tv',
-        ariaLabel: 'Поиск на Trakt.tv',
-        isMissing: true,
-      };
-    }
+    case 'trakt':
+      return buildStandardSiteDescriptor(
+        'trakt',
+        result.traktUrl,
+        buildTraktSearchUrl(searchTitle),
+        { searchTitle, showMissingLinks, language },
+      );
 
-    case 'letterboxd': {
-      if (result.letterboxdUrl) {
-        return {
-          kind: 'letterboxd',
-          href: result.letterboxdUrl,
-          title: 'Letterboxd',
-          ariaLabel: 'Открыть на Letterboxd',
-          isMissing: false,
-        };
-      }
-      if (!showMissingLinks) {
-        return null;
-      }
-      return {
-        kind: 'letterboxd',
-        href: buildLetterboxdSearchUrl(searchTitle),
-        title: searchTitle
-          ? `Не привязано к Letterboxd — искать «${searchTitle}»`
-          : 'Поиск на Letterboxd',
-        ariaLabel: 'Поиск на Letterboxd',
-        isMissing: true,
-      };
-    }
+    case 'letterboxd':
+      return buildStandardSiteDescriptor(
+        'letterboxd',
+        result.letterboxdUrl,
+        buildLetterboxdSearchUrl(searchTitle),
+        { searchTitle, showMissingLinks, language },
+      );
 
-    case 'rottentomatoes': {
-      if (result.rottenTomatoesUrl) {
-        return {
-          kind: 'rottentomatoes',
-          href: result.rottenTomatoesUrl,
-          title: 'Rotten Tomatoes',
-          ariaLabel: 'Открыть на Rotten Tomatoes',
-          isMissing: false,
-        };
-      }
-      if (!showMissingLinks) {
-        return null;
-      }
-      return {
-        kind: 'rottentomatoes',
-        href: buildRottenTomatoesSearchUrl(searchTitle),
-        title: searchTitle
-          ? `Не привязано к Rotten Tomatoes — искать «${searchTitle}»`
-          : 'Поиск на Rotten Tomatoes',
-        ariaLabel: 'Поиск на Rotten Tomatoes',
-        isMissing: true,
-      };
-    }
+    case 'rottentomatoes':
+      return buildStandardSiteDescriptor(
+        'rottentomatoes',
+        result.rottenTomatoesUrl,
+        buildRottenTomatoesSearchUrl(searchTitle),
+        { searchTitle, showMissingLinks, language },
+      );
 
-    case 'metacritic': {
-      if (result.metacriticUrl) {
-        return {
-          kind: 'metacritic',
-          href: result.metacriticUrl,
-          title: 'Metacritic',
-          ariaLabel: 'Открыть на Metacritic',
-          isMissing: false,
-        };
-      }
-      if (!showMissingLinks) {
-        return null;
-      }
-      return {
-        kind: 'metacritic',
-        href: buildMetacriticSearchUrl(searchTitle),
-        title: searchTitle
-          ? `Не привязано к Metacritic — искать «${searchTitle}»`
-          : 'Поиск на Metacritic',
-        ariaLabel: 'Поиск на Metacritic',
-        isMissing: true,
-      };
-    }
+    case 'metacritic':
+      return buildStandardSiteDescriptor(
+        'metacritic',
+        result.metacriticUrl,
+        buildMetacriticSearchUrl(searchTitle),
+        { searchTitle, showMissingLinks, language },
+      );
 
-    case 'mal': {
-      if (result.malUrl) {
-        return {
-          kind: 'mal',
-          href: result.malUrl,
-          title: 'MyAnimeList',
-          ariaLabel: 'Открыть на MyAnimeList',
-          isMissing: false,
-        };
-      }
-      if (!showMissingLinks || (host !== 'crunchyroll' && !isAnime)) {
-        return null;
-      }
-      return {
-        kind: 'mal',
-        href: buildMalSearchUrl(searchTitle),
-        title: searchTitle
-          ? `Не привязано к MyAnimeList — искать «${searchTitle}»`
-          : 'Поиск на MyAnimeList',
-        ariaLabel: 'Поиск на MyAnimeList',
-        isMissing: true,
-      };
-    }
+    case 'mal':
+      return buildStandardSiteDescriptor(
+        'mal',
+        result.malUrl,
+        buildMalSearchUrl(searchTitle),
+        {
+          searchTitle,
+          showMissingLinks,
+          allowMissingSearch: host === 'crunchyroll' || isAnime,
+          language,
+        },
+      );
   }
 }
 
@@ -673,10 +480,12 @@ export function buildLinkDescriptors(
     enabledSites?: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'myshows');
   const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const language = options.language ?? DEFAULT_LANGUAGE;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -686,6 +495,7 @@ export function buildLinkDescriptors(
       searchTitle: options.searchTitle,
       currentId: options.currentId,
       showMissingLinks,
+      language,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -702,10 +512,12 @@ export function buildCrunchyrollLinkDescriptors(
     enabledSites?: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'crunchyroll');
   const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const language = options.language ?? DEFAULT_LANGUAGE;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -715,6 +527,7 @@ export function buildCrunchyrollLinkDescriptors(
       searchTitle: options.searchTitle,
       currentId: options.currentId,
       showMissingLinks,
+      language,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -732,10 +545,12 @@ export function buildDisneyPlusLinkDescriptors(
     enabledSites?: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'disneyplus');
   const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const language = options.language ?? DEFAULT_LANGUAGE;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -745,6 +560,7 @@ export function buildDisneyPlusLinkDescriptors(
       searchTitle: options.searchTitle,
       currentId: options.currentId,
       showMissingLinks,
+      language,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -762,10 +578,12 @@ export function buildOkkoLinkDescriptors(
     enabledSites?: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'okko');
   const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const language = options.language ?? DEFAULT_LANGUAGE;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -775,6 +593,7 @@ export function buildOkkoLinkDescriptors(
       searchTitle: options.searchTitle,
       currentId: options.currentId,
       showMissingLinks,
+      language,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -793,10 +612,12 @@ export function buildPlexLinkDescriptors(
     currentId?: string;
     parentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'plex');
   const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const language = options.language ?? DEFAULT_LANGUAGE;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -807,6 +628,7 @@ export function buildPlexLinkDescriptors(
       currentId: options.currentId,
       parentId: options.parentId,
       showMissingLinks,
+      language,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -824,10 +646,12 @@ export function buildImdbLinkDescriptors(
     enabledSites?: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'imdb');
   const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const language = options.language ?? DEFAULT_LANGUAGE;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -837,6 +661,7 @@ export function buildImdbLinkDescriptors(
       searchTitle: options.searchTitle,
       currentId: options.currentId,
       showMissingLinks,
+      language,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -854,10 +679,12 @@ export function buildKinopoiskLinkDescriptors(
     enabledSites?: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'kinopoisk');
   const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const language = options.language ?? DEFAULT_LANGUAGE;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -867,6 +694,7 @@ export function buildKinopoiskLinkDescriptors(
       searchTitle: options.searchTitle,
       currentId: options.currentId,
       showMissingLinks,
+      language,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -884,10 +712,12 @@ export function buildTmdbLinkDescriptors(
     enabledSites?: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'tmdb');
   const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const language = options.language ?? DEFAULT_LANGUAGE;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -897,6 +727,7 @@ export function buildTmdbLinkDescriptors(
       searchTitle: options.searchTitle,
       currentId: options.currentId,
       showMissingLinks,
+      language,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -915,10 +746,12 @@ export function buildTraktLinkDescriptors(
     currentId?: string;
     currentMovieId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'trakt');
   const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const language = options.language ?? DEFAULT_LANGUAGE;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -929,6 +762,7 @@ export function buildTraktLinkDescriptors(
       currentId: options.currentId,
       parentId: options.currentMovieId,
       showMissingLinks,
+      language,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -946,10 +780,12 @@ export function buildLetterboxdLinkDescriptors(
     enabledSites?: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'letterboxd');
   const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const language = options.language ?? DEFAULT_LANGUAGE;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -959,6 +795,7 @@ export function buildLetterboxdLinkDescriptors(
       searchTitle: options.searchTitle,
       currentId: options.currentId,
       showMissingLinks,
+      language,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -976,10 +813,12 @@ export function buildRottenTomatoesLinkDescriptors(
     enabledSites?: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'rottentomatoes');
   const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const language = options.language ?? DEFAULT_LANGUAGE;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -989,6 +828,7 @@ export function buildRottenTomatoesLinkDescriptors(
       searchTitle: options.searchTitle,
       currentId: options.currentId,
       showMissingLinks,
+      language,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -1006,10 +846,12 @@ export function buildMetacriticLinkDescriptors(
     enabledSites?: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): LinkDescriptor[] {
   const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'metacritic');
   const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const language = options.language ?? DEFAULT_LANGUAGE;
   const links: LinkDescriptor[] = [];
 
   for (const site of sites) {
@@ -1019,6 +861,7 @@ export function buildMetacriticLinkDescriptors(
       searchTitle: options.searchTitle,
       currentId: options.currentId,
       showMissingLinks,
+      language,
     });
     if (descriptor) {
       links.push(descriptor);
@@ -1162,7 +1005,9 @@ function buildMyShowsTabElement(
   target: MyShowsTabsTarget,
   count: number,
   signature: string,
+  language: Language = DEFAULT_LANGUAGE,
 ): HTMLElement {
+  const tabLabel = t('ui.myshowsTabLabel', language);
   const tab = target.templateTab.cloneNode(true) as HTMLElement;
 
   // Strip duplicate IDs and prevent native anchor navigation.
@@ -1199,7 +1044,7 @@ function buildMyShowsTabElement(
 
   const existingCounter = findCounterInClonedTab(tab);
 
-  // Replace the label text node(s) with "Ссылки" while preserving nested DOM structure.
+  // Replace the label text node(s) with localized "Links" label while preserving nested DOM structure.
   const walker = tab.ownerDocument.createTreeWalker(tab, NodeFilter.SHOW_TEXT);
   let replacedLabel = false;
   let labelParent: HTMLElement = tab;
@@ -1215,7 +1060,7 @@ function buildMyShowsTabElement(
         if (!replacedLabel) {
           const raw = textNode.nodeValue ?? '';
           const hasTrailingSpace = /\s$/.test(raw);
-          textNode.nodeValue = hasTrailingSpace ? 'Ссылки ' : 'Ссылки';
+          textNode.nodeValue = hasTrailingSpace ? `${tabLabel} ` : tabLabel;
           replacedLabel = true;
           if (textNode.parentElement) {
             labelParent = textNode.parentElement;
@@ -1233,7 +1078,7 @@ function buildMyShowsTabElement(
   }
 
   if (!replacedLabel) {
-    tab.textContent = 'Ссылки';
+    tab.textContent = tabLabel;
     labelParent = tab;
   }
 
@@ -1578,6 +1423,7 @@ export function renderWatchCompanionLinks(
     enabledSites: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): void {
   const descriptors = buildLinkDescriptors(result, {
@@ -1586,6 +1432,7 @@ export function renderWatchCompanionLinks(
     enabledSites: options.enabledSites,
     currentId: options.currentId,
     showMissingLinks: options.showMissingLinks,
+    language: options.language,
   });
 
   requestAnimationFrame(() => {
@@ -1602,7 +1449,12 @@ export function renderWatchCompanionLinks(
       return;
     }
 
-    const tabEl = buildMyShowsTabElement(target, descriptors.length, options.signature);
+    const tabEl = buildMyShowsTabElement(
+      target,
+      descriptors.length,
+      options.signature,
+      options.language,
+    );
 
     const panelEl = document.createElement('div');
     panelEl.className = 'watchcompanion-ms-tabpanel';
@@ -1791,6 +1643,7 @@ export function renderCrunchyrollWatchCompanionLinks(
     enabledSites: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): void {
   const descriptors = buildCrunchyrollLinkDescriptors(result, {
@@ -1798,6 +1651,7 @@ export function renderCrunchyrollWatchCompanionLinks(
     enabledSites: options.enabledSites,
     currentId: options.currentId,
     showMissingLinks: options.showMissingLinks,
+    language: options.language,
   });
 
   requestAnimationFrame(() => {
@@ -1841,6 +1695,7 @@ export function renderDisneyPlusWatchCompanionLinks(
     enabledSites: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): void {
   const descriptors = buildDisneyPlusLinkDescriptors(result, {
@@ -1849,6 +1704,7 @@ export function renderDisneyPlusWatchCompanionLinks(
     enabledSites: options.enabledSites,
     currentId: options.currentId,
     showMissingLinks: options.showMissingLinks,
+    language: options.language,
   });
 
   requestAnimationFrame(() => {
@@ -1892,6 +1748,7 @@ export function renderImdbWatchCompanionLinks(
     enabledSites: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): void {
   const descriptors = buildImdbLinkDescriptors(result, {
@@ -1900,6 +1757,7 @@ export function renderImdbWatchCompanionLinks(
     enabledSites: options.enabledSites,
     currentId: options.currentId,
     showMissingLinks: options.showMissingLinks,
+    language: options.language,
   });
 
   requestAnimationFrame(() => {
@@ -1945,6 +1803,7 @@ export function renderKinopoiskWatchCompanionLinks(
     enabledSites: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): void {
   const descriptors = buildKinopoiskLinkDescriptors(result, {
@@ -1953,6 +1812,7 @@ export function renderKinopoiskWatchCompanionLinks(
     enabledSites: options.enabledSites,
     currentId: options.currentId,
     showMissingLinks: options.showMissingLinks,
+    language: options.language,
   });
 
   requestAnimationFrame(() => {
@@ -2001,6 +1861,7 @@ export function renderTmdbWatchCompanionLinks(
     enabledSites: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): void {
   const descriptors = buildTmdbLinkDescriptors(result, {
@@ -2009,6 +1870,7 @@ export function renderTmdbWatchCompanionLinks(
     enabledSites: options.enabledSites,
     currentId: options.currentId,
     showMissingLinks: options.showMissingLinks,
+    language: options.language,
   });
 
   requestAnimationFrame(() => {
@@ -2054,6 +1916,7 @@ export function renderOkkoWatchCompanionLinks(
     enabledSites: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): void {
   const descriptors = buildOkkoLinkDescriptors(result, {
@@ -2062,6 +1925,7 @@ export function renderOkkoWatchCompanionLinks(
     enabledSites: options.enabledSites,
     currentId: options.currentId,
     showMissingLinks: options.showMissingLinks,
+    language: options.language,
   });
 
   requestAnimationFrame(() => {
@@ -2108,6 +1972,7 @@ export function renderPlexWatchCompanionLinks(
     currentId?: string;
     parentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): void {
   const descriptors = buildPlexLinkDescriptors(result, {
@@ -2117,6 +1982,7 @@ export function renderPlexWatchCompanionLinks(
     currentId: options.currentId,
     parentId: options.parentId,
     showMissingLinks: options.showMissingLinks,
+    language: options.language,
   });
 
   requestAnimationFrame(() => {
@@ -2163,6 +2029,7 @@ export function renderTraktWatchCompanionLinks(
     currentId?: string;
     currentMovieId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): void {
   const descriptors = buildTraktLinkDescriptors(result, {
@@ -2172,6 +2039,7 @@ export function renderTraktWatchCompanionLinks(
     currentId: options.currentId,
     currentMovieId: options.currentMovieId,
     showMissingLinks: options.showMissingLinks,
+    language: options.language,
   });
 
   requestAnimationFrame(() => {
@@ -2220,6 +2088,7 @@ export function renderLetterboxdWatchCompanionLinks(
     enabledSites: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): void {
   const descriptors = buildLetterboxdLinkDescriptors(result, {
@@ -2228,6 +2097,7 @@ export function renderLetterboxdWatchCompanionLinks(
     enabledSites: options.enabledSites,
     currentId: options.currentId,
     showMissingLinks: options.showMissingLinks,
+    language: options.language,
   });
 
   requestAnimationFrame(() => {
@@ -2298,6 +2168,7 @@ export function renderRottenTomatoesWatchCompanionLinks(
     enabledSites: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): void {
   const descriptors = buildRottenTomatoesLinkDescriptors(result, {
@@ -2306,6 +2177,7 @@ export function renderRottenTomatoesWatchCompanionLinks(
     enabledSites: options.enabledSites,
     currentId: options.currentId,
     showMissingLinks: options.showMissingLinks,
+    language: options.language,
   });
 
   requestAnimationFrame(() => {
@@ -2372,6 +2244,7 @@ export function renderMetacriticWatchCompanionLinks(
     enabledSites: readonly SiteId[];
     currentId?: string;
     showMissingLinks?: boolean;
+    language?: Language;
   },
 ): void {
   const descriptors = buildMetacriticLinkDescriptors(result, {
@@ -2380,6 +2253,7 @@ export function renderMetacriticWatchCompanionLinks(
     enabledSites: options.enabledSites,
     currentId: options.currentId,
     showMissingLinks: options.showMissingLinks,
+    language: options.language,
   });
 
   requestAnimationFrame(() => {

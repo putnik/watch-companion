@@ -569,7 +569,7 @@ test('buildLetterboxdLinkDescriptors and renderLetterboxdWatchCompanionLinks han
       kind: 'letterboxd',
       href: 'https://letterboxd.com/film/dune-part-three/',
       title: 'Letterboxd',
-      ariaLabel: 'Открыть на Letterboxd',
+      ariaLabel: 'Open on Letterboxd',
       isMissing: false,
     },
   ]);

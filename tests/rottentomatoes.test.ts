@@ -416,7 +416,7 @@ test('buildRottenTomatoesLinkDescriptors and renderRottenTomatoesWatchCompanionL
       kind: 'rottentomatoes',
       href: 'https://www.rottentomatoes.com/m/dune_part_three',
       title: 'Rotten Tomatoes',
-      ariaLabel: 'Открыть на Rotten Tomatoes',
+      ariaLabel: 'Open on Rotten Tomatoes',
       isMissing: false,
     },
   ]);

@@ -3,6 +3,18 @@ import {
   clearWatchHistory,
   getWatchHistory,
 } from '../shared/history.ts';
+import {
+  applyTranslations,
+  detectBrowserLanguage,
+  normalizeLanguage,
+  t,
+  type Language,
+} from '../shared/i18n.ts';
+import {
+  LANGUAGE_STORAGE_KEY,
+  getLanguage,
+  getSiteLabel,
+} from '../shared/settings.ts';
 import type {
   WatchHistoryEntry,
   WatchHistoryTrackerEntry,
@@ -16,6 +28,9 @@ const historyEmptyEl = document.getElementById('history-empty') as HTMLParagraph
 const historyListEl = document.getElementById('history-list') as HTMLOListElement | null;
 const refreshBtn = document.getElementById('refresh-page') as HTMLButtonElement | null;
 const statusEl = document.getElementById('status') as HTMLParagraphElement | null;
+
+let currentLanguage: Language = detectBrowserLanguage();
+let cachedHistory: WatchHistoryEntry[] = [];
 
 function setStatus(text: string): void {
   if (statusEl) {
@@ -33,48 +48,62 @@ function isSafeHttpUrl(rawUrl: string | undefined): rawUrl is string {
   }
 }
 
-function formatHistoryTimestamp(timestamp: number): string {
+function formatHistoryTimestamp(timestamp: number, lang: Language): string {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return '';
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}, ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  if (lang === 'ru') {
+    return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}, ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
 }
 
-function formatHistoryTrackerStatus(item: WatchHistoryTrackerEntry): {
+function formatHistoryTrackerStatus(
+  item: WatchHistoryTrackerEntry,
+  lang: Language,
+): {
   text: string;
   dotClass: string;
 } {
+  const tracker = getSiteLabel(item.tracker, lang) || item.trackerLabel;
   const epSuffix = item.episodeLabel ? ` (${item.episodeLabel})` : '';
   switch (item.status) {
     case 'marked':
       return {
-        text: `${item.trackerLabel} — отмечена${epSuffix}`,
+        text: t('popup.history.status.marked', lang, { tracker, epSuffix }),
         dotClass: 'popup__history-dot--marked',
       };
     case 'already_watched':
       return {
-        text: `${item.trackerLabel} — уже просмотрена${epSuffix}`,
+        text: t('popup.history.status.alreadyWatched', lang, { tracker, epSuffix }),
         dotClass: 'popup__history-dot--already',
       };
     case 'auth_required':
       return {
-        text: `${item.trackerLabel} — требуется вход`,
+        text: t('popup.history.status.authRequired', lang, { tracker }),
         dotClass: 'popup__history-dot--warning',
       };
     case 'not_matched':
       return {
-        text: `${item.trackerLabel} — серия не найдена`,
+        text: t('popup.history.status.notMatched', lang, { tracker }),
         dotClass: 'popup__history-dot--info',
       };
     default:
       return {
-        text: `${item.trackerLabel} — ошибка`,
+        text: t('popup.history.status.error', lang, { tracker }),
         dotClass: 'popup__history-dot--warning',
       };
   }
 }
 
 function renderWatchHistory(entries: readonly WatchHistoryEntry[]): void {
+  cachedHistory = [...entries];
   if (historyCountEl) {
     historyCountEl.textContent = String(entries.length);
   }
@@ -92,6 +121,7 @@ function renderWatchHistory(entries: readonly WatchHistoryEntry[]): void {
   const fragment = document.createDocumentFragment();
 
   for (const entry of entries) {
+    const cinemaLabel = getSiteLabel(entry.cinema, currentLanguage) || entry.cinemaLabel;
     const item = document.createElement('li');
     item.className = 'popup__history-item';
 
@@ -103,7 +133,7 @@ function renderWatchHistory(entries: readonly WatchHistoryEntry[]): void {
       mainEl.href = entry.url;
       mainEl.target = '_blank';
       mainEl.rel = 'noopener noreferrer';
-      mainEl.title = `Открыть на ${entry.cinemaLabel}`;
+      mainEl.title = t('popup.history.openOn', currentLanguage, { site: cinemaLabel });
     }
 
     const metaRow = document.createElement('div');
@@ -111,11 +141,11 @@ function renderWatchHistory(entries: readonly WatchHistoryEntry[]): void {
 
     const cinemaSpan = document.createElement('span');
     cinemaSpan.className = 'popup__history-cinema';
-    cinemaSpan.textContent = entry.cinemaLabel;
+    cinemaSpan.textContent = cinemaLabel;
 
     const timeSpan = document.createElement('span');
     timeSpan.className = 'popup__history-time';
-    timeSpan.textContent = formatHistoryTimestamp(entry.watchedAt);
+    timeSpan.textContent = formatHistoryTimestamp(entry.watchedAt, currentLanguage);
 
     metaRow.appendChild(cinemaSpan);
     metaRow.appendChild(timeSpan);
@@ -143,14 +173,16 @@ function renderWatchHistory(entries: readonly WatchHistoryEntry[]): void {
     if (entry.trackers.length === 0) {
       const noTrackerLi = document.createElement('li');
       noTrackerLi.className = 'popup__history-no-trackers';
-      noTrackerLi.textContent = 'Трекеры не привязаны';
+      noTrackerLi.textContent = t('popup.history.noTrackers', currentLanguage);
       trackersList.appendChild(noTrackerLi);
     } else {
       for (const trackerEntry of entry.trackers) {
+        const trackerLabel =
+          getSiteLabel(trackerEntry.tracker, currentLanguage) || trackerEntry.trackerLabel;
         const trackerLi = document.createElement('li');
         trackerLi.className = 'popup__history-tracker';
 
-        const { text, dotClass } = formatHistoryTrackerStatus(trackerEntry);
+        const { text, dotClass } = formatHistoryTrackerStatus(trackerEntry, currentLanguage);
 
         const dot = document.createElement('span');
         dot.className = `popup__history-dot ${dotClass}`;
@@ -165,8 +197,8 @@ function renderWatchHistory(entries: readonly WatchHistoryEntry[]): void {
           link.rel = 'noopener noreferrer';
           link.textContent = text;
           link.title = trackerEntry.episodeTitle
-            ? `${trackerEntry.trackerLabel}: ${trackerEntry.episodeTitle}`
-            : `Открыть на ${trackerEntry.trackerLabel}`;
+            ? `${trackerLabel}: ${trackerEntry.episodeTitle}`
+            : t('popup.history.openOn', currentLanguage, { site: trackerLabel });
           trackerLi.appendChild(link);
         } else {
           const span = document.createElement('span');
@@ -186,6 +218,20 @@ function renderWatchHistory(entries: readonly WatchHistoryEntry[]): void {
   historyListEl.appendChild(fragment);
 }
 
+function applyLanguage(lang: Language): void {
+  currentLanguage = lang;
+  applyTranslations(document, lang);
+  renderWatchHistory(cachedHistory);
+}
+
+async function loadLanguage(): Promise<void> {
+  try {
+    applyLanguage(await getLanguage());
+  } catch {
+    applyLanguage(detectBrowserLanguage());
+  }
+}
+
 async function loadWatchHistory(): Promise<void> {
   try {
     const entries = await getWatchHistory();
@@ -201,9 +247,9 @@ async function handleClearHistory(): Promise<void> {
   try {
     const removed = await clearWatchHistory();
     renderWatchHistory([]);
-    setStatus(`История очищена (удалено записей: ${removed})`);
+    setStatus(t('popup.history.cleared', currentLanguage, { count: removed }));
   } catch {
-    setStatus('Не удалось очистить историю');
+    setStatus(t('popup.history.clearFailed', currentLanguage));
   } finally {
     clearHistoryBtn.disabled = false;
   }
@@ -213,19 +259,17 @@ async function handleRefreshPage(): Promise<void> {
   if (!refreshBtn) return;
   refreshBtn.disabled = true;
   refreshBtn.setAttribute('aria-busy', 'true');
-  setStatus('Запрос данных из Викиданных…');
+  setStatus(t('popup.refresh.fetching', currentLanguage));
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id) {
-      setStatus('Активная вкладка не найдена');
+      setStatus(t('popup.refresh.noActiveTab', currentLanguage));
       return;
     }
     await chrome.tabs.sendMessage(tab.id, { type: 'REFRESH_PAGE' });
-    setStatus('Страница обновлена');
+    setStatus(t('popup.refresh.done', currentLanguage));
   } catch {
-    setStatus(
-      'Откройте поддерживаемую страницу на MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиске, TMDB, Trakt.tv, Letterboxd, Rotten Tomatoes или Metacritic',
-    );
+    setStatus(t('popup.refresh.unsupportedPage', currentLanguage));
   } finally {
     refreshBtn.disabled = false;
     refreshBtn.removeAttribute('aria-busy');
@@ -237,7 +281,7 @@ async function handleOpenSettings(): Promise<void> {
     await chrome.runtime.openOptionsPage();
     window.close();
   } catch {
-    setStatus('Не удалось открыть настройки');
+    setStatus(t('popup.openSettingsFailed', currentLanguage));
   }
 }
 
@@ -255,9 +299,18 @@ refreshBtn?.addEventListener('click', () => {
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== 'local') return;
+  if (changes[LANGUAGE_STORAGE_KEY]) {
+    const nextVal = changes[LANGUAGE_STORAGE_KEY].newValue;
+    applyLanguage(
+      typeof nextVal === 'string' ? normalizeLanguage(nextVal) : detectBrowserLanguage(),
+    );
+  }
   if (changes[WATCH_HISTORY_STORAGE_KEY]) {
     void loadWatchHistory();
   }
 });
 
-void loadWatchHistory();
+void (async () => {
+  await loadLanguage();
+  await loadWatchHistory();
+})();
