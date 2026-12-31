@@ -529,6 +529,45 @@ export function createMetacriticIcon(): SVGSVGElement {
 }
 
 /**
+ * Official TV Guide red rounded-square emblem (from Fandom/TV Guide network-link SVG).
+ */
+export function createTvGuideIcon(): SVGSVGElement {
+  const svg = createSvgElement('svg', {
+    viewBox: '0 0 60 60',
+    width: '20',
+    height: '20',
+    'aria-hidden': 'true',
+    class: 'watchcompanion-provider__icon watchcompanion-provider__icon--tvguide',
+  });
+
+  const group = createSvgElement('g', { fill: 'none', 'fill-rule': 'evenodd' });
+
+  group.appendChild(
+    createSvgElement('path', {
+      fill: '#ffffff',
+      d: 'M2 4h55v50H2z',
+    }),
+  );
+
+  group.appendChild(
+    createSvgElement('path', {
+      fill: '#ec1c24',
+      d: 'M44.164 33.581h-9.048l-8.13-22.103v4.568h-6.341v17.535h-7.196V16.046H7.073V9.761h27.438l5.13 16.035L44.77 9.76h8.157zm8.763 7.916H47.73v2.222h5.088v1.968H47.73v2.379h5.198v1.969h-7.435V39.528h7.435zm-14.425 8.538h-4.143V39.528h4.143c3.292 0 5.576 2.095 5.576 5.261s-2.284 5.246-5.576 5.246m-8.333 0h2.237V39.528h-2.237zm-1.951-4.206c0 2.615-1.544 4.395-4.741 4.395-3.198 0-4.742-1.796-4.742-4.38v-6.316h2.269v6.238c0 1.465.85 2.473 2.473 2.473s2.457-1.008 2.457-2.473v-6.238h2.284zm-11.08 2.426c-1.07 1.197-2.567 1.985-4.473 1.985-3.072 0-5.592-2.143-5.592-5.45 0-3.324 2.52-5.435 5.592-5.435 2.19 0 3.56 1.103 4.348 2.347l-1.86 1.008a2.98 2.98 0 0 0-2.488-1.37c-1.906 0-3.292 1.465-3.292 3.45 0 1.984 1.386 3.45 3.292 3.45.93 0 1.811-.41 2.237-.804v-1.26h-2.773v-1.953h5.01zM54 0H6C2.692 0 0 2.69 0 6v48c0 3.309 2.692 6 6 6h48c3.308 0 6-2.691 6-6V6c0-3.309-2.692-6-6-6',
+    }),
+  );
+
+  group.appendChild(
+    createSvgElement('path', {
+      fill: '#ec1c24',
+      d: 'M38.502 41.497h-1.906v6.569h1.906c2.079 0 3.292-1.497 3.292-3.277 0-1.858-1.134-3.292-3.292-3.292',
+    }),
+  );
+
+  svg.appendChild(group);
+  return svg;
+}
+
+/**
  * MyAnimeList signature royal-blue badge with bold white "MAL" wordmark.
  */
 export function createMalIcon(): SVGSVGElement {
@@ -595,6 +634,8 @@ export function createSiteIcon(siteId: SiteId): SVGSVGElement {
       return createRottenTomatoesIcon();
     case 'metacritic':
       return createMetacriticIcon();
+    case 'tvguide':
+      return createTvGuideIcon();
     case 'mal':
       return createMalIcon();
   }

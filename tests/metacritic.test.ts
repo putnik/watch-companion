@@ -284,7 +284,11 @@ test('Metacritic hostnames, movie/tv paths, title cleaning, TV Guide ID parsing,
     extractTvGuideShowIdFromHref('https://www.tvguide.com/tvshows/harry-potter/1060525200/'),
     '1060525200',
   );
-  assert.equal(extractTvGuideShowIdFromHref('https://www.tvguide.com/tvshows/wd/911601'), '911601');
+  assert.equal(
+    extractTvGuideShowIdFromHref('https://www.tvguide.com/tvshows/wd/1000000911'),
+    '1000000911',
+  );
+  assert.equal(extractTvGuideShowIdFromHref('https://www.tvguide.com/tvshows/wd/911601'), null);
   assert.equal(extractTvGuideShowIdFromHref('https://www.tvguide.com/'), null);
 
   assert.equal(

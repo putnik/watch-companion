@@ -28,6 +28,7 @@ import {
   buildRottenTomatoesSearchUrl,
   buildTmdbSearchUrl,
   buildTraktSearchUrl,
+  buildTvGuideSearchUrl,
   buildWikidataSearchUrl,
 } from '../shared/urls.ts';
 import type { CrunchyrollInjectionTarget } from './crunchyroll.ts';
@@ -47,6 +48,7 @@ import {
   isTraktDarkSurface,
   type TraktInjectionTarget,
 } from './trakt.ts';
+import type { TvGuideInjectionTarget } from './tvguide.ts';
 import {
   findNativeTabPanels,
   findNextNativeElementSibling,
@@ -66,6 +68,7 @@ import {
   createRottenTomatoesIcon,
   createTmdbIcon,
   createTraktIcon,
+  createTvGuideIcon,
   createWikidataIcon,
 } from './icons.ts';
 import { applyShadowLinksStyles } from './shadow-styles.ts';
@@ -314,6 +317,19 @@ function buildDescriptorForSite(
           );
         }
 
+        if (host === 'tvguide') {
+          const isLinked =
+            result.matchedBy === 'tvGuide' ||
+            Boolean(currentId && result.tvGuideId === currentId);
+          return buildWikidataLinkedDescriptor(
+            result,
+            isLinked,
+            'TV Guide (P3804)',
+            'TV Guide (P3804)',
+            language,
+          );
+        }
+
         const isLinked =
           result.matchedBy === 'crunchyroll' ||
           Boolean(currentId && result.crunchyrollId?.toUpperCase() === currentId.toUpperCase());
@@ -454,6 +470,14 @@ function buildDescriptorForSite(
         'metacritic',
         result.metacriticUrl,
         buildMetacriticSearchUrl(searchTitle),
+        { searchTitle, showMissingLinks, language },
+      );
+
+    case 'tvguide':
+      return buildStandardSiteDescriptor(
+        'tvguide',
+        result.tvGuideUrl,
+        buildTvGuideSearchUrl(searchTitle),
         { searchTitle, showMissingLinks, language },
       );
 
@@ -871,6 +895,39 @@ export function buildMetacriticLinkDescriptors(
   return links;
 }
 
+export function buildTvGuideLinkDescriptors(
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    enabledSites?: readonly SiteId[];
+    currentId?: string;
+    showMissingLinks?: boolean;
+    language?: Language;
+  },
+): LinkDescriptor[] {
+  const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'tvguide');
+  const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const language = options.language ?? DEFAULT_LANGUAGE;
+  const links: LinkDescriptor[] = [];
+
+  for (const site of sites) {
+    const descriptor = buildDescriptorForSite(site, result, {
+      host: 'tvguide',
+      isAnime: Boolean(options.isAnime),
+      searchTitle: options.searchTitle,
+      currentId: options.currentId,
+      showMissingLinks,
+      language,
+    });
+    if (descriptor) {
+      links.push(descriptor);
+    }
+  }
+
+  return links;
+}
+
 function createIconForKind(kind: LinkDescriptor['kind']): SVGSVGElement {
   switch (kind) {
     case 'wikidata':
@@ -899,6 +956,8 @@ function createIconForKind(kind: LinkDescriptor['kind']): SVGSVGElement {
       return createRottenTomatoesIcon();
     case 'metacritic':
       return createMetacriticIcon();
+    case 'tvguide':
+      return createTvGuideIcon();
     case 'mal':
       return createMalIcon();
   }
@@ -1280,6 +1339,13 @@ export function hasRenderedRottenTomatoesSignature(
 
 export function hasRenderedMetacriticSignature(
   target: MetacriticInjectionTarget,
+  signature: string,
+): boolean {
+  return hasRenderedImdbSignature(target, signature);
+}
+
+export function hasRenderedTvGuideSignature(
+  target: TvGuideInjectionTarget,
   signature: string,
 ): boolean {
   return hasRenderedImdbSignature(target, signature);
@@ -2274,6 +2340,61 @@ export function renderMetacriticWatchCompanionLinks(
     const linksInner = mountLinksInShadowRoot(wrapper, {
       innerClassName: linksClassName,
       providerClassName: 'watchcompanion-mc-provider',
+      descriptors,
+      signature: options.signature,
+    });
+
+    if (target.placement === 'append') {
+      target.element.appendChild(wrapper);
+    } else if (target.placement === 'before') {
+      target.element.insertAdjacentElement('beforebegin', wrapper);
+    } else {
+      target.element.insertAdjacentElement('afterend', wrapper);
+    }
+    scheduleHiddenLinksFallbackCheck(linksInner);
+  });
+}
+
+export function renderTvGuideWatchCompanionLinks(
+  target: TvGuideInjectionTarget,
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    signature: string;
+    enabledSites: readonly SiteId[];
+    currentId?: string;
+    showMissingLinks?: boolean;
+    language?: Language;
+  },
+): void {
+  const descriptors = buildTvGuideLinkDescriptors(result, {
+    isAnime: options.isAnime,
+    searchTitle: options.searchTitle,
+    enabledSites: options.enabledSites,
+    currentId: options.currentId,
+    showMissingLinks: options.showMissingLinks,
+    language: options.language,
+  });
+
+  requestAnimationFrame(() => {
+    if (!target.element.isConnected) return;
+
+    clearWatchCompanionLinks(document);
+
+    if (descriptors.length === 0) {
+      return;
+    }
+
+    const wrapper = document.createElement('div');
+    const linksClassName = `watchcompanion-tvg-links watchcompanion-tvg-links--${target.variant}`;
+    wrapper.className = linksClassName;
+    wrapper.dataset.watchcompanion = 'container';
+    wrapper.dataset.watchcompanionSignature = options.signature;
+
+    const linksInner = mountLinksInShadowRoot(wrapper, {
+      innerClassName: linksClassName,
+      providerClassName: 'watchcompanion-tvg-provider',
       descriptors,
       signature: options.signature,
     });

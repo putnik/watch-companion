@@ -77,6 +77,8 @@ export interface WikidataLookupResult {
   rottenTomatoesUrl: string | null;
   metacriticId: string | null;
   metacriticUrl: string | null;
+  tvGuideId: string | null;
+  tvGuideUrl: string | null;
   malId: string | null;
   malUrl: string | null;
   matchedBy: MatchSource | null;

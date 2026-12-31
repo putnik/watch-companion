@@ -103,7 +103,7 @@ export const ruMessages: Messages = {
   'popup.refresh.noActiveTab': 'Активная вкладка не найдена',
   'popup.refresh.done': 'Страница обновлена',
   'popup.refresh.unsupportedPage':
-    'Откройте поддерживаемую страницу на MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиске, TMDB, Trakt.tv, Letterboxd, Rotten Tomatoes или Metacritic',
+    'Откройте поддерживаемую страницу на MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиске, TMDB, Trakt.tv, Letterboxd, Rotten Tomatoes, Metacritic или TV Guide',
   'popup.openSettingsFailed': 'Не удалось открыть настройки',
 
   // Countries
@@ -129,6 +129,7 @@ export const ruMessages: Messages = {
   'site.letterboxd.name': 'Letterboxd',
   'site.rottentomatoes.name': 'Rotten Tomatoes',
   'site.metacritic.name': 'Metacritic',
+  'site.tvguide.name': 'TV Guide',
   'site.mal.name': 'MyAnimeList',
 
   // Injected UI & link tooltips

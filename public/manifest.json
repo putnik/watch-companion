@@ -96,7 +96,9 @@
         "https://rottentomatoes.com/*",
         "https://www.rottentomatoes.com/*",
         "https://metacritic.com/*",
-        "https://www.metacritic.com/*"
+        "https://www.metacritic.com/*",
+        "https://tvguide.com/*",
+        "https://www.tvguide.com/*"
       ],
       "js": ["content.js"],
       "css": ["content.css"],

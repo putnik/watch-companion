@@ -27,6 +27,7 @@ export type SiteId =
   | 'letterboxd'
   | 'rottentomatoes'
   | 'metacritic'
+  | 'tvguide'
   | 'mal';
 
 export type HostSiteId =
@@ -41,7 +42,8 @@ export type HostSiteId =
   | 'trakt'
   | 'letterboxd'
   | 'rottentomatoes'
-  | 'metacritic';
+  | 'metacritic'
+  | 'tvguide';
 
 export interface SiteOption {
   id: SiteId;
@@ -86,6 +88,7 @@ export const SUPPORTED_SITES: readonly SiteOption[] = [
   { id: 'letterboxd', label: 'Letterboxd', roles: ['database'], country: 'global' },
   { id: 'rottentomatoes', label: 'Rotten Tomatoes', roles: ['database'], country: 'global' },
   { id: 'metacritic', label: 'Metacritic', roles: ['database'], country: 'global' },
+  { id: 'tvguide', label: 'TV Guide', roles: ['database'], country: 'global' },
   { id: 'mal', label: 'MyAnimeList', roles: ['tracker'], country: 'global' },
 ] as const;
 
@@ -147,6 +150,7 @@ const SITE_NAME_KEY_BY_ID: Readonly<Record<SiteId, MessageKey>> = {
   letterboxd: 'site.letterboxd.name',
   rottentomatoes: 'site.rottentomatoes.name',
   metacritic: 'site.metacritic.name',
+  tvguide: 'site.tvguide.name',
   mal: 'site.mal.name',
 };
 

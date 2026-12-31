@@ -202,7 +202,8 @@ export const SHADOW_LINKS_CSS = `
 .watchcompanion-trakt-links,
 .watchcompanion-lb-links,
 .watchcompanion-rt-links,
-.watchcompanion-mc-links {
+.watchcompanion-mc-links,
+.watchcompanion-tvg-links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1037,6 +1038,66 @@ export const SHADOW_LINKS_CSS = `
 }
 
 .watchcompanion-mc-provider.watchcompanion-provider--missing:hover .watchcompanion-provider__icon {
+  filter: grayscale(1);
+  opacity: 0.85;
+}
+
+.watchcompanion-tvg-provider {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #d4d4d8;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.watchcompanion-tvg-provider:hover {
+  background: #f5f5f5;
+  border-color: var(--color-primary, #e11d48);
+  opacity: 1;
+  transform: none;
+}
+
+.watchcompanion-tvg-provider:active {
+  background: #ececec;
+  border-color: var(--color-primary, #e11d48);
+  transform: none;
+}
+
+.watchcompanion-tvg-provider:focus-visible {
+  outline: 2px solid var(--color-primary, #e11d48);
+  outline-offset: 2px;
+}
+
+.watchcompanion-tvg-provider .watchcompanion-provider__icon--tmdb {
+  filter: brightness(0.86) saturate(1.15);
+}
+
+.watchcompanion-tvg-provider.watchcompanion-provider--missing {
+  background: #fafafa;
+  border-color: #e4e4e7;
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-tvg-provider.watchcompanion-provider--missing .watchcompanion-provider__icon {
+  filter: grayscale(1);
+  opacity: 0.45;
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+.watchcompanion-tvg-provider.watchcompanion-provider--missing:hover {
+  background: #f5f5f5;
+  border-color: var(--color-primary, #e11d48);
+  filter: none;
+  opacity: 1;
+  transform: none;
+}
+
+.watchcompanion-tvg-provider.watchcompanion-provider--missing:hover .watchcompanion-provider__icon {
   filter: grayscale(1);
   opacity: 0.85;
 }

@@ -101,7 +101,7 @@ export function extractMetacriticSearchTitle(doc: Document, slug?: string): stri
 }
 
 export function extractTvGuideShowIdFromHref(href: string): string | null {
-  const match = href.match(/tvguide\.com\/tvshows\/(?:[^/?#]+\/)?(\d+)(?:\/|$|[?#])/i);
+  const match = href.match(/tvguide\.com\/tvshows\/[^/?#]+\/(\d{10})(?:\/|$|[?#])/i);
   return match?.[1] ?? null;
 }
 

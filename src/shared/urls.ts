@@ -224,6 +224,27 @@ export function buildMetacriticSearchUrl(query: string): string {
   return `https://www.metacritic.com/search/${encodeURIComponent(trimmed)}/`;
 }
 
+export function isValidTvGuideId(tvGuideId: string): boolean {
+  return /^\d{10}$/.test(tvGuideId.trim());
+}
+
+export function buildTvGuideUrl(tvGuideId: string): string | null {
+  const trimmed = tvGuideId.trim();
+  if (!isValidTvGuideId(trimmed)) {
+    return null;
+  }
+  return `https://www.tvguide.com/tvshows/wd/${encodeURIComponent(trimmed)}/`;
+}
+
+export function buildTvGuideSearchUrl(query: string): string {
+  const url = new URL('https://www.tvguide.com/search/');
+  const trimmed = query.trim();
+  if (trimmed) {
+    url.searchParams.set('q', trimmed);
+  }
+  return url.toString();
+}
+
 export function buildMalUrl(malId: string): string {
   return `https://myanimelist.net/anime/${encodeURIComponent(malId)}`;
 }

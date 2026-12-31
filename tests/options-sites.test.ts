@@ -60,6 +60,7 @@ test('all supported sites define country metadata with global and Russia categor
     'letterboxd',
     'rottentomatoes',
     'metacritic',
+    'tvguide',
     'mal',
   ] as const) {
     assert.equal(getSiteOption(id).country, 'global');
@@ -85,6 +86,7 @@ test('splitSitesBySelection and filterSiteIds separate selected/unselected and f
     'letterboxd',
     'rottentomatoes',
     'metacritic',
+    'tvguide',
     'mal',
   ]);
 
@@ -96,6 +98,7 @@ test('splitSitesBySelection and filterSiteIds separate selected/unselected and f
     'letterboxd',
     'rottentomatoes',
     'metacritic',
+    'tvguide',
   ]);
   assert.deepEqual(filterSiteIds(unselected, { role: 'tracker' }), ['trakt', 'mal']);
   assert.deepEqual(filterSiteIds(unselected, { role: 'cinema' }), []);
@@ -108,6 +111,7 @@ test('splitSitesBySelection and filterSiteIds separate selected/unselected and f
     'letterboxd',
     'rottentomatoes',
     'metacritic',
+    'tvguide',
     'mal',
   ]);
   assert.deepEqual(filterSiteIds(unselected, { role: 'database', country: 'global' }), [
@@ -116,6 +120,7 @@ test('splitSitesBySelection and filterSiteIds separate selected/unselected and f
     'letterboxd',
     'rottentomatoes',
     'metacritic',
+    'tvguide',
   ]);
   assert.deepEqual(filterSiteIds(unselected, { role: 'tracker', country: 'RU' }), []);
 });

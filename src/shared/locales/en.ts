@@ -99,7 +99,7 @@ export const enMessages = {
   'popup.refresh.noActiveTab': 'Active tab not found',
   'popup.refresh.done': 'Page refreshed',
   'popup.refresh.unsupportedPage':
-    'Open a supported page on MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Kinopoisk, TMDB, Trakt.tv, Letterboxd, Rotten Tomatoes, or Metacritic',
+    'Open a supported page on MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Kinopoisk, TMDB, Trakt.tv, Letterboxd, Rotten Tomatoes, Metacritic, or TV Guide',
   'popup.openSettingsFailed': 'Failed to open settings',
 
   // Countries
@@ -125,6 +125,7 @@ export const enMessages = {
   'site.letterboxd.name': 'Letterboxd',
   'site.rottentomatoes.name': 'Rotten Tomatoes',
   'site.metacritic.name': 'Metacritic',
+  'site.tvguide.name': 'TV Guide',
   'site.mal.name': 'MyAnimeList',
 
   // Injected UI & link tooltips

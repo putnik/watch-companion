@@ -116,6 +116,12 @@ import {
   recordTraktBridgeMetadata,
   type TraktBridgeMetadataItem,
 } from './trakt.ts';
+import {
+  extractTvGuidePageContext,
+  findTvGuideInjectionTarget,
+  isTvGuideHostname,
+  parseTvGuidePath,
+} from './tvguide.ts';
 import { showTrackSyncToast } from './toast.ts';
 import {
   clearWatchCompanionLinks,
@@ -131,6 +137,7 @@ import {
   hasRenderedSignature,
   hasRenderedTmdbSignature,
   hasRenderedTraktSignature,
+  hasRenderedTvGuideSignature,
   renderCrunchyrollWatchCompanionLinks,
   renderDisneyPlusWatchCompanionLinks,
   renderImdbWatchCompanionLinks,
@@ -142,6 +149,7 @@ import {
   renderRottenTomatoesWatchCompanionLinks,
   renderTmdbWatchCompanionLinks,
   renderTraktWatchCompanionLinks,
+  renderTvGuideWatchCompanionLinks,
   renderWatchCompanionLinks,
   wasRemovedByWatchCompanion,
 } from './ui.ts';
@@ -1394,6 +1402,98 @@ async function processMetacriticPage(pathname: string, forceRefresh: boolean): P
   });
 }
 
+async function processTvGuidePage(pathname: string, forceRefresh: boolean): Promise<void> {
+  if (!parseTvGuidePath(pathname)) {
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const [enabledSites, showMissingLinks, language] = await Promise.all([
+    ensureEnabledSites(),
+    ensureShowMissingLinks(),
+    ensureLanguage(),
+  ]);
+  if (
+    !enabledSites ||
+    showMissingLinks === null ||
+    !language ||
+    isDisposed ||
+    window.location.pathname !== pathname
+  ) {
+    return;
+  }
+
+  const hostSites = getSitesForHost(enabledSites, 'tvguide');
+  if (hostSites.length === 0) {
+    requestSeq++;
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const context = extractTvGuidePageContext(document, pathname, enabledSites);
+  if (!context) {
+    return;
+  }
+
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks, language);
+
+  if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
+    if (!hasRenderedTvGuideSignature(context.target, renderSignature)) {
+      renderTvGuideWatchCompanionLinks(context.target, lastResultForSignature, {
+        isAnime: context.isAnime,
+        searchTitle: context.searchTitle,
+        signature: renderSignature,
+        enabledSites,
+        currentId: context.tvGuideId,
+        showMissingLinks,
+        language,
+      });
+    }
+    return;
+  }
+
+  const token = ++requestSeq;
+  lastProcessedSignature = context.signature;
+  lastResultForSignature = null;
+
+  const response = await requestLookup(context.ids, forceRefresh);
+
+  if (token !== requestSeq) {
+    return;
+  }
+
+  if (!response || !response.ok) {
+    lastProcessedSignature = null;
+    return;
+  }
+
+  if (window.location.pathname !== pathname) {
+    return;
+  }
+
+  const activeTarget =
+    findTvGuideInjectionTarget(document) ??
+    (context.target.element.isConnected ? context.target : null);
+  if (!activeTarget) {
+    return;
+  }
+
+  lastResultForSignature = response.data;
+  renderTvGuideWatchCompanionLinks(activeTarget, response.data, {
+    isAnime: context.isAnime,
+    searchTitle: context.searchTitle,
+    signature: renderSignature,
+    enabledSites,
+    currentId: context.tvGuideId,
+    showMissingLinks,
+    language,
+  });
+}
+
 async function processOkkoPage(pathname: string, forceRefresh: boolean): Promise<void> {
   const parsedPath = parseOkkoPath(pathname);
   if (!parsedPath) {
@@ -1655,6 +1755,8 @@ async function processCurrentPage(forceRefresh = false): Promise<void> {
     await processRottenTomatoesPage(pathname, forceRefresh);
   } else if (isMetacriticHostname(window.location.hostname)) {
     await processMetacriticPage(pathname, forceRefresh);
+  } else if (isTvGuideHostname(window.location.hostname)) {
+    await processTvGuidePage(pathname, forceRefresh);
   } else {
     await processMyShowsPage(pathname, forceRefresh);
   }

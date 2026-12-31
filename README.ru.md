@@ -21,6 +21,7 @@
 | [Letterboxd](https://letterboxd.com/) | База данных | [P6127](https://www.wikidata.org/wiki/Property:P6127) | Да (фильмы) | Да | Нет | Нет |
 | [Rotten Tomatoes](https://www.rottentomatoes.com/) | База данных | [P1258](https://www.wikidata.org/wiki/Property:P1258) | Да (фильмы, сериалы) | Да | Нет | Нет |
 | [Metacritic](https://www.metacritic.com/) | База данных | [P1712](https://www.wikidata.org/wiki/Property:P1712) | Да (фильмы, сериалы) | Да | Нет | Нет |
+| [TV Guide](https://www.tvguide.com/) | База данных | [P3804](https://www.wikidata.org/wiki/Property:P3804) | Да (сериалы) | Да | Нет | Нет |
 | [MyAnimeList](https://myanimelist.net/) | Трекер | [P4086](https://www.wikidata.org/wiki/Property:P4086) | Нет | Да¹ | Нет | Нет |
 
 > ¹ По умолчанию отображаются только найденные ссылки. При желании в настройках расширения можно включить показ серых ссылок на поиск для ненайденных сервисов (при этом поиск по Crunchyroll и MyAnimeList показывается только для аниме, а на страницах онлайн-кинотеатров ссылки-заглушки на другие кинотеатры не отображаются).
