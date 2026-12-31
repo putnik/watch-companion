@@ -3,7 +3,7 @@ import {
   isSiteSupportedForEntityKind,
   type SiteId,
 } from '../shared/settings.ts';
-import type { EntityKind, ExternalIds } from '../shared/types.ts';
+import type { EntityKind, EpisodePosition, ExternalIds } from '../shared/types.ts';
 
 export type TvmazePageKind = 'show' | 'season' | 'episode';
 
@@ -25,6 +25,9 @@ export interface TvmazePageContext {
   entityKind: EntityKind;
   tvmazeId: string;
   slug: string;
+  parentShowId?: string;
+  seasonNumber?: number;
+  episodePosition?: EpisodePosition;
   ids: ExternalIds;
   searchTitle: string;
   isAnime: boolean;
@@ -91,6 +94,96 @@ function extractShowTitleFromBreadcrumbs(doc: Document): string {
     }
   }
   return '';
+}
+
+export function extractTvmazeParentShowId(doc: Document): string | null {
+  const links = doc.querySelectorAll('nav.tvm-breadcrumb-nav a[href]');
+  for (const link of Array.from(links)) {
+    const href = link.getAttribute('href') ?? '';
+    const match = href.match(/\/shows\/([1-9]\d*)(?:\/|$)/i);
+    if (match?.[1]) {
+      return match[1];
+    }
+  }
+  return null;
+}
+
+function parseEpisodePair(seasonRaw: string, episodeRaw: string): EpisodePosition | null {
+  const seasonNumber = Number.parseInt(seasonRaw, 10);
+  const episodeNumber = Number.parseInt(episodeRaw, 10);
+  if (
+    !Number.isInteger(seasonNumber) ||
+    !Number.isInteger(episodeNumber) ||
+    seasonNumber < 1 ||
+    episodeNumber < 1
+  ) {
+    return null;
+  }
+  return { seasonNumber, episodeNumber };
+}
+
+function parsePositiveNumber(raw: string): number | null {
+  const num = Number.parseInt(raw, 10);
+  return Number.isInteger(num) && num >= 1 ? num : null;
+}
+
+export function extractTvmazeSeasonNumber(doc: Document, slug?: string): number | null {
+  const heading = normalizeWhitespace(doc.querySelector('h1')?.textContent);
+  const headingMatch = heading.match(/\bseason\s+(\d+)\b/i);
+  if (headingMatch?.[1]) {
+    return parsePositiveNumber(headingMatch[1]);
+  }
+
+  if (slug) {
+    const slugMatch = slug.match(/(?:^|-)season-(\d+)(?:-|$)/i);
+    if (slugMatch?.[1]) {
+      return parsePositiveNumber(slugMatch[1]);
+    }
+  }
+
+  const titleMatch = (doc.title ?? '').match(/\bseason\s+(\d+)\b/i);
+  if (titleMatch?.[1]) {
+    return parsePositiveNumber(titleMatch[1]);
+  }
+
+  return null;
+}
+
+export function extractTvmazeEpisodePosition(
+  doc: Document,
+  slug?: string,
+): EpisodePosition | null {
+  // Primary: Episode Info panel "Number: Season 2, Episode 7"
+  const facts = doc.querySelectorAll('#general-info-panel .tvm-show-fact');
+  for (const fact of Array.from(facts)) {
+    const dt = normalizeWhitespace(fact.querySelector('dt')?.textContent).toLowerCase();
+    if (dt !== 'number') continue;
+    const ddText = normalizeWhitespace(fact.querySelector('dd')?.textContent);
+    if (!ddText || /\bspecial\b/i.test(ddText)) {
+      return null;
+    }
+    const match = ddText.match(/\bseason\s+(\d+)\b[\s,•·/-]*\bepisode\s+(\d+)\b/i);
+    if (match?.[1] && match?.[2]) {
+      return parseEpisodePair(match[1], match[2]);
+    }
+    return null;
+  }
+
+  // Secondary: episode URL slug e.g. "the-last-of-us-2x07-convergence"
+  if (slug) {
+    const slugMatch = slug.match(/(?:^|-)(\d+)x(\d+)(?:-|$)/i);
+    if (slugMatch?.[1] && slugMatch?.[2]) {
+      return parseEpisodePair(slugMatch[1], slugMatch[2]);
+    }
+  }
+
+  // Fallback: document title e.g. "Convergence - The Last of Us 2x07 | TVmaze"
+  const titleMatch = (doc.title ?? '').match(/\b(\d+)x(\d+)\b/i);
+  if (titleMatch?.[1] && titleMatch?.[2]) {
+    return parseEpisodePair(titleMatch[1], titleMatch[2]);
+  }
+
+  return null;
 }
 
 export function extractTvmazeSearchTitle(
@@ -249,6 +342,17 @@ export function extractTvmazePageContext(
         ? { entityKind: 'season', tvmazeSeasonId: parsed.tvmazeId }
         : { entityKind: 'episode', tvmazeEpisodeId: parsed.tvmazeId };
 
+  const parentShowId =
+    parsed.kind === 'show' ? undefined : (extractTvmazeParentShowId(doc) ?? undefined);
+  const seasonNumber =
+    parsed.kind === 'season'
+      ? (extractTvmazeSeasonNumber(doc, parsed.slug) ?? undefined)
+      : undefined;
+  const episodePosition =
+    parsed.kind === 'episode'
+      ? (extractTvmazeEpisodePosition(doc, parsed.slug) ?? undefined)
+      : undefined;
+
   const searchTitle = extractTvmazeSearchTitle(doc, parsed.kind, parsed.slug);
   const isAnime = parsed.kind === 'show' ? detectTvmazeAnime(doc) : false;
   const isDark = isTvmazeDarkSurface(doc);
@@ -261,6 +365,9 @@ export function extractTvmazePageContext(
   const signature = [
     `tvmKind=${parsed.kind}`,
     `tvmId=${parsed.tvmazeId}`,
+    `parent=${parentShowId ?? ''}`,
+    `season=${seasonNumber ?? ''}`,
+    `ep=${episodePosition ? `${episodePosition.seasonNumber}x${episodePosition.episodeNumber}` : ''}`,
     `anime=${isAnime ? '1' : '0'}`,
     `theme=${isDark ? 'dark' : 'light'}`,
     `title=${searchTitle}`,
@@ -272,6 +379,9 @@ export function extractTvmazePageContext(
     entityKind: parsed.entityKind,
     tvmazeId: parsed.tvmazeId,
     slug: parsed.slug,
+    ...(parentShowId ? { parentShowId } : {}),
+    ...(seasonNumber ? { seasonNumber } : {}),
+    ...(episodePosition ? { episodePosition } : {}),
     ids,
     searchTitle,
     isAnime,

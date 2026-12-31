@@ -122,6 +122,10 @@ export function formatMatchSourceLabel(
       return t('ui.matchSource.tmdbMovie', lang);
     case 'tmdbTv':
       return t('ui.matchSource.tmdbTv', lang);
+    case 'tmdbSeason':
+      return t('ui.matchSource.tmdbSeason', lang);
+    case 'tmdbEpisode':
+      return t('ui.matchSource.tmdbEpisode', lang);
     case 'crunchyrollLegacy':
       return t('ui.matchSource.crunchyrollLegacy', lang);
     case 'disneyPlusSeries':

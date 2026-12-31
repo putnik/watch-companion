@@ -3,8 +3,11 @@ import test from 'node:test';
 import {
   cleanTvmazeDocumentTitle,
   detectTvmazeAnime,
+  extractTvmazeEpisodePosition,
   extractTvmazePageContext,
+  extractTvmazeParentShowId,
   extractTvmazeSearchTitle,
+  extractTvmazeSeasonNumber,
   findTvmazeInjectionTarget,
   humanizeTvmazeSlug,
   isTvmazeDarkSurface,
@@ -26,6 +29,16 @@ import {
   resolveEntityKind,
 } from '../src/shared/sparql.ts';
 import {
+  buildKinopoiskEpisodeUrl,
+  buildMetacriticSeasonUrl,
+  buildRottenTomatoesEpisodeUrl,
+  buildRottenTomatoesSeasonUrl,
+  buildTmdbEpisodeUrl,
+  buildTmdbSeasonUrl,
+  buildTmdbTvEpisodeByNumberUrl,
+  buildTmdbTvSeasonByNumberUrl,
+  buildTraktEpisodeUrl,
+  buildTraktSeasonUrl,
   buildTvmazeEpisodeUrl,
   buildTvmazeSearchUrl,
   buildTvmazeSeasonUrl,
@@ -320,6 +333,51 @@ test('TVmaze hostnames, show/season/episode paths, title cleaning, theme detecti
   assert.equal(buildTvmazeShowUrl('46562'), 'https://www.tvmaze.com/shows/46562');
   assert.equal(buildTvmazeSeasonUrl('134145'), 'https://www.tvmaze.com/seasons/134145/-');
   assert.equal(buildTvmazeEpisodeUrl('3153912'), 'https://www.tvmaze.com/episodes/3153912');
+  assert.equal(buildTmdbSeasonUrl('144593'), 'https://www.themoviedb.org/tv/season/144593');
+  assert.equal(buildTmdbEpisodeUrl('2181581'), 'https://www.themoviedb.org/tv/episode/2181581');
+  assert.equal(
+    buildTmdbTvSeasonByNumberUrl('100088', 2),
+    'https://www.themoviedb.org/tv/100088/season/2',
+  );
+  assert.equal(buildTmdbTvSeasonByNumberUrl('100088', 0), null);
+  assert.equal(
+    buildTmdbTvEpisodeByNumberUrl('100088', 2, 1),
+    'https://www.themoviedb.org/tv/100088/season/2/episode/1',
+  );
+  assert.equal(buildTmdbTvEpisodeByNumberUrl('100088', 0, 1), null);
+  assert.equal(
+    buildTraktSeasonUrl('shows/the-last-of-us', 1),
+    'https://trakt.tv/shows/the-last-of-us/seasons/1',
+  );
+  assert.equal(
+    buildTraktEpisodeUrl('shows/the-last-of-us', 1, 1),
+    'https://trakt.tv/shows/the-last-of-us/seasons/1/episodes/1',
+  );
+  assert.equal(buildTraktEpisodeUrl('movies/inception-2010', 1, 1), null);
+  assert.equal(
+    buildRottenTomatoesSeasonUrl('tv/the_last_of_us', 1),
+    'https://www.rottentomatoes.com/tv/the_last_of_us/s01',
+  );
+  assert.equal(
+    buildRottenTomatoesEpisodeUrl('tv/the_last_of_us', 1, 1),
+    'https://www.rottentomatoes.com/tv/the_last_of_us/s01/e01',
+  );
+  assert.equal(
+    buildRottenTomatoesEpisodeUrl('tv/the_last_of_us', 12, 14),
+    'https://www.rottentomatoes.com/tv/the_last_of_us/s12/e14',
+  );
+  assert.equal(buildRottenTomatoesEpisodeUrl('m/dune_2021', 1, 1), null);
+  assert.equal(
+    buildKinopoiskEpisodeUrl('839458', 1, 1),
+    'https://www.kinopoisk.ru/series/839458/season-1/episode-1/',
+  );
+  assert.equal(buildKinopoiskEpisodeUrl('839458', 0, 1), null);
+  assert.equal(buildKinopoiskEpisodeUrl('abc', 1, 1), null);
+  assert.equal(
+    buildMetacriticSeasonUrl('tv/the-last-of-us', 1),
+    'https://www.metacritic.com/tv/the-last-of-us/season-1/',
+  );
+  assert.equal(buildMetacriticSeasonUrl('movie/dune', 1), null);
   assert.equal(buildTvmazeSearchUrl('The Last of Us'), 'https://www.tvmaze.com/search?q=The+Last+of+Us');
   assert.equal(buildTvmazeSearchUrl('   '), 'https://www.tvmaze.com/search');
 
@@ -369,11 +427,16 @@ test('SPARQL scopes show (P8600), season (P10669), and episode (P11294 + IMDb P3
   assert.equal(parsedShow.imdbId, 'tt3581920');
   assert.equal(parsedShow.myshowsId, '66778');
 
-  // Season query uses P10669 only, with NO parent/child P361/P179 traversal or show-level properties
+  // Season query uses P10669 + Plex P11460 + TMDB P12558 + Trakt P8013 + RT P1258 + Metacritic P1712 (like Q107549810)
   const seasonQuery = buildSparqlQuery({ entityKind: 'season', tvmazeSeasonId: '134145' });
   assert.ok(seasonQuery);
   assert.match(seasonQuery, /wdt:P10669 "134145"/);
   assert.match(seasonQuery, /OPTIONAL \{ \?item wdt:P10669 \?tvmazeSeasonIdRaw \. \}/);
+  assert.match(seasonQuery, /OPTIONAL \{ \?item wdt:P11460 \?plexIdRaw \. \}/);
+  assert.match(seasonQuery, /OPTIONAL \{ \?item wdt:P12558 \?tmdbSeasonIdRaw \. \}/);
+  assert.match(seasonQuery, /OPTIONAL \{ \?item wdt:P8013 \?traktIdRaw \. \}/);
+  assert.match(seasonQuery, /OPTIONAL \{ \?item wdt:P1258 \?rottenTomatoesIdRaw \. \}/);
+  assert.match(seasonQuery, /OPTIONAL \{ \?item wdt:P1712 \?metacriticIdRaw \. \}/);
   assert.doesNotMatch(seasonQuery, /wdt:P361|wdt:P179|wdt:P12035|wdt:P8600|wdt:P345/);
 
   const parsedSeason = parseSparqlResponse(
@@ -381,9 +444,14 @@ test('SPARQL scopes show (P8600), season (P10669), and episode (P11294 + IMDb P3
       results: {
         bindings: [
           {
-            item: { type: 'uri', value: 'http://www.wikidata.org/entity/Q113584587' },
+            item: { type: 'uri', value: 'http://www.wikidata.org/entity/Q107549810' },
             matchedBy: { type: 'literal', value: '2:tvmazeSeason' },
             tvmazeSeasonId: { type: 'literal', value: '134145' },
+            plexId: { type: 'literal', value: '5d9c08544eefaa001f5daa50' },
+            tmdbSeasonId: { type: 'literal', value: '144593' },
+            traktId: { type: 'literal', value: 'shows/the-last-of-us/seasons/1' },
+            rottenTomatoesId: { type: 'literal', value: 'tv/the_last_of_us/s01' },
+            metacriticId: { type: 'literal', value: 'tv/the-last-of-us/season-1' },
             // Even if a show-level property were present, season result ignores it
             imdbId: { type: 'literal', value: 'tt3581920' },
           },
@@ -393,18 +461,36 @@ test('SPARQL scopes show (P8600), season (P10669), and episode (P11294 + IMDb P3
     'season',
   );
   assert.equal(parsedSeason.entityKind, 'season');
-  assert.equal(parsedSeason.wikidataId, 'Q113584587');
+  assert.equal(parsedSeason.wikidataId, 'Q107549810');
   assert.equal(parsedSeason.tvmazeId, '134145');
   assert.equal(parsedSeason.tvmazeUrl, 'https://www.tvmaze.com/seasons/134145/-');
+  assert.equal(parsedSeason.plexId, '5d9c08544eefaa001f5daa50');
+  assert.equal(
+    parsedSeason.plexUrl,
+    'https://app.plex.tv/desktop/#!/provider/tv.plex.provider.metadata/details?key=/library/metadata/5d9c08544eefaa001f5daa50',
+  );
+  assert.equal(parsedSeason.tmdbId, '144593');
+  assert.equal(parsedSeason.tmdbUrl, 'https://www.themoviedb.org/tv/season/144593');
+  assert.equal(parsedSeason.traktId, 'shows/the-last-of-us/seasons/1');
+  assert.equal(parsedSeason.traktUrl, 'https://trakt.tv/shows/the-last-of-us/seasons/1');
+  assert.equal(parsedSeason.rottenTomatoesId, 'tv/the_last_of_us/s01');
+  assert.equal(parsedSeason.rottenTomatoesUrl, 'https://www.rottentomatoes.com/tv/the_last_of_us/s01');
+  assert.equal(parsedSeason.metacriticId, 'tv/the-last-of-us/season-1');
+  assert.equal(parsedSeason.metacriticUrl, 'https://www.metacritic.com/tv/the-last-of-us/season-1/');
   assert.equal(parsedSeason.imdbId, null);
   assert.equal(parsedSeason.imdbUrl, null);
 
-  // Episode query uses P11294 + IMDb P345, with NO parent/child traversal or show-level properties
+  // Episode query uses P11294 + IMDb P345 + Plex P11460 + TMDB P12559 + Trakt P8013 + RT P1258 + Metacritic P1712 (like Q116169494)
   const episodeQuery = buildSparqlQuery({ entityKind: 'episode', tvmazeEpisodeId: '3153912' });
   assert.ok(episodeQuery);
   assert.match(episodeQuery, /wdt:P11294 "3153912"/);
   assert.match(episodeQuery, /OPTIONAL \{ \?item wdt:P11294 \?tvmazeEpisodeIdRaw \. \}/);
   assert.match(episodeQuery, /OPTIONAL \{ \?item wdt:P345 \?imdbIdRaw \. \}/);
+  assert.match(episodeQuery, /OPTIONAL \{ \?item wdt:P11460 \?plexIdRaw \. \}/);
+  assert.match(episodeQuery, /OPTIONAL \{ \?item wdt:P12559 \?tmdbEpisodeIdRaw \. \}/);
+  assert.match(episodeQuery, /OPTIONAL \{ \?item wdt:P8013 \?traktIdRaw \. \}/);
+  assert.match(episodeQuery, /OPTIONAL \{ \?item wdt:P1258 \?rottenTomatoesIdRaw \. \}/);
+  assert.match(episodeQuery, /OPTIONAL \{ \?item wdt:P1712 \?metacriticIdRaw \. \}/);
   assert.doesNotMatch(episodeQuery, /wdt:P361|wdt:P179|wdt:P12035|wdt:P8600/);
 
   const parsedEpisode = parseSparqlResponse(
@@ -412,10 +498,18 @@ test('SPARQL scopes show (P8600), season (P10669), and episode (P11294 + IMDb P3
       results: {
         bindings: [
           {
-            item: { type: 'uri', value: 'http://www.wikidata.org/entity/Q134000001' },
+            item: { type: 'uri', value: 'http://www.wikidata.org/entity/Q116169494' },
             matchedBy: { type: 'literal', value: '2:tvmazeEpisode' },
             tvmazeEpisodeId: { type: 'literal', value: '3153912' },
-            imdbId: { type: 'literal', value: 'tt29611654' },
+            imdbId: { type: 'literal', value: 'tt11957006' },
+            plexId: { type: 'literal', value: '5e7218eb388dc2003e4495ac' },
+            tmdbEpisodeId: { type: 'literal', value: '2181581' },
+            traktId: { type: 'literal', value: 'shows/the-last-of-us/seasons/1/episodes/1' },
+            rottenTomatoesId: { type: 'literal', value: 'tv/the_last_of_us/s01/e01' },
+            metacriticId: {
+              type: 'literal',
+              value: 'tv/the-last-of-us/season-1/episode-1-when-youre-lost-in-the-darkness',
+            },
             myshowsId: { type: 'literal', value: '66778' },
           },
         ],
@@ -424,11 +518,32 @@ test('SPARQL scopes show (P8600), season (P10669), and episode (P11294 + IMDb P3
     'episode',
   );
   assert.equal(parsedEpisode.entityKind, 'episode');
-  assert.equal(parsedEpisode.wikidataId, 'Q134000001');
+  assert.equal(parsedEpisode.wikidataId, 'Q116169494');
   assert.equal(parsedEpisode.tvmazeId, '3153912');
   assert.equal(parsedEpisode.tvmazeUrl, 'https://www.tvmaze.com/episodes/3153912');
-  assert.equal(parsedEpisode.imdbId, 'tt29611654');
-  assert.equal(parsedEpisode.imdbUrl, 'https://www.imdb.com/title/tt29611654/');
+  assert.equal(parsedEpisode.imdbId, 'tt11957006');
+  assert.equal(parsedEpisode.imdbUrl, 'https://www.imdb.com/title/tt11957006/');
+  assert.equal(parsedEpisode.plexId, '5e7218eb388dc2003e4495ac');
+  assert.equal(
+    parsedEpisode.plexUrl,
+    'https://app.plex.tv/desktop/#!/provider/tv.plex.provider.metadata/details?key=/library/metadata/5e7218eb388dc2003e4495ac',
+  );
+  assert.equal(parsedEpisode.tmdbId, '2181581');
+  assert.equal(parsedEpisode.tmdbUrl, 'https://www.themoviedb.org/tv/episode/2181581');
+  assert.equal(parsedEpisode.traktId, 'shows/the-last-of-us/seasons/1/episodes/1');
+  assert.equal(
+    parsedEpisode.traktUrl,
+    'https://trakt.tv/shows/the-last-of-us/seasons/1/episodes/1',
+  );
+  assert.equal(parsedEpisode.rottenTomatoesId, 'tv/the_last_of_us/s01/e01');
+  assert.equal(
+    parsedEpisode.rottenTomatoesUrl,
+    'https://www.rottentomatoes.com/tv/the_last_of_us/s01/e01',
+  );
+  assert.equal(
+    parsedEpisode.metacriticUrl,
+    'https://www.metacritic.com/tv/the-last-of-us/season-1/episode-1-when-youre-lost-in-the-darkness/',
+  );
   assert.equal(parsedEpisode.myshowsId, null);
 });
 
@@ -490,8 +605,12 @@ test('extractTvmazePageContext finds injection targets after description and bef
     'imdb',
   ]);
   assert.ok(seasonCtx);
+  assert.equal(extractTvmazeSeasonNumber(seasonDoc, 'the-last-of-us-season-1'), 1);
+  assert.equal(extractTvmazeSeasonNumber(createFakeDoc(createFakeEl('div')), 'the-last-of-us-season-2'), 2);
   assert.equal(seasonCtx.kind, 'season');
   assert.equal(seasonCtx.entityKind, 'season');
+  assert.equal(seasonCtx.parentShowId, '46562');
+  assert.equal(seasonCtx.seasonNumber, 1);
   assert.deepEqual(seasonCtx.ids, { entityKind: 'season', tvmazeSeasonId: '134145' });
   assert.equal(seasonCtx.searchTitle, 'The Last of Us Season 1');
   assert.equal(seasonCtx.isDark, false);
@@ -511,7 +630,7 @@ test('extractTvmazePageContext finds injection targets after description and bef
   assert.equal(seasonFallbackTarget.element, seasonWatchCard);
   assert.equal(seasonFallbackTarget.placement, 'before');
 
-  // 3. Episode page
+  // 3. Episode page (with Episode Info panel Number: Season 2, Episode 7 + breadcrumb show ID)
   const epH1 = createFakeEl('h1', { text: 'Convergence' });
   const epNav = createFakeEl('nav', { className: 'tvm-episode-navigation' });
   const epArticle = createFakeEl('article', { text: 'As the Wolves and the Scars prepare...' });
@@ -520,20 +639,50 @@ test('extractTvmazePageContext finds injection targets after description and bef
     className: 'tvm-episode-summary',
     children: [epH1, epNav, epArticle, epWatchCard],
   });
-  const epDoc = createFakeDoc(createFakeEl('div', { children: [breadcrumbNav, epSummary] }), {
+  const epNumDt = createFakeEl('dt', { text: 'Number' });
+  const epNumDd = createFakeEl('dd', { text: 'Season 2, Episode 7' });
+  const epNumFact = createFakeEl('div', { className: 'tvm-show-fact', children: [epNumDt, epNumDd] });
+  const epInfoPanel = createFakeEl('aside', { id: 'general-info-panel', children: [epNumFact] });
+  const epDoc = createFakeDoc(createFakeEl('div', { children: [breadcrumbNav, epSummary, epInfoPanel] }), {
     title: 'Convergence - The Last of Us 2x07 | TVmaze',
     theme: 'dark',
   });
+
+  assert.equal(extractTvmazeParentShowId(epDoc), '46562');
+  assert.deepEqual(extractTvmazeEpisodePosition(epDoc, 'the-last-of-us-2x07-convergence'), {
+    seasonNumber: 2,
+    episodeNumber: 7,
+  });
+  // Slug fallback when info panel is absent
+  assert.deepEqual(
+    extractTvmazeEpisodePosition(createFakeDoc(createFakeEl('div')), 'the-last-of-us-1x01-when-youre-lost'),
+    { seasonNumber: 1, episodeNumber: 1 },
+  );
+  // Specials are excluded from numbered episode links
+  const specialDd = createFakeEl('dd', { text: 'Season 2, Special' });
+  const specialFact = createFakeEl('div', {
+    className: 'tvm-show-fact',
+    children: [createFakeEl('dt', { text: 'Number' }), specialDd],
+  });
+  const specialDoc = createFakeDoc(
+    createFakeEl('div', { children: [createFakeEl('aside', { id: 'general-info-panel', children: [specialFact] })] }),
+  );
+  assert.equal(extractTvmazeEpisodePosition(specialDoc, 'the-last-of-us-special'), null);
 
   assert.equal(extractTvmazeSearchTitle(epDoc, 'episode', 'the-last-of-us-2x07-convergence'), 'Convergence The Last of Us');
   const epCtx = extractTvmazePageContext(epDoc, '/episodes/3153912/the-last-of-us-2x07-convergence', [
     'wikidata',
     'tvmaze',
     'imdb',
+    'trakt',
+    'rottentomatoes',
+    'tmdb',
   ]);
   assert.ok(epCtx);
   assert.equal(epCtx.kind, 'episode');
   assert.equal(epCtx.entityKind, 'episode');
+  assert.equal(epCtx.parentShowId, '46562');
+  assert.deepEqual(epCtx.episodePosition, { seasonNumber: 2, episodeNumber: 7 });
   assert.deepEqual(epCtx.ids, { entityKind: 'episode', tvmazeEpisodeId: '3153912' });
   assert.equal(epCtx.target.element, epArticle);
   assert.equal(epCtx.target.placement, 'after');
@@ -548,15 +697,24 @@ test('buildTvmazeLinkDescriptors respects entityKind site scoping and renderTvma
   assert.equal(isSiteSupportedForEntityKind('myshows', 'season'), false);
   assert.equal(isSiteSupportedForEntityKind('imdb', 'season'), false);
   assert.equal(isSiteSupportedForEntityKind('wikidata', 'season'), true);
+  assert.equal(isSiteSupportedForEntityKind('plex', 'season'), true);
+  assert.equal(isSiteSupportedForEntityKind('tmdb', 'season'), true);
   assert.equal(isSiteSupportedForEntityKind('imdb', 'episode'), true);
+  assert.equal(isSiteSupportedForEntityKind('plex', 'episode'), true);
+  assert.equal(isSiteSupportedForEntityKind('tmdb', 'episode'), true);
   assert.equal(isSiteSupportedForEntityKind('myshows', 'episode'), false);
 
-  // Season page: only Wikidata (no show-level sites even when showMissingLinks=true)
+  // Season page: Wikidata + Plex + TMDB only (no show-level sites even when showMissingLinks=true)
   const seasonResult = {
     ...EMPTY_LOOKUP_RESULT,
     entityKind: 'season' as const,
     wikidataId: 'Q113584587',
     wikidataUrl: 'https://www.wikidata.org/wiki/Q113584587',
+    plexId: '5d9c08544eefaa001f5daa50',
+    plexUrl:
+      'https://app.plex.tv/desktop/#!/provider/tv.plex.provider.metadata/details?key=/library/metadata/5d9c08544eefaa001f5daa50',
+    tmdbId: '144593',
+    tmdbUrl: 'https://www.themoviedb.org/tv/season/144593',
     tvmazeId: '134145',
     tvmazeUrl: 'https://www.tvmaze.com/seasons/134145/-',
     matchedBy: 'tvmazeSeason' as const,
@@ -565,22 +723,35 @@ test('buildTvmazeLinkDescriptors respects entityKind site scoping and renderTvma
     entityKind: 'season',
     searchTitle: 'The Last of Us Season 1',
     currentId: '134145',
-    enabledSites: ['wikidata', 'myshows', 'imdb', 'tmdb', 'tvmaze'],
+    enabledSites: ['wikidata', 'plex', 'myshows', 'imdb', 'tmdb', 'tvmaze'],
     showMissingLinks: true,
   });
   assert.deepEqual(
     seasonLinks.map((l) => ({ kind: l.kind, href: l.href, isMissing: l.isMissing })),
-    [{ kind: 'wikidata', href: 'https://www.wikidata.org/wiki/Q113584587', isMissing: false }],
+    [
+      { kind: 'wikidata', href: 'https://www.wikidata.org/wiki/Q113584587', isMissing: false },
+      {
+        kind: 'plex',
+        href: 'https://app.plex.tv/desktop/#!/provider/tv.plex.provider.metadata/details?key=/library/metadata/5d9c08544eefaa001f5daa50',
+        isMissing: false,
+      },
+      { kind: 'tmdb', href: 'https://www.themoviedb.org/tv/season/144593', isMissing: false },
+    ],
   );
 
-  // Episode page: Wikidata + IMDb only (no show-level sites even when showMissingLinks=true)
+  // Episode page: Wikidata + Plex + IMDb + TMDB only (no show-level sites even when showMissingLinks=true)
   const episodeResult = {
     ...EMPTY_LOOKUP_RESULT,
     entityKind: 'episode' as const,
     wikidataId: 'Q134000001',
     wikidataUrl: 'https://www.wikidata.org/wiki/Q134000001',
+    plexId: '5d9c08544eefaa001f5daa51',
+    plexUrl:
+      'https://app.plex.tv/desktop/#!/provider/tv.plex.provider.metadata/details?key=/library/metadata/5d9c08544eefaa001f5daa51',
     imdbId: 'tt29611654',
     imdbUrl: 'https://www.imdb.com/title/tt29611654/',
+    tmdbId: '2181581',
+    tmdbUrl: 'https://www.themoviedb.org/tv/episode/2181581',
     tvmazeId: '3153912',
     tvmazeUrl: 'https://www.tvmaze.com/episodes/3153912',
     matchedBy: 'tvmazeEpisode' as const,
@@ -589,16 +760,201 @@ test('buildTvmazeLinkDescriptors respects entityKind site scoping and renderTvma
     entityKind: 'episode',
     searchTitle: 'Convergence The Last of Us',
     currentId: '3153912',
-    enabledSites: ['wikidata', 'myshows', 'imdb', 'tmdb', 'tvmaze'],
+    enabledSites: ['wikidata', 'plex', 'myshows', 'imdb', 'tmdb', 'tvmaze'],
     showMissingLinks: true,
   });
   assert.deepEqual(
     episodeLinks.map((l) => ({ kind: l.kind, href: l.href, isMissing: l.isMissing })),
     [
       { kind: 'wikidata', href: 'https://www.wikidata.org/wiki/Q134000001', isMissing: false },
+      {
+        kind: 'plex',
+        href: 'https://app.plex.tv/desktop/#!/provider/tv.plex.provider.metadata/details?key=/library/metadata/5d9c08544eefaa001f5daa51',
+        isMissing: false,
+      },
       { kind: 'imdb', href: 'https://www.imdb.com/title/tt29611654/', isMissing: false },
+      { kind: 'tmdb', href: 'https://www.themoviedb.org/tv/episode/2181581', isMissing: false },
     ],
   );
+
+  // Season & episode inferred gray links (and direct P8013 / P1258 / P1712 / P12558 / P12559 precedence)
+  const parentShowResult = {
+    ...EMPTY_LOOKUP_RESULT,
+    wikidataId: 'Q107584210',
+    wikidataUrl: 'https://www.wikidata.org/wiki/Q107584210',
+    kinopoiskId: '839458',
+    kinopoiskUrl: 'https://www.kinopoisk.ru/film/839458/',
+    tmdbId: '100088',
+    tmdbUrl: 'https://www.themoviedb.org/tv/100088',
+    traktId: 'shows/the-last-of-us',
+    traktUrl: 'https://trakt.tv/shows/the-last-of-us',
+    rottenTomatoesId: 'tv/the_last_of_us',
+    rottenTomatoesUrl: 'https://www.rottentomatoes.com/tv/the_last_of_us',
+    metacriticId: 'tv/the-last-of-us',
+    metacriticUrl: 'https://www.metacritic.com/tv/the-last-of-us/',
+  };
+
+  // Season page with no Wikidata season entity -> inferred gray links for TMDB, Trakt, Rotten Tomatoes, Metacritic
+  const inferredSeasonOnly = buildTvmazeLinkDescriptors(
+    { ...EMPTY_LOOKUP_RESULT, entityKind: 'season' },
+    {
+      entityKind: 'season',
+      seasonNumber: 2,
+      parentSeriesResult: parentShowResult,
+      searchTitle: 'The Last of Us Season 2',
+      currentId: '148200',
+      enabledSites: ['wikidata', 'tmdb', 'trakt', 'rottentomatoes', 'metacritic', 'myshows'],
+      showMissingLinks: false,
+      language: 'ru',
+    },
+  );
+  assert.deepEqual(
+    inferredSeasonOnly.map((l) => ({ kind: l.kind, href: l.href, isMissing: l.isMissing })),
+    [
+      { kind: 'tmdb', href: 'https://www.themoviedb.org/tv/100088/season/2', isMissing: true },
+      { kind: 'trakt', href: 'https://trakt.tv/shows/the-last-of-us/seasons/2', isMissing: true },
+      {
+        kind: 'rottentomatoes',
+        href: 'https://www.rottentomatoes.com/tv/the_last_of_us/s02',
+        isMissing: true,
+      },
+      {
+        kind: 'metacritic',
+        href: 'https://www.metacritic.com/tv/the-last-of-us/season-2/',
+        isMissing: true,
+      },
+    ],
+  );
+  assert.match(inferredSeasonOnly[0]?.title ?? '', /S2/);
+
+  // Direct season properties (P8013 / P1258 / P12558 / P1712) override inferred gray links as colored links
+  const seasonWithDirectProps = buildTvmazeLinkDescriptors(
+    {
+      ...seasonResult,
+      traktId: 'shows/the-last-of-us/seasons/1',
+      traktUrl: 'https://trakt.tv/shows/the-last-of-us/seasons/1',
+      rottenTomatoesId: 'tv/the_last_of_us/s01',
+      rottenTomatoesUrl: 'https://www.rottentomatoes.com/tv/the_last_of_us/s01',
+    },
+    {
+      entityKind: 'season',
+      seasonNumber: 1,
+      parentSeriesResult: parentShowResult,
+      searchTitle: 'The Last of Us Season 1',
+      currentId: '134145',
+      enabledSites: ['tmdb', 'trakt', 'rottentomatoes', 'metacritic'],
+      showMissingLinks: false,
+    },
+  );
+  assert.deepEqual(
+    seasonWithDirectProps.map((l) => ({ kind: l.kind, href: l.href, isMissing: l.isMissing })),
+    [
+      { kind: 'tmdb', href: 'https://www.themoviedb.org/tv/season/144593', isMissing: false },
+      { kind: 'trakt', href: 'https://trakt.tv/shows/the-last-of-us/seasons/1', isMissing: false },
+      {
+        kind: 'rottentomatoes',
+        href: 'https://www.rottentomatoes.com/tv/the_last_of_us/s01',
+        isMissing: false,
+      },
+      {
+        kind: 'metacritic',
+        href: 'https://www.metacritic.com/tv/the-last-of-us/season-1/',
+        isMissing: true,
+      },
+    ],
+  );
+
+  // Even with showMissingLinks=false and no Wikidata episode entity, inferred episode links are shown as gray
+  const inferredOnly = buildTvmazeLinkDescriptors(
+    { ...EMPTY_LOOKUP_RESULT, entityKind: 'episode' },
+    {
+      entityKind: 'episode',
+      episodePosition: { seasonNumber: 2, episodeNumber: 1 },
+      parentSeriesResult: parentShowResult,
+      searchTitle: 'Future Days The Last of Us',
+      currentId: '3153906',
+      enabledSites: ['wikidata', 'kinopoisk', 'tmdb', 'trakt', 'rottentomatoes', 'myshows'],
+      showMissingLinks: false,
+      language: 'ru',
+    },
+  );
+  assert.deepEqual(
+    inferredOnly.map((l) => ({ kind: l.kind, href: l.href, isMissing: l.isMissing })),
+    [
+      {
+        kind: 'kinopoisk',
+        href: 'https://www.kinopoisk.ru/series/839458/season-2/episode-1/',
+        isMissing: true,
+      },
+      {
+        kind: 'tmdb',
+        href: 'https://www.themoviedb.org/tv/100088/season/2/episode/1',
+        isMissing: true,
+      },
+      {
+        kind: 'trakt',
+        href: 'https://trakt.tv/shows/the-last-of-us/seasons/2/episodes/1',
+        isMissing: true,
+      },
+      {
+        kind: 'rottentomatoes',
+        href: 'https://www.rottentomatoes.com/tv/the_last_of_us/s02/e01',
+        isMissing: true,
+      },
+    ],
+  );
+  assert.match(inferredOnly[0]?.title ?? '', /Кинопоиск.*S2E1/);
+
+  // Direct episode properties (P12559 / P8013 / P1258) take precedence over inferred gray links
+  const episodeWithDirectProps = buildTvmazeLinkDescriptors(
+    {
+      ...episodeResult,
+      traktId: 'shows/the-last-of-us/seasons/2/episodes/7',
+      traktUrl: 'https://trakt.tv/shows/the-last-of-us/seasons/2/episodes/7',
+      rottenTomatoesId: 'tv/the_last_of_us/s02/e07',
+      rottenTomatoesUrl: 'https://www.rottentomatoes.com/tv/the_last_of_us/s02/e07',
+    },
+    {
+      entityKind: 'episode',
+      episodePosition: { seasonNumber: 2, episodeNumber: 7 },
+      parentSeriesResult: parentShowResult,
+      searchTitle: 'Convergence The Last of Us',
+      currentId: '3153912',
+      enabledSites: ['tmdb', 'trakt', 'rottentomatoes'],
+      showMissingLinks: false,
+    },
+  );
+  assert.deepEqual(
+    episodeWithDirectProps.map((l) => ({ kind: l.kind, href: l.href, isMissing: l.isMissing })),
+    [
+      { kind: 'tmdb', href: 'https://www.themoviedb.org/tv/episode/2181581', isMissing: false },
+      {
+        kind: 'trakt',
+        href: 'https://trakt.tv/shows/the-last-of-us/seasons/2/episodes/7',
+        isMissing: false,
+      },
+      {
+        kind: 'rottentomatoes',
+        href: 'https://www.rottentomatoes.com/tv/the_last_of_us/s02/e07',
+        isMissing: false,
+      },
+    ],
+  );
+
+  // Without episodePosition and with showMissingLinks=false, Trakt & Rotten Tomatoes do not emit broken links
+  const withoutPosition = buildTvmazeLinkDescriptors(
+    { ...EMPTY_LOOKUP_RESULT, entityKind: 'episode' },
+    {
+      entityKind: 'episode',
+      episodePosition: null,
+      parentSeriesResult: parentShowResult,
+      searchTitle: 'Special The Last of Us',
+      currentId: '999999',
+      enabledSites: ['trakt', 'rottentomatoes'],
+      showMissingLinks: false,
+    },
+  );
+  assert.deepEqual(withoutPosition, []);
 
   // On another host (e.g. MyShows), TVmaze renders direct link when found and search link when showMissingLinks=true
   const showResult = {

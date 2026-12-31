@@ -140,6 +140,8 @@ export const enMessages = {
 
   'ui.site.openOn': 'Open on {site}',
   'ui.site.searchOn': 'Search on {site}',
+  'ui.site.inferredSeason': '{site} — link from series and season number (S{season})',
+  'ui.site.inferredEpisode': '{site} — link from series and episode number ({episode})',
   'ui.site.notLinkedSearch': 'Not linked to {site} — search "{query}"',
   'ui.site.notLinkedOpenSearch': 'Not linked to {site} — open search ("{query}")',
 
@@ -147,6 +149,8 @@ export const enMessages = {
   'ui.matchSource.kinopoisk': 'Kinopoisk',
   'ui.matchSource.tmdbMovie': 'TMDB (P4947)',
   'ui.matchSource.tmdbTv': 'TMDB (P4983)',
+  'ui.matchSource.tmdbSeason': 'TMDB (P12558)',
+  'ui.matchSource.tmdbEpisode': 'TMDB (P12559)',
   'ui.matchSource.crunchyrollLegacy': 'legacy Crunchyroll ID (P4110)',
   'ui.matchSource.disneyPlusSeries': 'legacy Disney+ series ID (P7596)',
   'ui.matchSource.disneyPlusMovie': 'legacy Disney+ movie ID (P7595)',

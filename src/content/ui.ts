@@ -14,21 +14,29 @@ import {
   type HostSiteId,
   type SiteId,
 } from '../shared/settings.ts';
-import type { EntityKind, WikidataLookupResult } from '../shared/types.ts';
+import type { EntityKind, EpisodePosition, WikidataLookupResult } from '../shared/types.ts';
 import {
   buildCrunchyrollSearchUrl,
   buildDisneyPlusSearchUrl,
   buildImdbSearchUrl,
+  buildKinopoiskEpisodeUrl,
   buildKinopoiskSearchUrl,
   buildLetterboxdSearchUrl,
   buildMalSearchUrl,
   buildMetacriticSearchUrl,
+  buildMetacriticSeasonUrl,
   buildMyShowsSearchUrl,
   buildOkkoSearchUrl,
   buildPlexSearchUrl,
+  buildRottenTomatoesEpisodeUrl,
   buildRottenTomatoesSearchUrl,
+  buildRottenTomatoesSeasonUrl,
   buildTmdbSearchUrl,
+  buildTmdbTvEpisodeByNumberUrl,
+  buildTmdbTvSeasonByNumberUrl,
+  buildTraktEpisodeUrl,
   buildTraktSearchUrl,
+  buildTraktSeasonUrl,
   buildTvGuideSearchUrl,
   buildTvmazeSearchUrl,
   buildWikidataSearchUrl,
@@ -162,12 +170,58 @@ function buildStandardSiteDescriptor(
   };
 }
 
+function buildInferredSeasonDescriptor(
+  site: Exclude<SiteId, 'wikidata'>,
+  inferredUrl: string,
+  seasonNumber: number,
+  language: Language,
+): LinkDescriptor {
+  const siteName = getSiteLabel(site, language);
+  const sitePrepositional =
+    site === 'kinopoisk' ? t('site.kinopoisk.prepositional', language) : siteName;
+  return {
+    kind: site,
+    href: inferredUrl,
+    title: t('ui.site.inferredSeason', language, {
+      site: siteName,
+      season: seasonNumber,
+    }),
+    ariaLabel: t('ui.site.openOn', language, { site: sitePrepositional }),
+    isMissing: true,
+  };
+}
+
+function buildInferredEpisodeDescriptor(
+  site: Exclude<SiteId, 'wikidata'>,
+  inferredUrl: string,
+  episodePosition: EpisodePosition,
+  language: Language,
+): LinkDescriptor {
+  const siteName = getSiteLabel(site, language);
+  const sitePrepositional =
+    site === 'kinopoisk' ? t('site.kinopoisk.prepositional', language) : siteName;
+  const episodeCode = `S${episodePosition.seasonNumber}E${episodePosition.episodeNumber}`;
+  return {
+    kind: site,
+    href: inferredUrl,
+    title: t('ui.site.inferredEpisode', language, {
+      site: siteName,
+      episode: episodeCode,
+    }),
+    ariaLabel: t('ui.site.openOn', language, { site: sitePrepositional }),
+    isMissing: true,
+  };
+}
+
 function buildDescriptorForSite(
   site: SiteId,
   result: WikidataLookupResult,
   options: {
     host: HostSiteId;
     entityKind?: EntityKind;
+    seasonNumber?: number | null;
+    episodePosition?: EpisodePosition | null;
+    parentSeriesResult?: WikidataLookupResult | null;
     isAnime: boolean;
     searchTitle: string;
     currentId?: string;
@@ -176,7 +230,18 @@ function buildDescriptorForSite(
     language: Language;
   },
 ): LinkDescriptor | null {
-  const { host, isAnime, searchTitle, currentId, parentId, showMissingLinks, language } = options;
+  const {
+    host,
+    seasonNumber,
+    episodePosition,
+    parentSeriesResult,
+    isAnime,
+    searchTitle,
+    currentId,
+    parentId,
+    showMissingLinks,
+    language,
+  } = options;
   const entityKind = options.entityKind ?? result.entityKind ?? 'title';
 
   if (!isSiteSupportedForEntityKind(site, entityKind)) {
@@ -457,29 +522,81 @@ function buildDescriptorForSite(
         { searchTitle, showMissingLinks, language },
       );
 
-    case 'kinopoisk':
+    case 'kinopoisk': {
+      if (entityKind === 'episode') {
+        if (episodePosition && parentSeriesResult?.kinopoiskId) {
+          const inferredUrl = buildKinopoiskEpisodeUrl(
+            parentSeriesResult.kinopoiskId,
+            episodePosition.seasonNumber,
+            episodePosition.episodeNumber,
+          );
+          if (inferredUrl) {
+            return buildInferredEpisodeDescriptor('kinopoisk', inferredUrl, episodePosition, language);
+          }
+        }
+        return null;
+      }
       return buildStandardSiteDescriptor(
         'kinopoisk',
         result.kinopoiskUrl,
         buildKinopoiskSearchUrl(searchTitle),
         { searchTitle, showMissingLinks, language },
       );
+    }
 
-    case 'tmdb':
+    case 'tmdb': {
+      if (!result.tmdbUrl && parentSeriesResult?.tmdbId && parentSeriesResult.tmdbUrl?.includes('/tv/')) {
+        if (entityKind === 'season' && seasonNumber) {
+          const inferredUrl = buildTmdbTvSeasonByNumberUrl(parentSeriesResult.tmdbId, seasonNumber);
+          if (inferredUrl) {
+            return buildInferredSeasonDescriptor('tmdb', inferredUrl, seasonNumber, language);
+          }
+        }
+        if (entityKind === 'episode' && episodePosition) {
+          const inferredUrl = buildTmdbTvEpisodeByNumberUrl(
+            parentSeriesResult.tmdbId,
+            episodePosition.seasonNumber,
+            episodePosition.episodeNumber,
+          );
+          if (inferredUrl) {
+            return buildInferredEpisodeDescriptor('tmdb', inferredUrl, episodePosition, language);
+          }
+        }
+      }
       return buildStandardSiteDescriptor(
         'tmdb',
         result.tmdbUrl,
         buildTmdbSearchUrl(searchTitle),
         { searchTitle, showMissingLinks, language },
       );
+    }
 
-    case 'trakt':
+    case 'trakt': {
+      if (!result.traktUrl && parentSeriesResult?.traktId) {
+        if (entityKind === 'season' && seasonNumber) {
+          const inferredUrl = buildTraktSeasonUrl(parentSeriesResult.traktId, seasonNumber);
+          if (inferredUrl) {
+            return buildInferredSeasonDescriptor('trakt', inferredUrl, seasonNumber, language);
+          }
+        }
+        if (entityKind === 'episode' && episodePosition) {
+          const inferredUrl = buildTraktEpisodeUrl(
+            parentSeriesResult.traktId,
+            episodePosition.seasonNumber,
+            episodePosition.episodeNumber,
+          );
+          if (inferredUrl) {
+            return buildInferredEpisodeDescriptor('trakt', inferredUrl, episodePosition, language);
+          }
+        }
+      }
       return buildStandardSiteDescriptor(
         'trakt',
         result.traktUrl,
         buildTraktSearchUrl(searchTitle),
         { searchTitle, showMissingLinks, language },
       );
+    }
 
     case 'letterboxd':
       return buildStandardSiteDescriptor(
@@ -489,21 +606,65 @@ function buildDescriptorForSite(
         { searchTitle, showMissingLinks, language },
       );
 
-    case 'rottentomatoes':
+    case 'rottentomatoes': {
+      if (!result.rottenTomatoesUrl && parentSeriesResult?.rottenTomatoesId) {
+        if (entityKind === 'season' && seasonNumber) {
+          const inferredUrl = buildRottenTomatoesSeasonUrl(
+            parentSeriesResult.rottenTomatoesId,
+            seasonNumber,
+          );
+          if (inferredUrl) {
+            return buildInferredSeasonDescriptor(
+              'rottentomatoes',
+              inferredUrl,
+              seasonNumber,
+              language,
+            );
+          }
+        }
+        if (entityKind === 'episode' && episodePosition) {
+          const inferredUrl = buildRottenTomatoesEpisodeUrl(
+            parentSeriesResult.rottenTomatoesId,
+            episodePosition.seasonNumber,
+            episodePosition.episodeNumber,
+          );
+          if (inferredUrl) {
+            return buildInferredEpisodeDescriptor(
+              'rottentomatoes',
+              inferredUrl,
+              episodePosition,
+              language,
+            );
+          }
+        }
+      }
       return buildStandardSiteDescriptor(
         'rottentomatoes',
         result.rottenTomatoesUrl,
         buildRottenTomatoesSearchUrl(searchTitle),
         { searchTitle, showMissingLinks, language },
       );
+    }
 
-    case 'metacritic':
+    case 'metacritic': {
+      if (
+        entityKind === 'season' &&
+        !result.metacriticUrl &&
+        seasonNumber &&
+        parentSeriesResult?.metacriticId
+      ) {
+        const inferredUrl = buildMetacriticSeasonUrl(parentSeriesResult.metacriticId, seasonNumber);
+        if (inferredUrl) {
+          return buildInferredSeasonDescriptor('metacritic', inferredUrl, seasonNumber, language);
+        }
+      }
       return buildStandardSiteDescriptor(
         'metacritic',
         result.metacriticUrl,
         buildMetacriticSearchUrl(searchTitle),
         { searchTitle, showMissingLinks, language },
       );
+    }
 
     case 'tvguide':
       return buildStandardSiteDescriptor(
@@ -972,6 +1133,9 @@ export function buildTvmazeLinkDescriptors(
   result: WikidataLookupResult,
   options: {
     entityKind?: EntityKind;
+    seasonNumber?: number | null;
+    episodePosition?: EpisodePosition | null;
+    parentSeriesResult?: WikidataLookupResult | null;
     isAnime?: boolean;
     searchTitle: string;
     enabledSites?: readonly SiteId[];
@@ -990,6 +1154,9 @@ export function buildTvmazeLinkDescriptors(
     const descriptor = buildDescriptorForSite(site, result, {
       host: 'tvmaze',
       entityKind,
+      seasonNumber: options.seasonNumber,
+      episodePosition: options.episodePosition,
+      parentSeriesResult: options.parentSeriesResult,
       isAnime: Boolean(options.isAnime),
       searchTitle: options.searchTitle,
       currentId: options.currentId,
@@ -2500,6 +2667,9 @@ export function renderTvmazeWatchCompanionLinks(
   result: WikidataLookupResult,
   options: {
     entityKind?: EntityKind;
+    seasonNumber?: number | null;
+    episodePosition?: EpisodePosition | null;
+    parentSeriesResult?: WikidataLookupResult | null;
     isAnime?: boolean;
     isDark?: boolean;
     searchTitle: string;
@@ -2512,6 +2682,9 @@ export function renderTvmazeWatchCompanionLinks(
 ): void {
   const descriptors = buildTvmazeLinkDescriptors(result, {
     entityKind: options.entityKind,
+    seasonNumber: options.seasonNumber,
+    episodePosition: options.episodePosition,
+    parentSeriesResult: options.parentSeriesResult,
     isAnime: options.isAnime,
     searchTitle: options.searchTitle,
     enabledSites: options.enabledSites,

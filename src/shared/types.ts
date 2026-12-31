@@ -1,11 +1,18 @@
 export type EntityKind = 'title' | 'season' | 'episode';
 
+export interface EpisodePosition {
+  seasonNumber: number;
+  episodeNumber: number;
+}
+
 export type MatchSource =
   | 'myshows'
   | 'imdb'
   | 'kinopoisk'
   | 'tmdbMovie'
   | 'tmdbTv'
+  | 'tmdbSeason'
+  | 'tmdbEpisode'
   | 'crunchyroll'
   | 'crunchyrollLegacy'
   | 'disneyPlus'
@@ -39,6 +46,8 @@ export interface ExternalIds {
   kinopoiskId?: string;
   tmdbMovieId?: string;
   tmdbTvId?: string;
+  tmdbSeasonId?: string;
+  tmdbEpisodeId?: string;
   crunchyrollId?: string;
   crunchyrollLegacyId?: string;
   disneyPlusId?: string;

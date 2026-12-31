@@ -125,6 +125,17 @@ export function buildKinopoiskUrl(kinopoiskId: string): string {
   return `https://www.kinopoisk.ru/film/${encodeURIComponent(kinopoiskId)}/`;
 }
 
+export function buildKinopoiskEpisodeUrl(
+  kinopoiskId: string,
+  seasonNumber: number,
+  episodeNumber: number,
+): string | null {
+  const cleaned = kinopoiskId.trim();
+  if (!/^\d+$/.test(cleaned)) return null;
+  if (!isPositiveInteger(seasonNumber) || !isPositiveInteger(episodeNumber)) return null;
+  return `https://www.kinopoisk.ru/series/${encodeURIComponent(cleaned)}/season-${seasonNumber}/episode-${episodeNumber}/`;
+}
+
 export function buildKinopoiskSearchUrl(query: string): string {
   const trimmed = query.trim();
   if (!trimmed) {
@@ -141,6 +152,39 @@ export function buildTmdbTvUrl(tmdbId: string): string {
 
 export function buildTmdbMovieUrl(tmdbId: string): string {
   return `https://www.themoviedb.org/movie/${encodeURIComponent(tmdbId)}`;
+}
+
+function isPositiveInteger(value: number): boolean {
+  return Number.isInteger(value) && value >= 1;
+}
+
+export function buildTmdbSeasonUrl(seasonId: string): string {
+  return `https://www.themoviedb.org/tv/season/${encodeURIComponent(seasonId.trim())}`;
+}
+
+export function buildTmdbEpisodeUrl(episodeId: string): string {
+  return `https://www.themoviedb.org/tv/episode/${encodeURIComponent(episodeId.trim())}`;
+}
+
+export function buildTmdbTvSeasonByNumberUrl(
+  tmdbTvId: string,
+  seasonNumber: number,
+): string | null {
+  const cleaned = tmdbTvId.trim();
+  if (!/^\d+$/.test(cleaned)) return null;
+  if (!isPositiveInteger(seasonNumber)) return null;
+  return `https://www.themoviedb.org/tv/${encodeURIComponent(cleaned)}/season/${seasonNumber}`;
+}
+
+export function buildTmdbTvEpisodeByNumberUrl(
+  tmdbTvId: string,
+  seasonNumber: number,
+  episodeNumber: number,
+): string | null {
+  const cleaned = tmdbTvId.trim();
+  if (!/^\d+$/.test(cleaned)) return null;
+  if (!isPositiveInteger(seasonNumber) || !isPositiveInteger(episodeNumber)) return null;
+  return `https://www.themoviedb.org/tv/${encodeURIComponent(cleaned)}/season/${seasonNumber}/episode/${episodeNumber}`;
 }
 
 export function buildTmdbSearchUrl(query: string): string {
@@ -163,6 +207,29 @@ export function buildTraktUrl(traktId: string): string {
 
 export function buildTraktMovieUrl(traktMovieId: string): string {
   return `https://trakt.tv/movies/${encodeURIComponent(traktMovieId)}`;
+}
+
+export function buildTraktSeasonUrl(
+  traktShowId: string,
+  seasonNumber: number,
+): string | null {
+  const cleaned = traktShowId.trim().replace(/^\/+|\/+$/g, '');
+  if (!/^shows\/[^/]+$/i.test(cleaned)) return null;
+  if (!isPositiveInteger(seasonNumber)) return null;
+  const slug = cleaned.slice('shows/'.length);
+  return `https://trakt.tv/shows/${encodeURIComponent(slug)}/seasons/${seasonNumber}`;
+}
+
+export function buildTraktEpisodeUrl(
+  traktShowId: string,
+  seasonNumber: number,
+  episodeNumber: number,
+): string | null {
+  const cleaned = traktShowId.trim().replace(/^\/+|\/+$/g, '');
+  if (!/^shows\/[^/]+$/i.test(cleaned)) return null;
+  if (!isPositiveInteger(seasonNumber) || !isPositiveInteger(episodeNumber)) return null;
+  const slug = cleaned.slice('shows/'.length);
+  return `https://trakt.tv/shows/${encodeURIComponent(slug)}/seasons/${seasonNumber}/episodes/${episodeNumber}`;
 }
 
 export function buildTraktSearchUrl(query: string): string {
@@ -197,6 +264,32 @@ export function buildRottenTomatoesUrl(rottenTomatoesId: string): string {
   return `https://www.rottentomatoes.com/${encodedPath}`;
 }
 
+export function buildRottenTomatoesSeasonUrl(
+  rottenTomatoesShowId: string,
+  seasonNumber: number,
+): string | null {
+  const cleaned = rottenTomatoesShowId.trim().replace(/^\/+|\/+$/g, '');
+  if (!/^tv\/[^/]+$/i.test(cleaned)) return null;
+  if (!isPositiveInteger(seasonNumber)) return null;
+  const slug = cleaned.slice('tv/'.length);
+  const seasonPart = String(seasonNumber).padStart(2, '0');
+  return `https://www.rottentomatoes.com/tv/${encodeURIComponent(slug)}/s${seasonPart}`;
+}
+
+export function buildRottenTomatoesEpisodeUrl(
+  rottenTomatoesShowId: string,
+  seasonNumber: number,
+  episodeNumber: number,
+): string | null {
+  const cleaned = rottenTomatoesShowId.trim().replace(/^\/+|\/+$/g, '');
+  if (!/^tv\/[^/]+$/i.test(cleaned)) return null;
+  if (!isPositiveInteger(seasonNumber) || !isPositiveInteger(episodeNumber)) return null;
+  const slug = cleaned.slice('tv/'.length);
+  const seasonPart = String(seasonNumber).padStart(2, '0');
+  const episodePart = String(episodeNumber).padStart(2, '0');
+  return `https://www.rottentomatoes.com/tv/${encodeURIComponent(slug)}/s${seasonPart}/e${episodePart}`;
+}
+
 export function buildRottenTomatoesSearchUrl(query: string): string {
   const url = new URL('https://www.rottentomatoes.com/search');
   const trimmed = query.trim();
@@ -214,6 +307,17 @@ export function buildMetacriticUrl(metacriticId: string): string {
     .map((segment) => encodeURIComponent(segment))
     .join('/');
   return `https://www.metacritic.com/${encodedPath}/`;
+}
+
+export function buildMetacriticSeasonUrl(
+  metacriticShowId: string,
+  seasonNumber: number,
+): string | null {
+  const cleaned = metacriticShowId.trim().replace(/^\/+|\/+$/g, '');
+  if (!/^tv\/[^/]+$/i.test(cleaned)) return null;
+  if (!isPositiveInteger(seasonNumber)) return null;
+  const slug = cleaned.slice('tv/'.length);
+  return `https://www.metacritic.com/tv/${encodeURIComponent(slug)}/season-${seasonNumber}/`;
 }
 
 export function buildMetacriticSearchUrl(query: string): string {

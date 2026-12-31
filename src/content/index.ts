@@ -175,6 +175,7 @@ function getCurrentRouteKey(): string {
 
 let lastProcessedSignature: string | null = null;
 let lastResultForSignature: WikidataLookupResult | null = null;
+let lastParentResultForSignature: WikidataLookupResult | null = null;
 let lastRouteKey = getCurrentRouteKey();
 let lastPlexBridgeProbePath: string | null = null;
 let lastPlexBridgeProbeAt = 0;
@@ -1509,6 +1510,7 @@ async function processTvmazePage(pathname: string, forceRefresh: boolean): Promi
     clearWatchCompanionLinks(document);
     lastProcessedSignature = null;
     lastResultForSignature = null;
+    lastParentResultForSignature = null;
     return;
   }
 
@@ -1535,6 +1537,7 @@ async function processTvmazePage(pathname: string, forceRefresh: boolean): Promi
     clearWatchCompanionLinks(document);
     lastProcessedSignature = null;
     lastResultForSignature = null;
+    lastParentResultForSignature = null;
     return;
   }
 
@@ -1549,6 +1552,9 @@ async function processTvmazePage(pathname: string, forceRefresh: boolean): Promi
     if (!hasRenderedTvmazeSignature(context.target, renderSignature)) {
       renderTvmazeWatchCompanionLinks(context.target, lastResultForSignature, {
         entityKind: context.entityKind,
+        seasonNumber: context.seasonNumber,
+        episodePosition: context.episodePosition,
+        parentSeriesResult: lastParentResultForSignature,
         isAnime: context.isAnime,
         isDark: context.isDark,
         searchTitle: context.searchTitle,
@@ -1565,8 +1571,35 @@ async function processTvmazePage(pathname: string, forceRefresh: boolean): Promi
   const token = ++requestSeq;
   lastProcessedSignature = context.signature;
   lastResultForSignature = null;
+  lastParentResultForSignature = null;
 
-  const response = await requestLookup(context.ids, forceRefresh);
+  const needsParentSeriesLookup =
+    Boolean(context.parentShowId) &&
+    ((context.kind === 'season' &&
+      Boolean(context.seasonNumber) &&
+      hostSites.some(
+        (site) =>
+          site === 'tmdb' ||
+          site === 'trakt' ||
+          site === 'rottentomatoes' ||
+          site === 'metacritic',
+      )) ||
+      (context.kind === 'episode' &&
+        Boolean(context.episodePosition) &&
+        hostSites.some(
+          (site) =>
+            site === 'kinopoisk' ||
+            site === 'tmdb' ||
+            site === 'trakt' ||
+            site === 'rottentomatoes',
+        )));
+
+  const [response, parentResponse] = await Promise.all([
+    requestLookup(context.ids, forceRefresh),
+    needsParentSeriesLookup && context.parentShowId
+      ? requestLookup({ entityKind: 'title', tvmazeShowId: context.parentShowId }, forceRefresh)
+      : Promise.resolve(null),
+  ]);
 
   if (token !== requestSeq) {
     return;
@@ -1588,9 +1621,14 @@ async function processTvmazePage(pathname: string, forceRefresh: boolean): Promi
     return;
   }
 
+  const parentSeriesResult = parentResponse?.ok ? parentResponse.data : null;
   lastResultForSignature = response.data;
+  lastParentResultForSignature = parentSeriesResult;
   renderTvmazeWatchCompanionLinks(activeTarget, response.data, {
     entityKind: context.entityKind,
+    seasonNumber: context.seasonNumber,
+    episodePosition: context.episodePosition,
+    parentSeriesResult,
     isAnime: context.isAnime,
     isDark: context.isDark,
     searchTitle: context.searchTitle,
@@ -1836,6 +1874,7 @@ async function processCurrentPage(forceRefresh = false): Promise<void> {
     lastRouteKey = routeKey;
     lastProcessedSignature = null;
     lastResultForSignature = null;
+    lastParentResultForSignature = null;
     requestSeq++;
     clearWatchCompanionLinks(document);
     emitDebugLog('route_change', { from: prevRouteKey, to: routeKey });

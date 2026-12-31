@@ -14,7 +14,9 @@ import {
   buildOkkoMovieUrl,
   buildPlexUrl,
   buildRottenTomatoesUrl,
+  buildTmdbEpisodeUrl,
   buildTmdbMovieUrl,
+  buildTmdbSeasonUrl,
   buildTmdbTvUrl,
   buildTraktMovieUrl,
   buildTraktUrl,
@@ -34,11 +36,21 @@ interface ScopedOutputProperty {
 
 const SEASON_OUTPUT_PROPERTIES: readonly ScopedOutputProperty[] = [
   { varName: 'tvmazeSeasonId', property: 'wdt:P10669' },
+  { varName: 'plexId', property: 'wdt:P11460' },
+  { varName: 'tmdbSeasonId', property: 'wdt:P12558' },
+  { varName: 'traktId', property: 'wdt:P8013' },
+  { varName: 'rottenTomatoesId', property: 'wdt:P1258' },
+  { varName: 'metacriticId', property: 'wdt:P1712' },
 ];
 
 const EPISODE_OUTPUT_PROPERTIES: readonly ScopedOutputProperty[] = [
   { varName: 'tvmazeEpisodeId', property: 'wdt:P11294' },
   { varName: 'imdbId', property: 'wdt:P345' },
+  { varName: 'plexId', property: 'wdt:P11460' },
+  { varName: 'tmdbEpisodeId', property: 'wdt:P12559' },
+  { varName: 'traktId', property: 'wdt:P8013' },
+  { varName: 'rottenTomatoesId', property: 'wdt:P1258' },
+  { varName: 'metacriticId', property: 'wdt:P1712' },
 ];
 
 const PRIORITY: Record<MatchSource, number> = {
@@ -52,6 +64,8 @@ const PRIORITY: Record<MatchSource, number> = {
   imdb: 2,
   tmdbMovie: 2,
   tmdbTv: 2,
+  tmdbSeason: 2,
+  tmdbEpisode: 2,
   metacritic: 2,
   tvmazeShow: 2,
   tvmazeSeason: 2,
@@ -124,8 +138,8 @@ export function resolveEntityKind(ids: ExternalIds): EntityKind {
   if (ids.entityKind === 'season' || ids.entityKind === 'episode' || ids.entityKind === 'title') {
     return ids.entityKind;
   }
-  if (ids.tvmazeEpisodeId) return 'episode';
-  if (ids.tvmazeSeasonId) return 'season';
+  if (ids.tvmazeEpisodeId || ids.tmdbEpisodeId) return 'episode';
+  if (ids.tvmazeSeasonId || ids.tmdbSeasonId) return 'season';
   return 'title';
 }
 
@@ -149,6 +163,18 @@ export function normalizeExternalIds(ids: ExternalIds): ExternalIds {
   }
   if (ids.tmdbTvId && /^\d+$/.test(ids.tmdbTvId.trim())) {
     normalized.tmdbTvId = ids.tmdbTvId.trim();
+  }
+  if (ids.tmdbSeasonId) {
+    const normalizedTmdbSeason = normalizePositiveIntegerId(ids.tmdbSeasonId);
+    if (normalizedTmdbSeason) {
+      normalized.tmdbSeasonId = normalizedTmdbSeason;
+    }
+  }
+  if (ids.tmdbEpisodeId) {
+    const normalizedTmdbEpisode = normalizePositiveIntegerId(ids.tmdbEpisodeId);
+    if (normalizedTmdbEpisode) {
+      normalized.tmdbEpisodeId = normalizedTmdbEpisode;
+    }
   }
   if (ids.crunchyrollId && /^[A-Za-z0-9]+$/.test(ids.crunchyrollId.trim())) {
     normalized.crunchyrollId = ids.crunchyrollId.trim().toUpperCase();
@@ -239,6 +265,8 @@ export function hasAnyExternalId(ids: ExternalIds): boolean {
       ids.kinopoiskId ||
       ids.tmdbMovieId ||
       ids.tmdbTvId ||
+      ids.tmdbSeasonId ||
+      ids.tmdbEpisodeId ||
       ids.crunchyrollId ||
       ids.crunchyrollLegacyId ||
       ids.disneyPlusId ||
@@ -269,6 +297,8 @@ export function buildLookupCacheKey(rawIds: ExternalIds): string {
   if (ids.kinopoiskId) parts.push(`kp=${ids.kinopoiskId}`);
   if (ids.tmdbMovieId) parts.push(`tmdbm=${ids.tmdbMovieId}`);
   if (ids.tmdbTvId) parts.push(`tmdbtv=${ids.tmdbTvId}`);
+  if (ids.tmdbSeasonId) parts.push(`tmdbs=${ids.tmdbSeasonId}`);
+  if (ids.tmdbEpisodeId) parts.push(`tmdbe=${ids.tmdbEpisodeId}`);
   if (ids.crunchyrollId) parts.push(`cr=${ids.crunchyrollId}`);
   if (ids.crunchyrollLegacyId) parts.push(`crl=${ids.crunchyrollLegacyId}`);
   if (ids.disneyPlusId) parts.push(`dp=${ids.disneyPlusId}`);
@@ -344,6 +374,31 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
         `      {\n        ?item wdt:P10669 "${ids.tvmazeSeasonId}" .\n        BIND("${formatMatchKey('tvmazeSeason')}" AS ?matchKey)\n      }`,
       );
     }
+    if (ids.plexId) {
+      branches.push(
+        `      {\n        ?item wdt:P11460 "${ids.plexId}" .\n        BIND("${formatMatchKey('plex')}" AS ?matchKey)\n      }`,
+      );
+    }
+    if (ids.tmdbSeasonId) {
+      branches.push(
+        `      {\n        ?item wdt:P12558 "${ids.tmdbSeasonId}" .\n        BIND("${formatMatchKey('tmdbSeason')}" AS ?matchKey)\n      }`,
+      );
+    }
+    if (ids.traktId) {
+      branches.push(
+        `      {\n        ?item wdt:P8013 "${ids.traktId}" .\n        BIND("${formatMatchKey('trakt')}" AS ?matchKey)\n      }`,
+      );
+    }
+    if (ids.rottenTomatoesId) {
+      branches.push(
+        `      {\n        ?item wdt:P1258 "${ids.rottenTomatoesId}" .\n        BIND("${formatMatchKey('rottenTomatoes')}" AS ?matchKey)\n      }`,
+      );
+    }
+    if (ids.metacriticId) {
+      branches.push(
+        `      {\n        ?item wdt:P1712 "${ids.metacriticId}" .\n        BIND("${formatMatchKey('metacritic')}" AS ?matchKey)\n      }`,
+      );
+    }
     return buildScopedSparqlQuery(branches, SEASON_OUTPUT_PROPERTIES);
   }
 
@@ -356,6 +411,31 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     if (ids.imdbId) {
       branches.push(
         `      {\n        ?item wdt:P345 "${ids.imdbId}" .\n        BIND("${formatMatchKey('imdb')}" AS ?matchKey)\n      }`,
+      );
+    }
+    if (ids.plexId) {
+      branches.push(
+        `      {\n        ?item wdt:P11460 "${ids.plexId}" .\n        BIND("${formatMatchKey('plex')}" AS ?matchKey)\n      }`,
+      );
+    }
+    if (ids.tmdbEpisodeId) {
+      branches.push(
+        `      {\n        ?item wdt:P12559 "${ids.tmdbEpisodeId}" .\n        BIND("${formatMatchKey('tmdbEpisode')}" AS ?matchKey)\n      }`,
+      );
+    }
+    if (ids.traktId) {
+      branches.push(
+        `      {\n        ?item wdt:P8013 "${ids.traktId}" .\n        BIND("${formatMatchKey('trakt')}" AS ?matchKey)\n      }`,
+      );
+    }
+    if (ids.rottenTomatoesId) {
+      branches.push(
+        `      {\n        ?item wdt:P1258 "${ids.rottenTomatoesId}" .\n        BIND("${formatMatchKey('rottenTomatoes')}" AS ?matchKey)\n      }`,
+      );
+    }
+    if (ids.metacriticId) {
+      branches.push(
+        `      {\n        ?item wdt:P1712 "${ids.metacriticId}" .\n        BIND("${formatMatchKey('metacritic')}" AS ?matchKey)\n      }`,
       );
     }
     return buildScopedSparqlQuery(branches, EPISODE_OUTPUT_PROPERTIES);
@@ -638,6 +718,8 @@ function isMatchSource(value: string | undefined): value is MatchSource {
     value === 'kinopoisk' ||
     value === 'tmdbMovie' ||
     value === 'tmdbTv' ||
+    value === 'tmdbSeason' ||
+    value === 'tmdbEpisode' ||
     value === 'crunchyroll' ||
     value === 'crunchyrollLegacy' ||
     value === 'disneyPlus' ||
@@ -682,8 +764,10 @@ function normalizeTraktId(value: string | undefined): string | null {
 
 function normalizeRottenTomatoesId(value: string | undefined): string | null {
   const trimmed = value?.trim().replace(/^\/+|\/+$/g, '');
-  if (!trimmed) return null;
-  return /^(?:m|tv)\/[a-z0-9][a-z0-9_-]*$/i.test(trimmed) ? trimmed.toLowerCase() : null;
+  if (!trimmed || trimmed.includes('..')) return null;
+  return /^(?:m|tv)\/[a-z0-9][a-z0-9_-]*(?:\/s\d+(?:\/e\d+)?)?$/i.test(trimmed)
+    ? trimmed.toLowerCase()
+    : null;
 }
 
 function normalizeLetterboxdId(value: string | undefined): string | null {
@@ -759,6 +843,8 @@ interface CandidateItem {
   childKinopoiskId: string | null;
   tmdbTvId: string | null;
   tmdbMovieId: string | null;
+  tmdbSeasonId: string | null;
+  tmdbEpisodeId: string | null;
   parentTmdbTvId: string | null;
   parentTmdbMovieId: string | null;
   childTmdbTvId: string | null;
@@ -867,6 +953,8 @@ export function parseSparqlResponse(
 
     const tmdbTvId = normalizeNumericId(row.tmdbTvId?.value);
     const tmdbMovieId = normalizeNumericId(row.tmdbMovieId?.value);
+    const tmdbSeasonId = normalizePositiveIntegerId(row.tmdbSeasonId?.value);
+    const tmdbEpisodeId = normalizePositiveIntegerId(row.tmdbEpisodeId?.value);
     const parentTmdbTvId = normalizeNumericId(row.parentTmdbTv?.value);
     const parentTmdbMovieId = normalizeNumericId(row.parentTmdbMovie?.value);
     const childTmdbTvId = normalizeNumericId(row.childTmdbTv?.value);
@@ -938,6 +1026,8 @@ export function parseSparqlResponse(
         childKinopoiskId,
         tmdbTvId,
         tmdbMovieId,
+        tmdbSeasonId,
+        tmdbEpisodeId,
         parentTmdbTvId,
         parentTmdbMovieId,
         childTmdbTvId,
@@ -1019,6 +1109,8 @@ export function parseSparqlResponse(
       if (!existing.childKinopoiskId && childKinopoiskId) existing.childKinopoiskId = childKinopoiskId;
       if (!existing.tmdbTvId && tmdbTvId) existing.tmdbTvId = tmdbTvId;
       if (!existing.tmdbMovieId && tmdbMovieId) existing.tmdbMovieId = tmdbMovieId;
+      if (!existing.tmdbSeasonId && tmdbSeasonId) existing.tmdbSeasonId = tmdbSeasonId;
+      if (!existing.tmdbEpisodeId && tmdbEpisodeId) existing.tmdbEpisodeId = tmdbEpisodeId;
       if (!existing.parentTmdbTvId && parentTmdbTvId) existing.parentTmdbTvId = parentTmdbTvId;
       if (!existing.parentTmdbMovieId && parentTmdbMovieId) existing.parentTmdbMovieId = parentTmdbMovieId;
       if (!existing.childTmdbTvId && childTmdbTvId) existing.childTmdbTvId = childTmdbTvId;
@@ -1103,7 +1195,7 @@ export function parseSparqlResponse(
     (c.childPlexId ? 1 : 0) +
     (c.imdbId ? 2 : 0) +
     (c.kinopoiskId ? 2 : 0) +
-    (c.tmdbTvId || c.tmdbMovieId ? 2 : 0) +
+    (c.tmdbTvId || c.tmdbMovieId || c.tmdbSeasonId || c.tmdbEpisodeId ? 2 : 0) +
     (c.traktId || c.traktMovieId ? 2 : 0) +
     (c.letterboxdId ? 2 : 0) +
     (c.rottenTomatoesId ? 2 : 0) +
@@ -1120,12 +1212,27 @@ export function parseSparqlResponse(
   const primary = sorted[0]!;
 
   if (entityKind === 'season') {
+    const resolvedSeasonPlexId = pickFirst(primary, sorted, [(c) => c.plexId]);
+    const resolvedTmdbSeasonId = pickFirst(primary, sorted, [(c) => c.tmdbSeasonId]);
+    const resolvedSeasonTraktId = pickFirst(primary, sorted, [(c) => c.traktId]);
+    const resolvedSeasonRtId = pickFirst(primary, sorted, [(c) => c.rottenTomatoesId]);
+    const resolvedSeasonMcId = pickFirst(primary, sorted, [(c) => c.metacriticId]);
     const resolvedTvmazeSeasonId = pickFirst(primary, sorted, [(c) => c.tvmazeSeasonId]);
     return {
       ...EMPTY_LOOKUP_RESULT,
       entityKind: 'season',
       wikidataId: primary.qid,
       wikidataUrl: buildWikidataEntityUrl(primary.qid),
+      plexId: resolvedSeasonPlexId,
+      plexUrl: resolvedSeasonPlexId ? buildPlexUrl(resolvedSeasonPlexId) : null,
+      tmdbId: resolvedTmdbSeasonId,
+      tmdbUrl: resolvedTmdbSeasonId ? buildTmdbSeasonUrl(resolvedTmdbSeasonId) : null,
+      traktId: resolvedSeasonTraktId,
+      traktUrl: resolvedSeasonTraktId ? buildTraktUrl(resolvedSeasonTraktId) : null,
+      rottenTomatoesId: resolvedSeasonRtId,
+      rottenTomatoesUrl: resolvedSeasonRtId ? buildRottenTomatoesUrl(resolvedSeasonRtId) : null,
+      metacriticId: resolvedSeasonMcId,
+      metacriticUrl: resolvedSeasonMcId ? buildMetacriticUrl(resolvedSeasonMcId) : null,
       tvmazeId: resolvedTvmazeSeasonId,
       tvmazeUrl: resolvedTvmazeSeasonId ? buildTvmazeSeasonUrl(resolvedTvmazeSeasonId) : null,
       matchedBy: primary.matchedBy,
@@ -1133,15 +1240,30 @@ export function parseSparqlResponse(
   }
 
   if (entityKind === 'episode') {
+    const resolvedEpisodePlexId = pickFirst(primary, sorted, [(c) => c.plexId]);
     const resolvedEpisodeImdbId = pickFirst(primary, sorted, [(c) => c.imdbId]);
+    const resolvedTmdbEpisodeId = pickFirst(primary, sorted, [(c) => c.tmdbEpisodeId]);
+    const resolvedEpisodeTraktId = pickFirst(primary, sorted, [(c) => c.traktId]);
+    const resolvedEpisodeRtId = pickFirst(primary, sorted, [(c) => c.rottenTomatoesId]);
+    const resolvedEpisodeMcId = pickFirst(primary, sorted, [(c) => c.metacriticId]);
     const resolvedTvmazeEpisodeId = pickFirst(primary, sorted, [(c) => c.tvmazeEpisodeId]);
     return {
       ...EMPTY_LOOKUP_RESULT,
       entityKind: 'episode',
       wikidataId: primary.qid,
       wikidataUrl: buildWikidataEntityUrl(primary.qid),
+      plexId: resolvedEpisodePlexId,
+      plexUrl: resolvedEpisodePlexId ? buildPlexUrl(resolvedEpisodePlexId) : null,
       imdbId: resolvedEpisodeImdbId,
       imdbUrl: resolvedEpisodeImdbId ? buildImdbUrl(resolvedEpisodeImdbId) : null,
+      tmdbId: resolvedTmdbEpisodeId,
+      tmdbUrl: resolvedTmdbEpisodeId ? buildTmdbEpisodeUrl(resolvedTmdbEpisodeId) : null,
+      traktId: resolvedEpisodeTraktId,
+      traktUrl: resolvedEpisodeTraktId ? buildTraktUrl(resolvedEpisodeTraktId) : null,
+      rottenTomatoesId: resolvedEpisodeRtId,
+      rottenTomatoesUrl: resolvedEpisodeRtId ? buildRottenTomatoesUrl(resolvedEpisodeRtId) : null,
+      metacriticId: resolvedEpisodeMcId,
+      metacriticUrl: resolvedEpisodeMcId ? buildMetacriticUrl(resolvedEpisodeMcId) : null,
       tvmazeId: resolvedTvmazeEpisodeId,
       tvmazeUrl: resolvedTvmazeEpisodeId ? buildTvmazeEpisodeUrl(resolvedTvmazeEpisodeId) : null,
       matchedBy: primary.matchedBy,

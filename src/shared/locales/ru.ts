@@ -144,6 +144,8 @@ export const ruMessages: Messages = {
 
   'ui.site.openOn': 'Открыть на {site}',
   'ui.site.searchOn': 'Поиск на {site}',
+  'ui.site.inferredSeason': '{site} — ссылка по сериалу и номеру сезона (S{season})',
+  'ui.site.inferredEpisode': '{site} — ссылка по сериалу и номеру эпизода ({episode})',
   'ui.site.notLinkedSearch': 'Не привязано к {site} — искать «{query}»',
   'ui.site.notLinkedOpenSearch': 'Не привязано к {site} — открыть поиск («{query}»)',
 
@@ -151,6 +153,8 @@ export const ruMessages: Messages = {
   'ui.matchSource.kinopoisk': 'Кинопоиску',
   'ui.matchSource.tmdbMovie': 'TMDB (P4947)',
   'ui.matchSource.tmdbTv': 'TMDB (P4983)',
+  'ui.matchSource.tmdbSeason': 'TMDB (P12558)',
+  'ui.matchSource.tmdbEpisode': 'TMDB (P12559)',
   'ui.matchSource.crunchyrollLegacy': 'старому ID Crunchyroll (P4110)',
   'ui.matchSource.disneyPlusSeries': 'старому ID сериала Disney+ (P7596)',
   'ui.matchSource.disneyPlusMovie': 'старому ID фильма Disney+ (P7595)',

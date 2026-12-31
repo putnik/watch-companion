@@ -101,8 +101,26 @@ export const SUPPORTED_SITES: readonly SiteOption[] = [
  */
 export const ENTITY_KIND_SUPPORTED_SITES: Readonly<Record<EntityKind, ReadonlySet<SiteId> | null>> = {
   title: null,
-  season: new Set<SiteId>(['wikidata', 'tvmaze']),
-  episode: new Set<SiteId>(['wikidata', 'imdb', 'tvmaze']),
+  season: new Set<SiteId>([
+    'wikidata',
+    'plex',
+    'tmdb',
+    'trakt',
+    'rottentomatoes',
+    'metacritic',
+    'tvmaze',
+  ]),
+  episode: new Set<SiteId>([
+    'wikidata',
+    'plex',
+    'imdb',
+    'kinopoisk',
+    'tmdb',
+    'trakt',
+    'rottentomatoes',
+    'metacritic',
+    'tvmaze',
+  ]),
 };
 
 export function isSiteSupportedForEntityKind(site: SiteId, entityKind: EntityKind): boolean {
