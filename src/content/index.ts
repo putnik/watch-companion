@@ -66,6 +66,12 @@ import {
   parseLetterboxdPath,
 } from './letterboxd.ts';
 import {
+  extractMetacriticPageContext,
+  findMetacriticInjectionTarget,
+  isMetacriticHostname,
+  parseMetacriticPath,
+} from './metacritic.ts';
+import {
   extractMyShowsPageContext,
   findMyShowsTabsTarget,
   parseMyShowsPath,
@@ -113,6 +119,7 @@ import {
   hasRenderedImdbSignature,
   hasRenderedKinopoiskSignature,
   hasRenderedLetterboxdSignature,
+  hasRenderedMetacriticSignature,
   hasRenderedOkkoSignature,
   hasRenderedPlexSignature,
   hasRenderedRottenTomatoesSignature,
@@ -124,6 +131,7 @@ import {
   renderImdbWatchCompanionLinks,
   renderKinopoiskWatchCompanionLinks,
   renderLetterboxdWatchCompanionLinks,
+  renderMetacriticWatchCompanionLinks,
   renderOkkoWatchCompanionLinks,
   renderPlexWatchCompanionLinks,
   renderRottenTomatoesWatchCompanionLinks,
@@ -1193,6 +1201,94 @@ async function processRottenTomatoesPage(pathname: string, forceRefresh: boolean
   });
 }
 
+async function processMetacriticPage(pathname: string, forceRefresh: boolean): Promise<void> {
+  if (!parseMetacriticPath(pathname)) {
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const [enabledSites, showMissingLinks] = await Promise.all([
+    ensureEnabledSites(),
+    ensureShowMissingLinks(),
+  ]);
+  if (
+    !enabledSites ||
+    showMissingLinks === null ||
+    isDisposed ||
+    window.location.pathname !== pathname
+  ) {
+    return;
+  }
+
+  const hostSites = getSitesForHost(enabledSites, 'metacritic');
+  if (hostSites.length === 0) {
+    requestSeq++;
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const context = extractMetacriticPageContext(document, pathname, enabledSites);
+  if (!context) {
+    return;
+  }
+
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks);
+
+  if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
+    if (!hasRenderedMetacriticSignature(context.target, renderSignature)) {
+      renderMetacriticWatchCompanionLinks(context.target, lastResultForSignature, {
+        isAnime: context.isAnime,
+        searchTitle: context.searchTitle,
+        signature: renderSignature,
+        enabledSites,
+        currentId: context.metacriticId,
+        showMissingLinks,
+      });
+    }
+    return;
+  }
+
+  const token = ++requestSeq;
+  lastProcessedSignature = context.signature;
+  lastResultForSignature = null;
+
+  const response = await requestLookup(context.ids, forceRefresh);
+
+  if (token !== requestSeq) {
+    return;
+  }
+
+  if (!response || !response.ok) {
+    lastProcessedSignature = null;
+    return;
+  }
+
+  if (window.location.pathname !== pathname) {
+    return;
+  }
+
+  const activeTarget =
+    findMetacriticInjectionTarget(document) ??
+    (context.target.element.isConnected ? context.target : null);
+  if (!activeTarget) {
+    return;
+  }
+
+  lastResultForSignature = response.data;
+  renderMetacriticWatchCompanionLinks(activeTarget, response.data, {
+    isAnime: context.isAnime,
+    searchTitle: context.searchTitle,
+    signature: renderSignature,
+    enabledSites,
+    currentId: context.metacriticId,
+    showMissingLinks,
+  });
+}
+
 async function processOkkoPage(pathname: string, forceRefresh: boolean): Promise<void> {
   const parsedPath = parseOkkoPath(pathname);
   if (!parsedPath) {
@@ -1434,6 +1530,8 @@ async function processCurrentPage(forceRefresh = false): Promise<void> {
     await processLetterboxdPage(pathname, forceRefresh);
   } else if (isRottenTomatoesHostname(window.location.hostname)) {
     await processRottenTomatoesPage(pathname, forceRefresh);
+  } else if (isMetacriticHostname(window.location.hostname)) {
+    await processMetacriticPage(pathname, forceRefresh);
   } else {
     await processMyShowsPage(pathname, forceRefresh);
   }

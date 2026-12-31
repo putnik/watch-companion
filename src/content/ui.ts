@@ -14,6 +14,7 @@ import {
   buildKinopoiskSearchUrl,
   buildLetterboxdSearchUrl,
   buildMalSearchUrl,
+  buildMetacriticSearchUrl,
   buildMyShowsSearchUrl,
   buildOkkoSearchUrl,
   buildPlexSearchUrl,
@@ -31,6 +32,7 @@ import {
 } from './kinopoisk.ts';
 import type { OkkoInjectionTarget } from './okko.ts';
 import type { LetterboxdInjectionTarget } from './letterboxd.ts';
+import type { MetacriticInjectionTarget } from './metacritic.ts';
 import type { PlexInjectionTarget } from './plex.ts';
 import type { RottenTomatoesInjectionTarget } from './rottentomatoes.ts';
 import type { TmdbInjectionTarget } from './tmdb.ts';
@@ -50,6 +52,7 @@ import {
   createKinopoiskIcon,
   createLetterboxdIcon,
   createMalIcon,
+  createMetacriticIcon,
   createMyShowsIcon,
   createOkkoIcon,
   createPlexIcon,
@@ -97,6 +100,10 @@ function formatMatchSourceLabel(matchedBy: WikidataLookupResult['matchedBy']): s
       return 'Rotten Tomatoes (P1258)';
     case 'letterboxd':
       return 'Letterboxd (P6127)';
+    case 'metacritic':
+      return 'Metacritic (P1712)';
+    case 'tvGuide':
+      return 'TV Guide (P3804)';
     default:
       return 'другому ID';
   }
@@ -292,6 +299,23 @@ function buildDescriptorForSite(
             ariaLabel: isLinked
               ? `Открыть в Викиданных (${result.wikidataId})`
               : `Открыть в Викиданных (${result.wikidataId}), нет связи Rotten Tomatoes (P1258)`,
+            isMissing: !isLinked,
+          };
+        }
+
+        if (host === 'metacritic') {
+          const isLinked =
+            result.matchedBy === 'metacritic' ||
+            Boolean(currentId && result.metacriticId?.toLowerCase() === currentId.toLowerCase());
+          return {
+            kind: 'wikidata',
+            href: result.wikidataUrl,
+            title: isLinked
+              ? `Викиданные (${result.wikidataId})`
+              : `Викиданные (${result.wikidataId}) — найдено по ${formatMatchSourceLabel(result.matchedBy)}, нет связи Metacritic (P1712)`,
+            ariaLabel: isLinked
+              ? `Открыть в Викиданных (${result.wikidataId})`
+              : `Открыть в Викиданных (${result.wikidataId}), нет связи Metacritic (P1712)`,
             isMissing: !isLinked,
           };
         }
@@ -587,6 +611,30 @@ function buildDescriptorForSite(
           ? `Не привязано к Rotten Tomatoes — искать «${searchTitle}»`
           : 'Поиск на Rotten Tomatoes',
         ariaLabel: 'Поиск на Rotten Tomatoes',
+        isMissing: true,
+      };
+    }
+
+    case 'metacritic': {
+      if (result.metacriticUrl) {
+        return {
+          kind: 'metacritic',
+          href: result.metacriticUrl,
+          title: 'Metacritic',
+          ariaLabel: 'Открыть на Metacritic',
+          isMissing: false,
+        };
+      }
+      if (!showMissingLinks) {
+        return null;
+      }
+      return {
+        kind: 'metacritic',
+        href: buildMetacriticSearchUrl(searchTitle),
+        title: searchTitle
+          ? `Не привязано к Metacritic — искать «${searchTitle}»`
+          : 'Поиск на Metacritic',
+        ariaLabel: 'Поиск на Metacritic',
         isMissing: true,
       };
     }
@@ -950,6 +998,36 @@ export function buildRottenTomatoesLinkDescriptors(
   return links;
 }
 
+export function buildMetacriticLinkDescriptors(
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    enabledSites?: readonly SiteId[];
+    currentId?: string;
+    showMissingLinks?: boolean;
+  },
+): LinkDescriptor[] {
+  const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'metacritic');
+  const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const links: LinkDescriptor[] = [];
+
+  for (const site of sites) {
+    const descriptor = buildDescriptorForSite(site, result, {
+      host: 'metacritic',
+      isAnime: Boolean(options.isAnime),
+      searchTitle: options.searchTitle,
+      currentId: options.currentId,
+      showMissingLinks,
+    });
+    if (descriptor) {
+      links.push(descriptor);
+    }
+  }
+
+  return links;
+}
+
 function createIconForKind(kind: LinkDescriptor['kind']): SVGSVGElement {
   switch (kind) {
     case 'wikidata':
@@ -976,6 +1054,8 @@ function createIconForKind(kind: LinkDescriptor['kind']): SVGSVGElement {
       return createLetterboxdIcon();
     case 'rottentomatoes':
       return createRottenTomatoesIcon();
+    case 'metacritic':
+      return createMetacriticIcon();
     case 'mal':
       return createMalIcon();
   }
@@ -1348,6 +1428,13 @@ export function hasRenderedLetterboxdSignature(
 
 export function hasRenderedRottenTomatoesSignature(
   target: RottenTomatoesInjectionTarget,
+  signature: string,
+): boolean {
+  return hasRenderedImdbSignature(target, signature);
+}
+
+export function hasRenderedMetacriticSignature(
+  target: MetacriticInjectionTarget,
   signature: string,
 ): boolean {
   return hasRenderedImdbSignature(target, signature);
@@ -2260,6 +2347,59 @@ export function renderRottenTomatoesWatchCompanionLinks(
     const linksInner = mountLinksInShadowRoot(wrapper, {
       innerClassName: linksClassName,
       providerClassName: 'watchcompanion-rt-provider',
+      descriptors,
+      signature: options.signature,
+    });
+
+    if (target.placement === 'append') {
+      target.element.appendChild(wrapper);
+    } else if (target.placement === 'before') {
+      target.element.insertAdjacentElement('beforebegin', wrapper);
+    } else {
+      target.element.insertAdjacentElement('afterend', wrapper);
+    }
+    scheduleHiddenLinksFallbackCheck(linksInner);
+  });
+}
+
+export function renderMetacriticWatchCompanionLinks(
+  target: MetacriticInjectionTarget,
+  result: WikidataLookupResult,
+  options: {
+    isAnime?: boolean;
+    searchTitle: string;
+    signature: string;
+    enabledSites: readonly SiteId[];
+    currentId?: string;
+    showMissingLinks?: boolean;
+  },
+): void {
+  const descriptors = buildMetacriticLinkDescriptors(result, {
+    isAnime: options.isAnime,
+    searchTitle: options.searchTitle,
+    enabledSites: options.enabledSites,
+    currentId: options.currentId,
+    showMissingLinks: options.showMissingLinks,
+  });
+
+  requestAnimationFrame(() => {
+    if (!target.element.isConnected) return;
+
+    clearWatchCompanionLinks(document);
+
+    if (descriptors.length === 0) {
+      return;
+    }
+
+    const wrapper = document.createElement('div');
+    const linksClassName = `watchcompanion-mc-links watchcompanion-mc-links--${target.variant}`;
+    wrapper.className = linksClassName;
+    wrapper.dataset.watchcompanion = 'container';
+    wrapper.dataset.watchcompanionSignature = options.signature;
+
+    const linksInner = mountLinksInShadowRoot(wrapper, {
+      innerClassName: linksClassName,
+      providerClassName: 'watchcompanion-mc-provider',
       descriptors,
       signature: options.signature,
     });

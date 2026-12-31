@@ -206,6 +206,24 @@ export function buildRottenTomatoesSearchUrl(query: string): string {
   return url.toString();
 }
 
+export function buildMetacriticUrl(metacriticId: string): string {
+  const encodedPath = metacriticId
+    .trim()
+    .replace(/^\/+|\/+$/g, '')
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  return `https://www.metacritic.com/${encodedPath}/`;
+}
+
+export function buildMetacriticSearchUrl(query: string): string {
+  const trimmed = query.trim();
+  if (!trimmed) {
+    return 'https://www.metacritic.com/search/';
+  }
+  return `https://www.metacritic.com/search/${encodeURIComponent(trimmed)}/`;
+}
+
 export function buildMalUrl(malId: string): string {
   return `https://myanimelist.net/anime/${encodeURIComponent(malId)}`;
 }

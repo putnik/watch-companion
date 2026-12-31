@@ -493,6 +493,42 @@ export function createRottenTomatoesIcon(): SVGSVGElement {
 }
 
 /**
+ * Official Metacritic circular badge emblem (from metacritic.com header logo SVG).
+ */
+export function createMetacriticIcon(): SVGSVGElement {
+  const svg = createSvgElement('svg', {
+    viewBox: '0 0 40 40',
+    width: '20',
+    height: '20',
+    'aria-hidden': 'true',
+    class: 'watchcompanion-provider__icon watchcompanion-provider__icon--metacritic',
+  });
+
+  svg.appendChild(
+    createSvgElement('path', {
+      fill: '#000000',
+      d: 'M36.978 19.49a17.49 17.49 0 1 1 0-.021',
+    }),
+  );
+
+  svg.appendChild(
+    createSvgElement('path', {
+      fill: '#f2f2f2',
+      d: 'm17.209 32.937 3.41-3.41-6.567-6.567c-.276-.276-.576-.622-.737-1.014-.369-.783-.53-2.004.369-2.903 1.106-1.106 2.58-.645 4.009.784l6.313 6.313 3.41-3.41-6.59-6.59c-.276-.276-.599-.691-.76-1.037-.438-.898-.415-2.027.392-2.834 1.129-1.129 2.603-.714 4.24.922l6.128 6.129 3.41-3.41L27.6 9.274c-3.364-3.364-6.52-3.249-8.686-1.083-.83.83-1.337 1.705-1.59 2.696a6.7 6.7 0 0 0-.092 2.81l-.046.047c-1.66-.691-3.549-.277-5 1.175-1.936 1.935-1.866 3.986-1.636 5.184l-.07.07-1.681-1.36-2.95 2.949c1.037.945 2.282 2.097 3.687 3.502z',
+    }),
+  );
+
+  svg.appendChild(
+    createSvgElement('path', {
+      fill: '#ffbd3f',
+      d: 'M19.982 0A20 20 0 1 0 40 20v-.024A20 20 0 0 0 19.982 0m-.091 4.274A15.665 15.665 0 0 1 35.57 19.921v.018A15.665 15.665 0 1 1 19.89 4.274Z',
+    }),
+  );
+
+  return svg;
+}
+
+/**
  * MyAnimeList signature royal-blue badge with bold white "MAL" wordmark.
  */
 export function createMalIcon(): SVGSVGElement {
@@ -557,6 +593,8 @@ export function createSiteIcon(siteId: SiteId): SVGSVGElement {
       return createLetterboxdIcon();
     case 'rottentomatoes':
       return createRottenTomatoesIcon();
+    case 'metacritic':
+      return createMetacriticIcon();
     case 'mal':
       return createMalIcon();
   }

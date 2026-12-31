@@ -15,7 +15,9 @@ export type MatchSource =
   | 'trakt'
   | 'traktMovie'
   | 'rottenTomatoes'
-  | 'letterboxd';
+  | 'letterboxd'
+  | 'metacritic'
+  | 'tvGuide';
 
 export type SiteRole = 'cinema' | 'tracker' | 'database';
 
@@ -43,6 +45,8 @@ export interface ExternalIds {
   traktMovieId?: string;
   rottenTomatoesId?: string;
   letterboxdId?: string;
+  metacriticId?: string;
+  tvGuideId?: string;
 }
 
 export interface WikidataLookupResult {
@@ -71,6 +75,8 @@ export interface WikidataLookupResult {
   letterboxdUrl: string | null;
   rottenTomatoesId: string | null;
   rottenTomatoesUrl: string | null;
+  metacriticId: string | null;
+  metacriticUrl: string | null;
   malId: string | null;
   malUrl: string | null;
   matchedBy: MatchSource | null;

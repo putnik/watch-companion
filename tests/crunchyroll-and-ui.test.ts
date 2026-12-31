@@ -244,6 +244,7 @@ test('global site settings preserve custom order, normalize, filter current host
     'tmdb',
     'letterboxd',
     'rottentomatoes',
+    'metacritic',
   ]);
 
   // reorderSiteList and moveSiteRelative move items cleanly without off-by-one shifts
@@ -293,6 +294,7 @@ test('global site settings preserve custom order, normalize, filter current host
     'kinopoisk',
     'letterboxd',
     'rottentomatoes',
+    'metacritic',
   ] as const;
   const saved = await setSiteSettings(
     {
