@@ -9,7 +9,7 @@ import {
   type Language,
   type MessageKey,
 } from './i18n.ts';
-import type { SiteCountry, SiteRole } from './types.ts';
+import type { EntityKind, SiteCountry, SiteRole } from './types.ts';
 
 export { DEFAULT_LANGUAGE, detectBrowserLanguage, normalizeLanguage, type Language };
 
@@ -28,6 +28,7 @@ export type SiteId =
   | 'rottentomatoes'
   | 'metacritic'
   | 'tvguide'
+  | 'tvmaze'
   | 'mal';
 
 export type HostSiteId =
@@ -43,7 +44,8 @@ export type HostSiteId =
   | 'letterboxd'
   | 'rottentomatoes'
   | 'metacritic'
-  | 'tvguide';
+  | 'tvguide'
+  | 'tvmaze';
 
 export interface SiteOption {
   id: SiteId;
@@ -89,8 +91,24 @@ export const SUPPORTED_SITES: readonly SiteOption[] = [
   { id: 'rottentomatoes', label: 'Rotten Tomatoes', roles: ['database'], country: 'global' },
   { id: 'metacritic', label: 'Metacritic', roles: ['database'], country: 'global' },
   { id: 'tvguide', label: 'TV Guide', roles: ['database'], country: 'global' },
+  { id: 'tvmaze', label: 'TVmaze', roles: ['database'], country: 'global' },
   { id: 'mal', label: 'MyAnimeList', roles: ['tracker'], country: 'global' },
 ] as const;
+
+/**
+ * Sites that have dedicated Wikidata properties for non-title entities (seasons / episodes).
+ * `null` means all supported sites apply (standard show/movie pages).
+ */
+export const ENTITY_KIND_SUPPORTED_SITES: Readonly<Record<EntityKind, ReadonlySet<SiteId> | null>> = {
+  title: null,
+  season: new Set<SiteId>(['wikidata', 'tvmaze']),
+  episode: new Set<SiteId>(['wikidata', 'imdb', 'tvmaze']),
+};
+
+export function isSiteSupportedForEntityKind(site: SiteId, entityKind: EntityKind): boolean {
+  const supported = ENTITY_KIND_SUPPORTED_SITES[entityKind];
+  return supported === null || supported.has(site);
+}
 
 export type SiteRoleFilter = 'all' | SiteRole;
 export type SiteCountryFilter = 'all' | SiteCountry;
@@ -151,6 +169,7 @@ const SITE_NAME_KEY_BY_ID: Readonly<Record<SiteId, MessageKey>> = {
   rottentomatoes: 'site.rottentomatoes.name',
   metacritic: 'site.metacritic.name',
   tvguide: 'site.tvguide.name',
+  tvmaze: 'site.tvmaze.name',
   mal: 'site.mal.name',
 };
 

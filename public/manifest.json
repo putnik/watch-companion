@@ -98,7 +98,9 @@
         "https://metacritic.com/*",
         "https://www.metacritic.com/*",
         "https://tvguide.com/*",
-        "https://www.tvguide.com/*"
+        "https://www.tvguide.com/*",
+        "https://tvmaze.com/*",
+        "https://www.tvmaze.com/*"
       ],
       "js": ["content.js"],
       "css": ["content.css"],

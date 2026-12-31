@@ -98,6 +98,7 @@ test('parseSparqlResponse prioritizes myshows (P12035) > imdb > kinopoisk and re
   });
 
   assert.deepEqual(result, {
+    entityKind: 'title',
     wikidataId: 'Q200',
     wikidataUrl: 'https://www.wikidata.org/wiki/Q200',
     myshowsId: null,
@@ -127,6 +128,8 @@ test('parseSparqlResponse prioritizes myshows (P12035) > imdb > kinopoisk and re
     metacriticUrl: null,
     tvGuideId: null,
     tvGuideUrl: null,
+    tvmazeId: null,
+    tvmazeUrl: null,
     malId: null,
     malUrl: null,
     matchedBy: 'myshows',
@@ -177,6 +180,7 @@ test('parseSparqlResponse prioritizes crunchyroll (P11330) over legacy (P4110) a
   });
 
   assert.deepEqual(direct, {
+    entityKind: 'title',
     wikidataId: 'Q888',
     wikidataUrl: 'https://www.wikidata.org/wiki/Q888',
     myshowsId: '88123',
@@ -206,6 +210,8 @@ test('parseSparqlResponse prioritizes crunchyroll (P11330) over legacy (P4110) a
     metacriticUrl: null,
     tvGuideId: null,
     tvGuideUrl: null,
+    tvmazeId: null,
+    tvmazeUrl: null,
     malId: '59643',
     malUrl: 'https://myanimelist.net/anime/59643',
     matchedBy: 'crunchyroll',

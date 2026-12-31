@@ -245,6 +245,27 @@ export function buildTvGuideSearchUrl(query: string): string {
   return url.toString();
 }
 
+export function buildTvmazeShowUrl(showId: string): string {
+  return `https://www.tvmaze.com/shows/${encodeURIComponent(showId.trim())}`;
+}
+
+export function buildTvmazeSeasonUrl(seasonId: string): string {
+  return `https://www.tvmaze.com/seasons/${encodeURIComponent(seasonId.trim())}/-`;
+}
+
+export function buildTvmazeEpisodeUrl(episodeId: string): string {
+  return `https://www.tvmaze.com/episodes/${encodeURIComponent(episodeId.trim())}`;
+}
+
+export function buildTvmazeSearchUrl(query: string): string {
+  const url = new URL('https://www.tvmaze.com/search');
+  const trimmed = query.trim();
+  if (trimmed) {
+    url.searchParams.set('q', trimmed);
+  }
+  return url.toString();
+}
+
 export function buildMalUrl(malId: string): string {
   return `https://myanimelist.net/anime/${encodeURIComponent(malId)}`;
 }

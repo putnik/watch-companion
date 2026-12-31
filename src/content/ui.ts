@@ -10,10 +10,11 @@ import {
   getSiteLabel,
   getSitesForHost,
   isCinemaSite,
+  isSiteSupportedForEntityKind,
   type HostSiteId,
   type SiteId,
 } from '../shared/settings.ts';
-import type { WikidataLookupResult } from '../shared/types.ts';
+import type { EntityKind, WikidataLookupResult } from '../shared/types.ts';
 import {
   buildCrunchyrollSearchUrl,
   buildDisneyPlusSearchUrl,
@@ -29,6 +30,7 @@ import {
   buildTmdbSearchUrl,
   buildTraktSearchUrl,
   buildTvGuideSearchUrl,
+  buildTvmazeSearchUrl,
   buildWikidataSearchUrl,
 } from '../shared/urls.ts';
 import type { CrunchyrollInjectionTarget } from './crunchyroll.ts';
@@ -50,6 +52,10 @@ import {
 } from './trakt.ts';
 import type { TvGuideInjectionTarget } from './tvguide.ts';
 import {
+  isTvmazeDarkSurface,
+  type TvmazeInjectionTarget,
+} from './tvmaze.ts';
+import {
   findNativeTabPanels,
   findNextNativeElementSibling,
   type MyShowsTabsTarget,
@@ -69,6 +75,7 @@ import {
   createTmdbIcon,
   createTraktIcon,
   createTvGuideIcon,
+  createTvmazeIcon,
   createWikidataIcon,
 } from './icons.ts';
 import { applyShadowLinksStyles } from './shadow-styles.ts';
@@ -160,6 +167,7 @@ function buildDescriptorForSite(
   result: WikidataLookupResult,
   options: {
     host: HostSiteId;
+    entityKind?: EntityKind;
     isAnime: boolean;
     searchTitle: string;
     currentId?: string;
@@ -169,6 +177,11 @@ function buildDescriptorForSite(
   },
 ): LinkDescriptor | null {
   const { host, isAnime, searchTitle, currentId, parentId, showMissingLinks, language } = options;
+  const entityKind = options.entityKind ?? result.entityKind ?? 'title';
+
+  if (!isSiteSupportedForEntityKind(site, entityKind)) {
+    return null;
+  }
 
   switch (site) {
     case 'wikidata': {
@@ -330,6 +343,25 @@ function buildDescriptorForSite(
           );
         }
 
+        if (host === 'tvmaze') {
+          const expectedSource =
+            entityKind === 'season'
+              ? 'tvmazeSeason'
+              : entityKind === 'episode'
+                ? 'tvmazeEpisode'
+                : 'tvmazeShow';
+          const propLabel =
+            entityKind === 'season'
+              ? 'TVmaze (P10669)'
+              : entityKind === 'episode'
+                ? 'TVmaze (P11294)'
+                : 'TVmaze (P8600)';
+          const isLinked =
+            result.matchedBy === expectedSource ||
+            Boolean(currentId && result.tvmazeId === currentId);
+          return buildWikidataLinkedDescriptor(result, isLinked, propLabel, propLabel, language);
+        }
+
         const isLinked =
           result.matchedBy === 'crunchyroll' ||
           Boolean(currentId && result.crunchyrollId?.toUpperCase() === currentId.toUpperCase());
@@ -478,6 +510,14 @@ function buildDescriptorForSite(
         'tvguide',
         result.tvGuideUrl,
         buildTvGuideSearchUrl(searchTitle),
+        { searchTitle, showMissingLinks, language },
+      );
+
+    case 'tvmaze':
+      return buildStandardSiteDescriptor(
+        'tvmaze',
+        result.tvmazeUrl,
+        buildTvmazeSearchUrl(searchTitle),
         { searchTitle, showMissingLinks, language },
       );
 
@@ -928,6 +968,42 @@ export function buildTvGuideLinkDescriptors(
   return links;
 }
 
+export function buildTvmazeLinkDescriptors(
+  result: WikidataLookupResult,
+  options: {
+    entityKind?: EntityKind;
+    isAnime?: boolean;
+    searchTitle: string;
+    enabledSites?: readonly SiteId[];
+    currentId?: string;
+    showMissingLinks?: boolean;
+    language?: Language;
+  },
+): LinkDescriptor[] {
+  const sites = getSitesForHost(options.enabledSites ?? DEFAULT_ENABLED_SITES, 'tvmaze');
+  const showMissingLinks = options.showMissingLinks ?? DEFAULT_SHOW_MISSING_LINKS;
+  const language = options.language ?? DEFAULT_LANGUAGE;
+  const entityKind = options.entityKind ?? result.entityKind ?? 'title';
+  const links: LinkDescriptor[] = [];
+
+  for (const site of sites) {
+    const descriptor = buildDescriptorForSite(site, result, {
+      host: 'tvmaze',
+      entityKind,
+      isAnime: Boolean(options.isAnime),
+      searchTitle: options.searchTitle,
+      currentId: options.currentId,
+      showMissingLinks,
+      language,
+    });
+    if (descriptor) {
+      links.push(descriptor);
+    }
+  }
+
+  return links;
+}
+
 function createIconForKind(kind: LinkDescriptor['kind']): SVGSVGElement {
   switch (kind) {
     case 'wikidata':
@@ -958,6 +1034,8 @@ function createIconForKind(kind: LinkDescriptor['kind']): SVGSVGElement {
       return createMetacriticIcon();
     case 'tvguide':
       return createTvGuideIcon();
+    case 'tvmaze':
+      return createTvmazeIcon();
     case 'mal':
       return createMalIcon();
   }
@@ -1346,6 +1424,13 @@ export function hasRenderedMetacriticSignature(
 
 export function hasRenderedTvGuideSignature(
   target: TvGuideInjectionTarget,
+  signature: string,
+): boolean {
+  return hasRenderedImdbSignature(target, signature);
+}
+
+export function hasRenderedTvmazeSignature(
+  target: TvmazeInjectionTarget,
   signature: string,
 ): boolean {
   return hasRenderedImdbSignature(target, signature);
@@ -2395,6 +2480,67 @@ export function renderTvGuideWatchCompanionLinks(
     const linksInner = mountLinksInShadowRoot(wrapper, {
       innerClassName: linksClassName,
       providerClassName: 'watchcompanion-tvg-provider',
+      descriptors,
+      signature: options.signature,
+    });
+
+    if (target.placement === 'append') {
+      target.element.appendChild(wrapper);
+    } else if (target.placement === 'before') {
+      target.element.insertAdjacentElement('beforebegin', wrapper);
+    } else {
+      target.element.insertAdjacentElement('afterend', wrapper);
+    }
+    scheduleHiddenLinksFallbackCheck(linksInner);
+  });
+}
+
+export function renderTvmazeWatchCompanionLinks(
+  target: TvmazeInjectionTarget,
+  result: WikidataLookupResult,
+  options: {
+    entityKind?: EntityKind;
+    isAnime?: boolean;
+    isDark?: boolean;
+    searchTitle: string;
+    signature: string;
+    enabledSites: readonly SiteId[];
+    currentId?: string;
+    showMissingLinks?: boolean;
+    language?: Language;
+  },
+): void {
+  const descriptors = buildTvmazeLinkDescriptors(result, {
+    entityKind: options.entityKind,
+    isAnime: options.isAnime,
+    searchTitle: options.searchTitle,
+    enabledSites: options.enabledSites,
+    currentId: options.currentId,
+    showMissingLinks: options.showMissingLinks,
+    language: options.language,
+  });
+
+  requestAnimationFrame(() => {
+    if (!target.element.isConnected) return;
+
+    clearWatchCompanionLinks(document);
+
+    if (descriptors.length === 0) {
+      return;
+    }
+
+    const darkSurface = options.isDark ?? isTvmazeDarkSurface(document);
+    const themeClass = darkSurface ? 'watchcompanion-tvm-links--dark' : 'watchcompanion-tvm-links--light';
+
+    const wrapper = document.createElement('div');
+    const linksClassName = `watchcompanion-tvm-links watchcompanion-tvm-links--${target.variant} ${themeClass}`;
+    wrapper.className = linksClassName;
+    wrapper.dataset.watchcompanion = 'container';
+    wrapper.dataset.watchcompanionSignature = options.signature;
+
+    const linksInner = mountLinksInShadowRoot(wrapper, {
+      innerClassName: linksClassName,
+      providerClassName: 'watchcompanion-tvm-provider',
       descriptors,
       signature: options.signature,
     });

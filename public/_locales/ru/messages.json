@@ -1,8 +1,8 @@
 {
   "extName": {
-    "message": "WatchCompanion — MyShows, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиск, TMDB, Trakt, Letterboxd, Rotten Tomatoes, Metacritic, TV Guide & Wikidata"
+    "message": "WatchCompanion — MyShows, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиск, TMDB, Trakt, Letterboxd, Rotten Tomatoes, Metacritic, TV Guide, TVmaze & Wikidata"
   },
   "extDescription": {
-    "message": "Показывает на страницах MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиска, TMDB, Trakt.tv, Letterboxd, Rotten Tomatoes, Metacritic и TV Guide ссылки между сервисами через Wikidata и автоматически отмечает просмотренные эпизоды и фильмы."
+    "message": "Показывает на страницах MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиска, TMDB, Trakt.tv, Letterboxd, Rotten Tomatoes, Metacritic, TV Guide и TVmaze ссылки между сервисами через Wikidata и автоматически отмечает просмотренные эпизоды и фильмы."
   }
 }

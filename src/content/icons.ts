@@ -568,6 +568,60 @@ export function createTvGuideIcon(): SVGSVGElement {
 }
 
 /**
+ * TVmaze favicon mark (retro TV with antennas and teal eyes, vectorized from favicon-192x192.png).
+ */
+export function createTvmazeIcon(): SVGSVGElement {
+  const svg = createSvgElement('svg', {
+    viewBox: '0 0 192 192',
+    width: '20',
+    height: '20',
+    'aria-hidden': 'true',
+    class: 'watchcompanion-provider__icon watchcompanion-provider__icon--tvmaze',
+  });
+
+  svg.appendChild(
+    createSvgElement('path', {
+      d: 'M31 13 L96 52 L161 13',
+      fill: 'none',
+      stroke: '#000000',
+      'stroke-width': '15',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    }),
+  );
+
+  svg.appendChild(
+    createSvgElement('path', {
+      d: 'M96 53.5 C144 53.5 167 57 171.5 72 C175.5 85 175.5 144 171.5 157 C167 172 144 175.5 96 175.5 C48 175.5 25 172 20.5 157 C16.5 144 16.5 85 20.5 72 C25 57 48 53.5 96 53.5 Z',
+      fill: '#FFFFFF',
+      stroke: '#000000',
+      'stroke-width': '19',
+      'stroke-linejoin': 'round',
+    }),
+  );
+
+  svg.appendChild(
+    createSvgElement('circle', {
+      cx: '59',
+      cy: '112',
+      r: '21.5',
+      fill: '#3C948B',
+    }),
+  );
+
+  svg.appendChild(
+    createSvgElement('circle', {
+      cx: '133',
+      cy: '112',
+      r: '21.5',
+      fill: '#3C948B',
+    }),
+  );
+
+  return svg;
+}
+
+/**
  * MyAnimeList signature royal-blue badge with bold white "MAL" wordmark.
  */
 export function createMalIcon(): SVGSVGElement {
@@ -636,6 +690,8 @@ export function createSiteIcon(siteId: SiteId): SVGSVGElement {
       return createMetacriticIcon();
     case 'tvguide':
       return createTvGuideIcon();
+    case 'tvmaze':
+      return createTvmazeIcon();
     case 'mal':
       return createMalIcon();
   }

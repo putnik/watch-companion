@@ -145,6 +145,12 @@ export function formatMatchSourceLabel(
       return t('ui.matchSource.metacritic', lang);
     case 'tvGuide':
       return t('ui.matchSource.tvGuide', lang);
+    case 'tvmazeShow':
+      return t('ui.matchSource.tvmazeShow', lang);
+    case 'tvmazeSeason':
+      return t('ui.matchSource.tvmazeSeason', lang);
+    case 'tvmazeEpisode':
+      return t('ui.matchSource.tvmazeEpisode', lang);
     default:
       return t('ui.matchSource.other', lang);
   }

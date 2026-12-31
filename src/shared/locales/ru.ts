@@ -103,7 +103,7 @@ export const ruMessages: Messages = {
   'popup.refresh.noActiveTab': 'Активная вкладка не найдена',
   'popup.refresh.done': 'Страница обновлена',
   'popup.refresh.unsupportedPage':
-    'Откройте поддерживаемую страницу на MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиске, TMDB, Trakt.tv, Letterboxd, Rotten Tomatoes, Metacritic или TV Guide',
+    'Откройте поддерживаемую страницу на MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Кинопоиске, TMDB, Trakt.tv, Letterboxd, Rotten Tomatoes, Metacritic, TV Guide или TVmaze',
   'popup.openSettingsFailed': 'Не удалось открыть настройки',
 
   // Countries
@@ -130,6 +130,7 @@ export const ruMessages: Messages = {
   'site.rottentomatoes.name': 'Rotten Tomatoes',
   'site.metacritic.name': 'Metacritic',
   'site.tvguide.name': 'TV Guide',
+  'site.tvmaze.name': 'TVmaze',
   'site.mal.name': 'MyAnimeList',
 
   // Injected UI & link tooltips
@@ -161,6 +162,9 @@ export const ruMessages: Messages = {
   'ui.matchSource.letterboxd': 'Letterboxd (P6127)',
   'ui.matchSource.metacritic': 'Metacritic (P1712)',
   'ui.matchSource.tvGuide': 'TV Guide (P3804)',
+  'ui.matchSource.tvmazeShow': 'TVmaze (P8600)',
+  'ui.matchSource.tvmazeSeason': 'TVmaze (P10669)',
+  'ui.matchSource.tvmazeEpisode': 'TVmaze (P11294)',
   'ui.matchSource.other': 'другому ID',
 
   // Toast notifications

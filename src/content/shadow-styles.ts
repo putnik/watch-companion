@@ -49,6 +49,7 @@ export const SHADOW_LINKS_CSS = `
 .watchcompanion-imdb-provider .watchcompanion-provider__icon--okko,
 .watchcompanion-kp-links--dark .watchcompanion-provider__icon--okko,
 .watchcompanion-trakt-links--dark .watchcompanion-provider__icon--okko,
+.watchcompanion-tvm-links--dark .watchcompanion-provider__icon--okko,
 .watchcompanion-tmdb-provider .watchcompanion-provider__icon--okko,
 .watchcompanion-lb-provider .watchcompanion-provider__icon--okko,
 .watchcompanion-rt-provider .watchcompanion-provider__icon--okko {
@@ -66,6 +67,7 @@ export const SHADOW_LINKS_CSS = `
 .watchcompanion-plex-provider .watchcompanion-kp-icon--light,
 .watchcompanion-imdb-provider .watchcompanion-kp-icon--light,
 .watchcompanion-trakt-links--dark .watchcompanion-kp-icon--light,
+.watchcompanion-tvm-links--dark .watchcompanion-kp-icon--light,
 .watchcompanion-tmdb-provider .watchcompanion-kp-icon--light,
 .watchcompanion-lb-provider .watchcompanion-kp-icon--light,
 .watchcompanion-rt-provider .watchcompanion-kp-icon--light {
@@ -79,6 +81,7 @@ export const SHADOW_LINKS_CSS = `
 .watchcompanion-plex-provider .watchcompanion-kp-icon--dark,
 .watchcompanion-imdb-provider .watchcompanion-kp-icon--dark,
 .watchcompanion-trakt-links--dark .watchcompanion-kp-icon--dark,
+.watchcompanion-tvm-links--dark .watchcompanion-kp-icon--dark,
 .watchcompanion-tmdb-provider .watchcompanion-kp-icon--dark,
 .watchcompanion-lb-provider .watchcompanion-kp-icon--dark,
 .watchcompanion-rt-provider .watchcompanion-kp-icon--dark {
@@ -204,6 +207,15 @@ export const SHADOW_LINKS_CSS = `
 .watchcompanion-rt-links,
 .watchcompanion-mc-links,
 .watchcompanion-tvg-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.watchcompanion-tvm-links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1100,6 +1112,82 @@ export const SHADOW_LINKS_CSS = `
 .watchcompanion-tvg-provider.watchcompanion-provider--missing:hover .watchcompanion-provider__icon {
   filter: grayscale(1);
   opacity: 0.85;
+}
+
+.watchcompanion-tvm-provider {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid var(--tvm-neutral-border, rgba(148, 163, 184, 0.36));
+  box-sizing: border-box;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.watchcompanion-tvm-provider:hover {
+  background: var(--tvm-neutral-muted-bg, rgba(148, 163, 184, 0.18));
+  border-color: var(--tvm-neutral-border, rgba(148, 163, 184, 0.36));
+  opacity: 1;
+  transform: none;
+}
+
+.watchcompanion-tvm-provider:active {
+  background: var(--tvm-neutral-muted-hover, rgba(148, 163, 184, 0.26));
+  border-color: var(--tvm-neutral-border, rgba(148, 163, 184, 0.36));
+  transform: none;
+}
+
+.watchcompanion-tvm-provider:focus-visible {
+  outline: 2px solid var(--tvm-neutral-border, rgba(148, 163, 184, 0.52));
+  outline-offset: 2px;
+}
+
+.watchcompanion-tvm-links--dark .watchcompanion-tvm-provider .watchcompanion-provider__icon--wikidata {
+  width: 24px;
+  height: 16px;
+  filter: brightness(1.2);
+}
+
+.watchcompanion-tvm-links--light .watchcompanion-tvm-provider .watchcompanion-provider__icon--tmdb {
+  filter: brightness(0.86) saturate(1.15);
+}
+
+.watchcompanion-tvm-provider.watchcompanion-provider--missing {
+  background: transparent;
+  border-color: var(--tvm-border, rgba(148, 163, 184, 0.18));
+  filter: none;
+  opacity: 1;
+}
+
+.watchcompanion-tvm-provider.watchcompanion-provider--missing .watchcompanion-provider__icon {
+  filter: grayscale(1);
+  opacity: 0.45;
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+.watchcompanion-tvm-links--dark .watchcompanion-tvm-provider.watchcompanion-provider--missing .watchcompanion-provider__icon {
+  filter: grayscale(1) brightness(1.35);
+}
+
+.watchcompanion-tvm-provider.watchcompanion-provider--missing:hover {
+  background: var(--tvm-neutral-muted-bg, rgba(148, 163, 184, 0.18));
+  border-color: var(--tvm-neutral-border, rgba(148, 163, 184, 0.36));
+  filter: none;
+  opacity: 1;
+  transform: none;
+}
+
+.watchcompanion-tvm-provider.watchcompanion-provider--missing:hover .watchcompanion-provider__icon {
+  filter: grayscale(1);
+  opacity: 0.85;
+}
+
+.watchcompanion-tvm-links--dark .watchcompanion-tvm-provider.watchcompanion-provider--missing:hover .watchcompanion-provider__icon {
+  filter: grayscale(1) brightness(1.5);
 }
 `;
 

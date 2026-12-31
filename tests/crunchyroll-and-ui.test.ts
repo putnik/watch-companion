@@ -246,6 +246,7 @@ test('global site settings preserve custom order, normalize, filter current host
     'rottentomatoes',
     'metacritic',
     'tvguide',
+    'tvmaze',
   ]);
 
   // reorderSiteList and moveSiteRelative move items cleanly without off-by-one shifts
@@ -297,6 +298,7 @@ test('global site settings preserve custom order, normalize, filter current host
     'rottentomatoes',
     'metacritic',
     'tvguide',
+    'tvmaze',
   ] as const;
   const saved = await setSiteSettings(
     {

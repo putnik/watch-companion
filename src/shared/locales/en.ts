@@ -99,7 +99,7 @@ export const enMessages = {
   'popup.refresh.noActiveTab': 'Active tab not found',
   'popup.refresh.done': 'Page refreshed',
   'popup.refresh.unsupportedPage':
-    'Open a supported page on MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Kinopoisk, TMDB, Trakt.tv, Letterboxd, Rotten Tomatoes, Metacritic, or TV Guide',
+    'Open a supported page on MyShows.me, Crunchyroll, Disney+, Okko, Plex, IMDb, Kinopoisk, TMDB, Trakt.tv, Letterboxd, Rotten Tomatoes, Metacritic, TV Guide, or TVmaze',
   'popup.openSettingsFailed': 'Failed to open settings',
 
   // Countries
@@ -126,6 +126,7 @@ export const enMessages = {
   'site.rottentomatoes.name': 'Rotten Tomatoes',
   'site.metacritic.name': 'Metacritic',
   'site.tvguide.name': 'TV Guide',
+  'site.tvmaze.name': 'TVmaze',
   'site.mal.name': 'MyAnimeList',
 
   // Injected UI & link tooltips
@@ -157,6 +158,9 @@ export const enMessages = {
   'ui.matchSource.letterboxd': 'Letterboxd (P6127)',
   'ui.matchSource.metacritic': 'Metacritic (P1712)',
   'ui.matchSource.tvGuide': 'TV Guide (P3804)',
+  'ui.matchSource.tvmazeShow': 'TVmaze (P8600)',
+  'ui.matchSource.tvmazeSeason': 'TVmaze (P10669)',
+  'ui.matchSource.tvmazeEpisode': 'TVmaze (P11294)',
   'ui.matchSource.other': 'another ID',
 
   // Toast notifications

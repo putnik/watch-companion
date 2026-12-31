@@ -22,6 +22,7 @@ A Chrome extension (Manifest V3) that connects movie and TV show pages across on
 | [Rotten Tomatoes](https://www.rottentomatoes.com/) | Database | [P1258](https://www.wikidata.org/wiki/Property:P1258) | Yes (movies, series) | Yes | No | No |
 | [Metacritic](https://www.metacritic.com/) | Database | [P1712](https://www.wikidata.org/wiki/Property:P1712) | Yes (movies, series) | Yes | No | No |
 | [TV Guide](https://www.tvguide.com/) | Database | [P3804](https://www.wikidata.org/wiki/Property:P3804) | Yes (series) | Yes | No | No |
+| [TVmaze](https://www.tvmaze.com/) | Database | [P8600](https://www.wikidata.org/wiki/Property:P8600), [P10669](https://www.wikidata.org/wiki/Property:P10669), [P11294](https://www.wikidata.org/wiki/Property:P11294) | Yes (series, seasons, episodes) | Yes | No | No |
 | [MyAnimeList](https://myanimelist.net/) | Tracker | [P4086](https://www.wikidata.org/wiki/Property:P4086) | No | Yes¹ | No | No |
 
 > ¹ By default only found links are displayed. You can optionally enable gray fallback search links in the extension settings (when enabled, Crunchyroll and MyAnimeList search links are shown for anime only, and missing fallback search links to other online cinemas are hidden on online cinema pages).

@@ -1,4 +1,4 @@
-import type { ExternalIds, MatchSource, WikidataLookupResult } from './types.ts';
+import type { EntityKind, ExternalIds, MatchSource, WikidataLookupResult } from './types.ts';
 import {
   buildCrunchyrollLegacyUrl,
   buildCrunchyrollSeriesUrl,
@@ -19,10 +19,27 @@ import {
   buildTraktMovieUrl,
   buildTraktUrl,
   buildTvGuideUrl,
+  buildTvmazeEpisodeUrl,
+  buildTvmazeSeasonUrl,
+  buildTvmazeShowUrl,
   buildWikidataEntityUrl,
 } from './urls.ts';
 
 export const QLEVER_SPARQL_ENDPOINT = 'https://query-next.wikidata.org/sparql';
+
+interface ScopedOutputProperty {
+  varName: string;
+  property: string;
+}
+
+const SEASON_OUTPUT_PROPERTIES: readonly ScopedOutputProperty[] = [
+  { varName: 'tvmazeSeasonId', property: 'wdt:P10669' },
+];
+
+const EPISODE_OUTPUT_PROPERTIES: readonly ScopedOutputProperty[] = [
+  { varName: 'tvmazeEpisodeId', property: 'wdt:P11294' },
+  { varName: 'imdbId', property: 'wdt:P345' },
+];
 
 const PRIORITY: Record<MatchSource, number> = {
   myshows: 1,
@@ -36,6 +53,9 @@ const PRIORITY: Record<MatchSource, number> = {
   tmdbMovie: 2,
   tmdbTv: 2,
   metacritic: 2,
+  tvmazeShow: 2,
+  tvmazeSeason: 2,
+  tvmazeEpisode: 2,
   kinopoisk: 3,
   rottenTomatoes: 3,
   letterboxd: 3,
@@ -63,6 +83,7 @@ export interface SparqlJsonResponse {
 }
 
 export const EMPTY_LOOKUP_RESULT: WikidataLookupResult = {
+  entityKind: 'title',
   wikidataId: null,
   wikidataUrl: null,
   myshowsId: null,
@@ -92,13 +113,27 @@ export const EMPTY_LOOKUP_RESULT: WikidataLookupResult = {
   metacriticUrl: null,
   tvGuideId: null,
   tvGuideUrl: null,
+  tvmazeId: null,
+  tvmazeUrl: null,
   malId: null,
   malUrl: null,
   matchedBy: null,
 };
 
+export function resolveEntityKind(ids: ExternalIds): EntityKind {
+  if (ids.entityKind === 'season' || ids.entityKind === 'episode' || ids.entityKind === 'title') {
+    return ids.entityKind;
+  }
+  if (ids.tvmazeEpisodeId) return 'episode';
+  if (ids.tvmazeSeasonId) return 'season';
+  return 'title';
+}
+
 export function normalizeExternalIds(ids: ExternalIds): ExternalIds {
   const normalized: ExternalIds = {};
+  if (ids.entityKind === 'season' || ids.entityKind === 'episode') {
+    normalized.entityKind = ids.entityKind;
+  }
 
   if (ids.myshowsId && /^\d+$/.test(ids.myshowsId.trim())) {
     normalized.myshowsId = ids.myshowsId.trim();
@@ -175,6 +210,24 @@ export function normalizeExternalIds(ids: ExternalIds): ExternalIds {
       normalized.tvGuideId = normalizedTvg;
     }
   }
+  if (ids.tvmazeShowId) {
+    const normalizedShow = normalizePositiveIntegerId(ids.tvmazeShowId);
+    if (normalizedShow) {
+      normalized.tvmazeShowId = normalizedShow;
+    }
+  }
+  if (ids.tvmazeSeasonId) {
+    const normalizedSeason = normalizePositiveIntegerId(ids.tvmazeSeasonId);
+    if (normalizedSeason) {
+      normalized.tvmazeSeasonId = normalizedSeason;
+    }
+  }
+  if (ids.tvmazeEpisodeId) {
+    const normalizedEpisode = normalizePositiveIntegerId(ids.tvmazeEpisodeId);
+    if (normalizedEpisode) {
+      normalized.tvmazeEpisodeId = normalizedEpisode;
+    }
+  }
 
   return normalized;
 }
@@ -199,13 +252,18 @@ export function hasAnyExternalId(ids: ExternalIds): boolean {
       ids.rottenTomatoesId ||
       ids.letterboxdId ||
       ids.metacriticId ||
-      ids.tvGuideId,
+      ids.tvGuideId ||
+      ids.tvmazeShowId ||
+      ids.tvmazeSeasonId ||
+      ids.tvmazeEpisodeId,
   );
 }
 
 export function buildLookupCacheKey(rawIds: ExternalIds): string {
   const ids = normalizeExternalIds(rawIds);
+  const entityKind = resolveEntityKind(ids);
   const parts: string[] = [];
+  if (entityKind !== 'title') parts.push(`kind=${entityKind}`);
   if (ids.myshowsId) parts.push(`ms=${ids.myshowsId}`);
   if (ids.imdbId) parts.push(`imdb=${ids.imdbId}`);
   if (ids.kinopoiskId) parts.push(`kp=${ids.kinopoiskId}`);
@@ -225,12 +283,83 @@ export function buildLookupCacheKey(rawIds: ExternalIds): string {
   if (ids.letterboxdId) parts.push(`lb=${ids.letterboxdId}`);
   if (ids.metacriticId) parts.push(`mc=${ids.metacriticId}`);
   if (ids.tvGuideId) parts.push(`tvg=${ids.tvGuideId}`);
+  if (ids.tvmazeShowId) parts.push(`tvm=${ids.tvmazeShowId}`);
+  if (ids.tvmazeSeasonId) parts.push(`tvms=${ids.tvmazeSeasonId}`);
+  if (ids.tvmazeEpisodeId) parts.push(`tvme=${ids.tvmazeEpisodeId}`);
   return parts.join('&');
+}
+
+function buildScopedSparqlQuery(
+  branches: string[],
+  outputProperties: readonly ScopedOutputProperty[],
+): string | null {
+  if (branches.length === 0) {
+    return null;
+  }
+
+  const matchPattern =
+    branches.length === 1
+      ? branches[0]!.replace(/^      \{\n|\n      \}$/g, '').replace(/^  /gm, '')
+      : branches.join('\n      UNION\n');
+
+  const selectExprs = [
+    '?item',
+    '?matchedBy',
+    ...outputProperties.map(({ varName }) => `(MAX(?${varName}Raw) AS ?${varName})`),
+  ];
+
+  const matchSubquery = [
+    '  {',
+    '    SELECT ?item (MIN(?matchKey) AS ?matchedBy) WHERE {',
+    matchPattern,
+    '    }',
+    '    GROUP BY ?item',
+    '  }',
+  ];
+
+  const optionals = outputProperties.map(
+    ({ varName, property }) => `  OPTIONAL { ?item ${property} ?${varName}Raw . }`,
+  );
+
+  return [
+    'PREFIX wdt: <http://www.wikidata.org/prop/direct/>',
+    `SELECT ${selectExprs.join(' ')} WHERE {`,
+    ...matchSubquery,
+    ...optionals,
+    '}',
+    'GROUP BY ?item ?matchedBy',
+    'ORDER BY ?matchedBy',
+    'LIMIT 50',
+  ].join('\n');
 }
 
 export function buildSparqlQuery(rawIds: ExternalIds): string | null {
   const ids = normalizeExternalIds(rawIds);
+  const entityKind = resolveEntityKind(ids);
   const branches: string[] = [];
+
+  if (entityKind === 'season') {
+    if (ids.tvmazeSeasonId) {
+      branches.push(
+        `      {\n        ?item wdt:P10669 "${ids.tvmazeSeasonId}" .\n        BIND("${formatMatchKey('tvmazeSeason')}" AS ?matchKey)\n      }`,
+      );
+    }
+    return buildScopedSparqlQuery(branches, SEASON_OUTPUT_PROPERTIES);
+  }
+
+  if (entityKind === 'episode') {
+    if (ids.tvmazeEpisodeId) {
+      branches.push(
+        `      {\n        ?item wdt:P11294 "${ids.tvmazeEpisodeId}" .\n        BIND("${formatMatchKey('tvmazeEpisode')}" AS ?matchKey)\n      }`,
+      );
+    }
+    if (ids.imdbId) {
+      branches.push(
+        `      {\n        ?item wdt:P345 "${ids.imdbId}" .\n        BIND("${formatMatchKey('imdb')}" AS ?matchKey)\n      }`,
+      );
+    }
+    return buildScopedSparqlQuery(branches, EPISODE_OUTPUT_PROPERTIES);
+  }
 
   if (ids.myshowsId) {
     branches.push(
@@ -327,6 +456,11 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
       `      {\n        ?item wdt:P3804 "${ids.tvGuideId}" .\n        BIND("${formatMatchKey('tvGuide')}" AS ?matchKey)\n      }`,
     );
   }
+  if (ids.tvmazeShowId) {
+    branches.push(
+      `      {\n        ?item wdt:P8600 "${ids.tvmazeShowId}" .\n        BIND("${formatMatchKey('tvmazeShow')}" AS ?matchKey)\n      }`,
+    );
+  }
 
   if (branches.length === 0) {
     return null;
@@ -356,6 +490,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     'rottenTomatoesId',
     'metacriticId',
     'tvGuideId',
+    'tvmazeShowId',
     'malId',
     'parentCrunchyroll',
     'parentDisneyPlus',
@@ -374,6 +509,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     'parentRottenTomatoes',
     'parentMetacritic',
     'parentTvGuide',
+    'parentTvmazeShow',
     'parentMal',
     'childDisneyPlus',
     'childOkkoMovie',
@@ -389,6 +525,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     'childRottenTomatoes',
     'childMetacritic',
     'childTvGuide',
+    'childTvmazeShow',
     'childMal',
   ];
 
@@ -428,6 +565,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     '  OPTIONAL { ?item wdt:P1258 ?rottenTomatoesIdRaw . }',
     '  OPTIONAL { ?item wdt:P1712 ?metacriticIdRaw . }',
     '  OPTIONAL { ?item wdt:P3804 ?tvGuideIdRaw . FILTER(REGEX(?tvGuideIdRaw, "^[0-9]{10}$")) }',
+    '  OPTIONAL { ?item wdt:P8600 ?tvmazeShowIdRaw . }',
     '  OPTIONAL { ?item wdt:P4086 ?malIdRaw . }',
     '  OPTIONAL {',
     '    {',
@@ -449,6 +587,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     '      UNION { ?parent wdt:P1258 ?parentRottenTomatoesRaw . }',
     '      UNION { ?parent wdt:P1712 ?parentMetacriticRaw . }',
     '      UNION { ?parent wdt:P3804 ?parentTvGuideRaw . FILTER(REGEX(?parentTvGuideRaw, "^[0-9]{10}$")) }',
+    '      UNION { ?parent wdt:P8600 ?parentTvmazeShowRaw . }',
     '      UNION { ?parent wdt:P4086 ?parentMalRaw . }',
     '    }',
     '    UNION',
@@ -468,6 +607,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     '      UNION { ?part wdt:P1258 ?childRottenTomatoesRaw . }',
     '      UNION { ?part wdt:P1712 ?childMetacriticRaw . }',
     '      UNION { ?part wdt:P3804 ?childTvGuideRaw . FILTER(REGEX(?childTvGuideRaw, "^[0-9]{10}$")) }',
+    '      UNION { ?part wdt:P8600 ?childTvmazeShowRaw . }',
     '      UNION { ?part wdt:P4086 ?childMalRaw . }',
     '    }',
     '  }',
@@ -511,7 +651,10 @@ function isMatchSource(value: string | undefined): value is MatchSource {
     value === 'rottenTomatoes' ||
     value === 'letterboxd' ||
     value === 'metacritic' ||
-    value === 'tvGuide'
+    value === 'tvGuide' ||
+    value === 'tvmazeShow' ||
+    value === 'tvmazeSeason' ||
+    value === 'tvmazeEpisode'
   );
 }
 
@@ -558,6 +701,11 @@ function normalizeMetacriticId(value: string | undefined): string | null {
 function normalizeTvGuideId(value: string | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed && /^\d{10}$/.test(trimmed) ? trimmed : null;
+}
+
+function normalizePositiveIntegerId(value: string | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed && /^[1-9]\d*$/.test(trimmed) ? trimmed : null;
 }
 
 function normalizeDisneyPlusBrowseId(value: string | undefined): string | null {
@@ -633,6 +781,11 @@ interface CandidateItem {
   tvGuideId: string | null;
   parentTvGuideId: string | null;
   childTvGuideId: string | null;
+  tvmazeShowId: string | null;
+  parentTvmazeShowId: string | null;
+  childTvmazeShowId: string | null;
+  tvmazeSeasonId: string | null;
+  tvmazeEpisodeId: string | null;
   malId: string | null;
   parentMalId: string | null;
   childMalId: string | null;
@@ -654,7 +807,10 @@ function pickFirst<T>(
   return null;
 }
 
-export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLookupResult {
+export function parseSparqlResponse(
+  response: SparqlJsonResponse,
+  entityKind: EntityKind = 'title',
+): WikidataLookupResult {
   const bindings = response?.results?.bindings;
   if (!Array.isArray(bindings)) {
     throw new Error('Malformed SPARQL response: missing results.bindings');
@@ -740,6 +896,12 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
     const parentTvGuideId = normalizeTvGuideId(row.parentTvGuide?.value);
     const childTvGuideId = normalizeTvGuideId(row.childTvGuide?.value);
 
+    const tvmazeShowId = normalizePositiveIntegerId(row.tvmazeShowId?.value);
+    const parentTvmazeShowId = normalizePositiveIntegerId(row.parentTvmazeShow?.value);
+    const childTvmazeShowId = normalizePositiveIntegerId(row.childTvmazeShow?.value);
+    const tvmazeSeasonId = normalizePositiveIntegerId(row.tvmazeSeasonId?.value);
+    const tvmazeEpisodeId = normalizePositiveIntegerId(row.tvmazeEpisodeId?.value);
+
     const malId = normalizeNumericId(row.malId?.value);
     const parentMalId = normalizeNumericId(row.parentMal?.value);
     const childMalId = normalizeNumericId(row.childMal?.value);
@@ -798,6 +960,11 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
         tvGuideId,
         parentTvGuideId,
         childTvGuideId,
+        tvmazeShowId,
+        parentTvmazeShowId,
+        childTvmazeShowId,
+        tvmazeSeasonId,
+        tvmazeEpisodeId,
         malId,
         parentMalId,
         childMalId,
@@ -898,6 +1065,15 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
       if (!existing.childTvGuideId && childTvGuideId) {
         existing.childTvGuideId = childTvGuideId;
       }
+      if (!existing.tvmazeShowId && tvmazeShowId) existing.tvmazeShowId = tvmazeShowId;
+      if (!existing.parentTvmazeShowId && parentTvmazeShowId) {
+        existing.parentTvmazeShowId = parentTvmazeShowId;
+      }
+      if (!existing.childTvmazeShowId && childTvmazeShowId) {
+        existing.childTvmazeShowId = childTvmazeShowId;
+      }
+      if (!existing.tvmazeSeasonId && tvmazeSeasonId) existing.tvmazeSeasonId = tvmazeSeasonId;
+      if (!existing.tvmazeEpisodeId && tvmazeEpisodeId) existing.tvmazeEpisodeId = tvmazeEpisodeId;
       if (!existing.malId && malId) existing.malId = malId;
       if (!existing.parentMalId && parentMalId) existing.parentMalId = parentMalId;
       if (!existing.childMalId && childMalId) existing.childMalId = childMalId;
@@ -905,7 +1081,7 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
   }
 
   if (candidates.size === 0) {
-    return { ...EMPTY_LOOKUP_RESULT };
+    return { ...EMPTY_LOOKUP_RESULT, entityKind };
   }
 
   const scoreCandidate = (c: CandidateItem): number =>
@@ -933,6 +1109,7 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
     (c.rottenTomatoesId ? 2 : 0) +
     (c.metacriticId ? 2 : 0) +
     (c.tvGuideId ? 2 : 0) +
+    (c.tvmazeShowId || c.tvmazeSeasonId || c.tvmazeEpisodeId ? 2 : 0) +
     (c.malId ? 2 : 0);
 
   const sorted = [...candidates.values()].sort((a, b) => {
@@ -941,6 +1118,35 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
   });
 
   const primary = sorted[0]!;
+
+  if (entityKind === 'season') {
+    const resolvedTvmazeSeasonId = pickFirst(primary, sorted, [(c) => c.tvmazeSeasonId]);
+    return {
+      ...EMPTY_LOOKUP_RESULT,
+      entityKind: 'season',
+      wikidataId: primary.qid,
+      wikidataUrl: buildWikidataEntityUrl(primary.qid),
+      tvmazeId: resolvedTvmazeSeasonId,
+      tvmazeUrl: resolvedTvmazeSeasonId ? buildTvmazeSeasonUrl(resolvedTvmazeSeasonId) : null,
+      matchedBy: primary.matchedBy,
+    };
+  }
+
+  if (entityKind === 'episode') {
+    const resolvedEpisodeImdbId = pickFirst(primary, sorted, [(c) => c.imdbId]);
+    const resolvedTvmazeEpisodeId = pickFirst(primary, sorted, [(c) => c.tvmazeEpisodeId]);
+    return {
+      ...EMPTY_LOOKUP_RESULT,
+      entityKind: 'episode',
+      wikidataId: primary.qid,
+      wikidataUrl: buildWikidataEntityUrl(primary.qid),
+      imdbId: resolvedEpisodeImdbId,
+      imdbUrl: resolvedEpisodeImdbId ? buildImdbUrl(resolvedEpisodeImdbId) : null,
+      tvmazeId: resolvedTvmazeEpisodeId,
+      tvmazeUrl: resolvedTvmazeEpisodeId ? buildTvmazeEpisodeUrl(resolvedTvmazeEpisodeId) : null,
+      matchedBy: primary.matchedBy,
+    };
+  }
 
   const resolvedMyshowsId = pickFirst(primary, sorted, [
     (c) => c.myshowsId,
@@ -1077,6 +1283,12 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
     (c) => c.childTvGuideId,
   ]);
 
+  const resolvedTvmazeShowId = pickFirst(primary, sorted, [
+    (c) => c.tvmazeShowId,
+    (c) => c.parentTvmazeShowId,
+    (c) => c.childTvmazeShowId,
+  ]);
+
   const resolvedMalId = pickFirst(primary, sorted, [
     (c) => c.malId,
     (c) => c.parentMalId,
@@ -1084,6 +1296,7 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
   ]);
 
   return {
+    entityKind: 'title',
     wikidataId: primary.qid,
     wikidataUrl: buildWikidataEntityUrl(primary.qid),
     myshowsId: resolvedMyshowsId,
@@ -1115,6 +1328,8 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
     metacriticUrl: resolvedMetacriticId ? buildMetacriticUrl(resolvedMetacriticId) : null,
     tvGuideId: resolvedTvGuideId,
     tvGuideUrl: resolvedTvGuideId ? buildTvGuideUrl(resolvedTvGuideId) : null,
+    tvmazeId: resolvedTvmazeShowId,
+    tvmazeUrl: resolvedTvmazeShowId ? buildTvmazeShowUrl(resolvedTvmazeShowId) : null,
     malId: resolvedMalId,
     malUrl: resolvedMalId ? buildMalUrl(resolvedMalId) : null,
     matchedBy: primary.matchedBy,
@@ -1126,9 +1341,10 @@ export async function queryWikidataQLever(
   fetchImpl: typeof fetch = fetch,
   timeoutMs = 15_000,
 ): Promise<WikidataLookupResult> {
+  const entityKind = resolveEntityKind(ids);
   const query = buildSparqlQuery(ids);
   if (!query) {
-    return { ...EMPTY_LOOKUP_RESULT };
+    return { ...EMPTY_LOOKUP_RESULT, entityKind };
   }
 
   const controller = new AbortController();
@@ -1150,7 +1366,7 @@ export async function queryWikidataQLever(
     }
 
     const json = (await response.json()) as SparqlJsonResponse;
-    return parseSparqlResponse(json);
+    return parseSparqlResponse(json, entityKind);
   } finally {
     clearTimeout(timer);
   }

@@ -1,3 +1,5 @@
+export type EntityKind = 'title' | 'season' | 'episode';
+
 export type MatchSource =
   | 'myshows'
   | 'imdb'
@@ -17,7 +19,10 @@ export type MatchSource =
   | 'rottenTomatoes'
   | 'letterboxd'
   | 'metacritic'
-  | 'tvGuide';
+  | 'tvGuide'
+  | 'tvmazeShow'
+  | 'tvmazeSeason'
+  | 'tvmazeEpisode';
 
 export type SiteRole = 'cinema' | 'tracker' | 'database';
 
@@ -28,6 +33,7 @@ export type CinemaId = 'crunchyroll' | 'disneyplus' | 'okko' | 'plex';
 export type TrackerId = 'myshows';
 
 export interface ExternalIds {
+  entityKind?: EntityKind;
   myshowsId?: string;
   imdbId?: string;
   kinopoiskId?: string;
@@ -47,9 +53,13 @@ export interface ExternalIds {
   letterboxdId?: string;
   metacriticId?: string;
   tvGuideId?: string;
+  tvmazeShowId?: string;
+  tvmazeSeasonId?: string;
+  tvmazeEpisodeId?: string;
 }
 
 export interface WikidataLookupResult {
+  entityKind: EntityKind;
   wikidataId: string | null;
   wikidataUrl: string | null;
   myshowsId: string | null;
@@ -79,6 +89,8 @@ export interface WikidataLookupResult {
   metacriticUrl: string | null;
   tvGuideId: string | null;
   tvGuideUrl: string | null;
+  tvmazeId: string | null;
+  tvmazeUrl: string | null;
   malId: string | null;
   malUrl: string | null;
   matchedBy: MatchSource | null;

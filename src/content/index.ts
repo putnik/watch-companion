@@ -12,6 +12,7 @@ import {
   getLanguage,
   getShowMissingLinks,
   getSitesForHost,
+  isSiteSupportedForEntityKind,
   normalizeEnabledSites,
   normalizeLanguage,
   type Language,
@@ -122,6 +123,12 @@ import {
   isTvGuideHostname,
   parseTvGuidePath,
 } from './tvguide.ts';
+import {
+  extractTvmazePageContext,
+  findTvmazeInjectionTarget,
+  isTvmazeHostname,
+  parseTvmazePath,
+} from './tvmaze.ts';
 import { showTrackSyncToast } from './toast.ts';
 import {
   clearWatchCompanionLinks,
@@ -138,6 +145,7 @@ import {
   hasRenderedTmdbSignature,
   hasRenderedTraktSignature,
   hasRenderedTvGuideSignature,
+  hasRenderedTvmazeSignature,
   renderCrunchyrollWatchCompanionLinks,
   renderDisneyPlusWatchCompanionLinks,
   renderImdbWatchCompanionLinks,
@@ -150,6 +158,7 @@ import {
   renderTmdbWatchCompanionLinks,
   renderTraktWatchCompanionLinks,
   renderTvGuideWatchCompanionLinks,
+  renderTvmazeWatchCompanionLinks,
   renderWatchCompanionLinks,
   wasRemovedByWatchCompanion,
 } from './ui.ts';
@@ -1494,6 +1503,105 @@ async function processTvGuidePage(pathname: string, forceRefresh: boolean): Prom
   });
 }
 
+async function processTvmazePage(pathname: string, forceRefresh: boolean): Promise<void> {
+  const parsedPath = parseTvmazePath(pathname);
+  if (!parsedPath) {
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const [enabledSites, showMissingLinks, language] = await Promise.all([
+    ensureEnabledSites(),
+    ensureShowMissingLinks(),
+    ensureLanguage(),
+  ]);
+  if (
+    !enabledSites ||
+    showMissingLinks === null ||
+    !language ||
+    isDisposed ||
+    window.location.pathname !== pathname
+  ) {
+    return;
+  }
+
+  const hostSites = getSitesForHost(enabledSites, 'tvmaze').filter((site) =>
+    isSiteSupportedForEntityKind(site, parsedPath.entityKind),
+  );
+  if (hostSites.length === 0) {
+    requestSeq++;
+    clearWatchCompanionLinks(document);
+    lastProcessedSignature = null;
+    lastResultForSignature = null;
+    return;
+  }
+
+  const context = extractTvmazePageContext(document, pathname, enabledSites);
+  if (!context) {
+    return;
+  }
+
+  const renderSignature = withRenderSignature(context.signature, showMissingLinks, language);
+
+  if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
+    if (!hasRenderedTvmazeSignature(context.target, renderSignature)) {
+      renderTvmazeWatchCompanionLinks(context.target, lastResultForSignature, {
+        entityKind: context.entityKind,
+        isAnime: context.isAnime,
+        isDark: context.isDark,
+        searchTitle: context.searchTitle,
+        signature: renderSignature,
+        enabledSites,
+        currentId: context.tvmazeId,
+        showMissingLinks,
+        language,
+      });
+    }
+    return;
+  }
+
+  const token = ++requestSeq;
+  lastProcessedSignature = context.signature;
+  lastResultForSignature = null;
+
+  const response = await requestLookup(context.ids, forceRefresh);
+
+  if (token !== requestSeq) {
+    return;
+  }
+
+  if (!response || !response.ok) {
+    lastProcessedSignature = null;
+    return;
+  }
+
+  if (window.location.pathname !== pathname) {
+    return;
+  }
+
+  const activeTarget =
+    findTvmazeInjectionTarget(document, context.kind) ??
+    (context.target.element.isConnected ? context.target : null);
+  if (!activeTarget) {
+    return;
+  }
+
+  lastResultForSignature = response.data;
+  renderTvmazeWatchCompanionLinks(activeTarget, response.data, {
+    entityKind: context.entityKind,
+    isAnime: context.isAnime,
+    isDark: context.isDark,
+    searchTitle: context.searchTitle,
+    signature: renderSignature,
+    enabledSites,
+    currentId: context.tvmazeId,
+    showMissingLinks,
+    language,
+  });
+}
+
 async function processOkkoPage(pathname: string, forceRefresh: boolean): Promise<void> {
   const parsedPath = parseOkkoPath(pathname);
   if (!parsedPath) {
@@ -1757,6 +1865,8 @@ async function processCurrentPage(forceRefresh = false): Promise<void> {
     await processMetacriticPage(pathname, forceRefresh);
   } else if (isTvGuideHostname(window.location.hostname)) {
     await processTvGuidePage(pathname, forceRefresh);
+  } else if (isTvmazeHostname(window.location.hostname)) {
+    await processTvmazePage(pathname, forceRefresh);
   } else {
     await processMyShowsPage(pathname, forceRefresh);
   }
