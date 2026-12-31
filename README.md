@@ -19,6 +19,7 @@ A Chrome extension (Manifest V3) that connects movie and TV show pages across on
 | [TMDB](https://www.themoviedb.org/) | Database | [P4983](https://www.wikidata.org/wiki/Property:P4983), [P4947](https://www.wikidata.org/wiki/Property:P4947) | Yes (series, movies) | Yes | No | No |
 | [Trakt.tv](https://trakt.tv/) | Tracker | [P8013](https://www.wikidata.org/wiki/Property:P8013), [P12492](https://www.wikidata.org/wiki/Property:P12492) | Yes (series, movies) | Yes | No | No |
 | [Letterboxd](https://letterboxd.com/) | Database | [P6127](https://www.wikidata.org/wiki/Property:P6127) | Yes (movies) | Yes | No | No |
+| [Rotten Tomatoes](https://www.rottentomatoes.com/) | Database | [P1258](https://www.wikidata.org/wiki/Property:P1258) | Yes (movies, series) | Yes | No | No |
 | [MyAnimeList](https://myanimelist.net/) | Tracker | [P4086](https://www.wikidata.org/wiki/Property:P4086) | No | Yes¹ | No | No |
 
 > ¹ By default only found links are displayed. You can optionally enable gray fallback search links in the extension settings (when enabled, Crunchyroll and MyAnimeList search links are shown for anime only, and missing fallback search links to other online cinemas are hidden on online cinema pages).

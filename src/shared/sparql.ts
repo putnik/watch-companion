@@ -12,6 +12,7 @@ import {
   buildMyShowsUrl,
   buildOkkoMovieUrl,
   buildPlexUrl,
+  buildRottenTomatoesUrl,
   buildTmdbMovieUrl,
   buildTmdbTvUrl,
   buildTraktMovieUrl,
@@ -81,6 +82,8 @@ export const EMPTY_LOOKUP_RESULT: WikidataLookupResult = {
   traktUrl: null,
   letterboxdId: null,
   letterboxdUrl: null,
+  rottenTomatoesId: null,
+  rottenTomatoesUrl: null,
   malId: null,
   malUrl: null,
   matchedBy: null,
@@ -316,6 +319,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     'traktId',
     'traktMovieId',
     'letterboxdId',
+    'rottenTomatoesId',
     'malId',
     'parentCrunchyroll',
     'parentDisneyPlus',
@@ -331,6 +335,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     'parentTrakt',
     'parentTraktMovie',
     'parentLetterboxd',
+    'parentRottenTomatoes',
     'parentMal',
     'childDisneyPlus',
     'childOkkoMovie',
@@ -343,6 +348,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     'childTrakt',
     'childTraktMovie',
     'childLetterboxd',
+    'childRottenTomatoes',
     'childMal',
   ];
 
@@ -379,6 +385,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     '  OPTIONAL { ?item wdt:P8013 ?traktIdRaw . }',
     '  OPTIONAL { ?item wdt:P12492 ?traktMovieIdRaw . }',
     '  OPTIONAL { ?item wdt:P6127 ?letterboxdIdRaw . }',
+    '  OPTIONAL { ?item wdt:P1258 ?rottenTomatoesIdRaw . }',
     '  OPTIONAL { ?item wdt:P4086 ?malIdRaw . }',
     '  OPTIONAL {',
     '    {',
@@ -397,6 +404,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     '      UNION { ?parent wdt:P8013 ?parentTraktRaw . }',
     '      UNION { ?parent wdt:P12492 ?parentTraktMovieRaw . }',
     '      UNION { ?parent wdt:P6127 ?parentLetterboxdRaw . }',
+    '      UNION { ?parent wdt:P1258 ?parentRottenTomatoesRaw . }',
     '      UNION { ?parent wdt:P4086 ?parentMalRaw . }',
     '    }',
     '    UNION',
@@ -413,6 +421,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     '      UNION { ?part wdt:P8013 ?childTraktRaw . }',
     '      UNION { ?part wdt:P12492 ?childTraktMovieRaw . }',
     '      UNION { ?part wdt:P6127 ?childLetterboxdRaw . }',
+    '      UNION { ?part wdt:P1258 ?childRottenTomatoesRaw . }',
     '      UNION { ?part wdt:P4086 ?childMalRaw . }',
     '    }',
     '  }',
@@ -556,6 +565,9 @@ interface CandidateItem {
   letterboxdId: string | null;
   parentLetterboxdId: string | null;
   childLetterboxdId: string | null;
+  rottenTomatoesId: string | null;
+  parentRottenTomatoesId: string | null;
+  childRottenTomatoesId: string | null;
   malId: string | null;
   parentMalId: string | null;
   childMalId: string | null;
@@ -651,6 +663,10 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
     const parentLetterboxdId = normalizeLetterboxdId(row.parentLetterboxd?.value);
     const childLetterboxdId = normalizeLetterboxdId(row.childLetterboxd?.value);
 
+    const rottenTomatoesId = normalizeRottenTomatoesId(row.rottenTomatoesId?.value);
+    const parentRottenTomatoesId = normalizeRottenTomatoesId(row.parentRottenTomatoes?.value);
+    const childRottenTomatoesId = normalizeRottenTomatoesId(row.childRottenTomatoes?.value);
+
     const malId = normalizeNumericId(row.malId?.value);
     const parentMalId = normalizeNumericId(row.parentMal?.value);
     const childMalId = normalizeNumericId(row.childMal?.value);
@@ -700,6 +716,9 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
         letterboxdId,
         parentLetterboxdId,
         childLetterboxdId,
+        rottenTomatoesId,
+        parentRottenTomatoesId,
+        childRottenTomatoesId,
         malId,
         parentMalId,
         childMalId,
@@ -775,6 +794,15 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
       if (!existing.childLetterboxdId && childLetterboxdId) {
         existing.childLetterboxdId = childLetterboxdId;
       }
+      if (!existing.rottenTomatoesId && rottenTomatoesId) {
+        existing.rottenTomatoesId = rottenTomatoesId;
+      }
+      if (!existing.parentRottenTomatoesId && parentRottenTomatoesId) {
+        existing.parentRottenTomatoesId = parentRottenTomatoesId;
+      }
+      if (!existing.childRottenTomatoesId && childRottenTomatoesId) {
+        existing.childRottenTomatoesId = childRottenTomatoesId;
+      }
       if (!existing.malId && malId) existing.malId = malId;
       if (!existing.parentMalId && parentMalId) existing.parentMalId = parentMalId;
       if (!existing.childMalId && childMalId) existing.childMalId = childMalId;
@@ -807,6 +835,7 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
     (c.tmdbTvId || c.tmdbMovieId ? 2 : 0) +
     (c.traktId || c.traktMovieId ? 2 : 0) +
     (c.letterboxdId ? 2 : 0) +
+    (c.rottenTomatoesId ? 2 : 0) +
     (c.malId ? 2 : 0);
 
   const sorted = [...candidates.values()].sort((a, b) => {
@@ -933,6 +962,12 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
     (c) => c.childLetterboxdId,
   ]);
 
+  const resolvedRottenTomatoesId = pickFirst(primary, sorted, [
+    (c) => c.rottenTomatoesId,
+    (c) => c.parentRottenTomatoesId,
+    (c) => c.childRottenTomatoesId,
+  ]);
+
   const resolvedMalId = pickFirst(primary, sorted, [
     (c) => c.malId,
     (c) => c.parentMalId,
@@ -963,6 +998,10 @@ export function parseSparqlResponse(response: SparqlJsonResponse): WikidataLooku
     traktUrl: resolvedTraktUrl,
     letterboxdId: resolvedLetterboxdId,
     letterboxdUrl: resolvedLetterboxdId ? buildLetterboxdUrl(resolvedLetterboxdId) : null,
+    rottenTomatoesId: resolvedRottenTomatoesId,
+    rottenTomatoesUrl: resolvedRottenTomatoesId
+      ? buildRottenTomatoesUrl(resolvedRottenTomatoesId)
+      : null,
     malId: resolvedMalId,
     malUrl: resolvedMalId ? buildMalUrl(resolvedMalId) : null,
     matchedBy: primary.matchedBy,

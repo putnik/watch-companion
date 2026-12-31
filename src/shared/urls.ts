@@ -187,6 +187,25 @@ export function buildLetterboxdSearchUrl(query: string): string {
   return `https://letterboxd.com/search/films/${encodeURIComponent(trimmed)}/`;
 }
 
+export function buildRottenTomatoesUrl(rottenTomatoesId: string): string {
+  const encodedPath = rottenTomatoesId
+    .trim()
+    .replace(/^\/+|\/+$/g, '')
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  return `https://www.rottentomatoes.com/${encodedPath}`;
+}
+
+export function buildRottenTomatoesSearchUrl(query: string): string {
+  const url = new URL('https://www.rottentomatoes.com/search');
+  const trimmed = query.trim();
+  if (trimmed) {
+    url.searchParams.set('search', trimmed);
+  }
+  return url.toString();
+}
+
 export function buildMalUrl(malId: string): string {
   return `https://myanimelist.net/anime/${encodeURIComponent(malId)}`;
 }

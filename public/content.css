@@ -206,6 +206,19 @@
   margin-bottom: 0;
 }
 
+.watchcompanion-rt-links {
+  display: inline-flex;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+.watchcompanion-rt-links--block {
+  display: flex;
+  width: 100%;
+  margin-top: 10px;
+  margin-bottom: 0;
+}
+
 .watchcompanion-toast {
   position: fixed;
   right: 20px;

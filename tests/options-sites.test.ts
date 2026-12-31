@@ -57,6 +57,7 @@ test('all supported sites define country metadata with global and Russia categor
     'tmdb',
     'trakt',
     'letterboxd',
+    'rottentomatoes',
     'mal',
   ] as const) {
     assert.equal(getSiteOption(id).country, 'global');
@@ -74,7 +75,15 @@ test('splitSitesBySelection and filterSiteIds separate selected/unselected and f
   const { selected, unselected } = splitSitesBySelection(DEFAULT_SITE_ORDER, DEFAULT_ENABLED_SITES);
 
   assert.deepEqual(selected, [...DEFAULT_ENABLED_SITES]);
-  assert.deepEqual(unselected, ['imdb', 'kinopoisk', 'tmdb', 'trakt', 'letterboxd', 'mal']);
+  assert.deepEqual(unselected, [
+    'imdb',
+    'kinopoisk',
+    'tmdb',
+    'trakt',
+    'letterboxd',
+    'rottentomatoes',
+    'mal',
+  ]);
 
   assert.deepEqual(filterSiteIds(unselected, { role: 'all', country: 'all' }), unselected);
   assert.deepEqual(filterSiteIds(unselected, { role: 'database' }), [
@@ -82,6 +91,7 @@ test('splitSitesBySelection and filterSiteIds separate selected/unselected and f
     'kinopoisk',
     'tmdb',
     'letterboxd',
+    'rottentomatoes',
   ]);
   assert.deepEqual(filterSiteIds(unselected, { role: 'tracker' }), ['trakt', 'mal']);
   assert.deepEqual(filterSiteIds(unselected, { role: 'cinema' }), []);
@@ -92,12 +102,14 @@ test('splitSitesBySelection and filterSiteIds separate selected/unselected and f
     'tmdb',
     'trakt',
     'letterboxd',
+    'rottentomatoes',
     'mal',
   ]);
   assert.deepEqual(filterSiteIds(unselected, { role: 'database', country: 'global' }), [
     'imdb',
     'tmdb',
     'letterboxd',
+    'rottentomatoes',
   ]);
   assert.deepEqual(filterSiteIds(unselected, { role: 'tracker', country: 'RU' }), []);
 });
