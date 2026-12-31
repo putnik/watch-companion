@@ -14,6 +14,7 @@ import {
   getSiteOption,
   moveSelectedSite,
   setShowMissingLinks,
+  sortSiteIdsAlphabetically,
   splitSitesBySelection,
 } from '../src/shared/settings.ts';
 
@@ -117,6 +118,28 @@ test('splitSitesBySelection and filterSiteIds separate selected/unselected and f
     'metacritic',
   ]);
   assert.deepEqual(filterSiteIds(unselected, { role: 'tracker', country: 'RU' }), []);
+});
+
+test('sortSiteIdsAlphabetically sorts sites by localized label for English and Russian', () => {
+  const sample = ['trakt', 'wikidata', 'kinopoisk', 'imdb', 'crunchyroll', 'mal'] as const;
+
+  assert.deepEqual(sortSiteIdsAlphabetically(sample, 'en'), [
+    'crunchyroll',
+    'imdb',
+    'kinopoisk',
+    'mal',
+    'trakt',
+    'wikidata',
+  ]);
+
+  assert.deepEqual(sortSiteIdsAlphabetically(sample, 'ru'), [
+    'wikidata',
+    'kinopoisk',
+    'crunchyroll',
+    'imdb',
+    'mal',
+    'trakt',
+  ]);
 });
 
 test('moveSelectedSite reorders across intervening unselected sites', () => {

@@ -241,6 +241,17 @@ export function filterSiteIds(
   });
 }
 
+export function sortSiteIdsAlphabetically(
+  siteIds: readonly SiteId[],
+  lang: Language = DEFAULT_LANGUAGE,
+): SiteId[] {
+  return [...siteIds].sort((a, b) =>
+    getSiteLabel(a, lang).localeCompare(getSiteLabel(b, lang), lang, {
+      sensitivity: 'base',
+    }),
+  );
+}
+
 export function moveSelectedSite(
   siteOrder: readonly SiteId[],
   selectedSites: ReadonlySet<SiteId> | readonly SiteId[],

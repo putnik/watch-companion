@@ -46,6 +46,7 @@ import {
   setLanguage,
   setShowMissingLinks,
   setSiteSettings,
+  sortSiteIdsAlphabetically,
   splitSitesBySelection,
   type SiteCountryFilter,
   type SiteId,
@@ -429,10 +430,13 @@ function createSiteItemElement(
 
 function renderSitesList(): void {
   const { selected, unselected } = splitSitesBySelection(siteOrder, selectedSites);
-  const filteredUnselected = filterSiteIds(unselected, {
-    role: unselectedRoleFilter,
-    country: unselectedCountryFilter,
-  });
+  const filteredUnselected = sortSiteIdsAlphabetically(
+    filterSiteIds(unselected, {
+      role: unselectedRoleFilter,
+      country: unselectedCountryFilter,
+    }),
+    currentLanguage,
+  );
   const hasActiveFilters = unselectedRoleFilter !== 'all' || unselectedCountryFilter !== 'all';
 
   if (selectedSitesListEl) {
