@@ -218,8 +218,7 @@ body {
 
 .options__checkbox:focus-visible,
 .options__button:focus-visible,
-.options__select:focus-visible,
-.options__site-move:focus-visible {
+.options__select:focus-visible {
   outline: 2px solid var(--wc-accent);
   outline-offset: 2px;
 }
@@ -528,44 +527,6 @@ body {
   background: var(--wc-card);
   border: 1px solid var(--wc-border);
   flex-shrink: 0;
-}
-
-.options__site-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.options__site-move {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-inline-size: 28px;
-  min-block-size: 28px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--wc-muted);
-  cursor: pointer;
-  transition:
-    background-color 0.12s ease,
-    border-color 0.12s ease,
-    color 0.12s ease,
-    opacity 0.12s ease;
-}
-
-.options__site-move:hover:not(:disabled) {
-  background: var(--wc-card);
-  border-color: var(--wc-border);
-  color: var(--wc-text);
-}
-
-.options__site-move:disabled {
-  opacity: 0.25;
-  cursor: default;
 }
 
 .options__debug-panel {

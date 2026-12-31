@@ -40,7 +40,6 @@ import {
   getSiteLabel,
   getSiteOption,
   getSiteSettings,
-  moveSelectedSite,
   moveSiteRelative,
   setAutoTrackEnabled,
   setDebugModeEnabled,
@@ -222,24 +221,6 @@ function createGripIcon(): SVGSVGElement {
   return svg;
 }
 
-function createArrowIcon(direction: 'up' | 'down'): SVGSVGElement {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 12 12');
-  svg.setAttribute('width', '12');
-  svg.setAttribute('height', '12');
-  svg.setAttribute('aria-hidden', 'true');
-
-  const path = document.createElementNS(SVG_NS, 'path');
-  path.setAttribute('d', direction === 'up' ? 'M2.5 7.5L6 4L9.5 7.5' : 'M2.5 4.5L6 8L9.5 4.5');
-  path.setAttribute('fill', 'none');
-  path.setAttribute('stroke', 'currentColor');
-  path.setAttribute('stroke-width', '1.5');
-  path.setAttribute('stroke-linecap', 'round');
-  path.setAttribute('stroke-linejoin', 'round');
-  svg.appendChild(path);
-  return svg;
-}
-
 function persistSiteSettings(statusKey: MessageKey = 'options.sites.saved'): void {
   pendingSaveStatusKey = statusKey;
   if (!isSaving) {
@@ -299,40 +280,19 @@ function clearDragState(): void {
   }
 }
 
-function commitOrderChange(
-  nextOrder: SiteId[],
-  focusAfter?: { siteId: SiteId; direction: 'up' | 'down' },
-): void {
+function commitOrderChange(nextOrder: SiteId[]): void {
   const changed = nextOrder.some((id, index) => id !== siteOrder[index]);
   if (!changed) return;
 
   siteOrder = nextOrder;
   renderSitesList();
   persistSiteSettings('options.sites.orderSaved');
-
-  if (focusAfter && selectedSitesListEl) {
-    const escapedId = CSS.escape(focusAfter.siteId);
-    const sameDirBtn = selectedSitesListEl.querySelector<HTMLButtonElement>(
-      `.options__site-item[data-site-id="${escapedId}"] .options__site-move[data-direction="${focusAfter.direction}"]`,
-    );
-    if (sameDirBtn && !sameDirBtn.disabled) {
-      sameDirBtn.focus();
-    } else {
-      const opposite = focusAfter.direction === 'up' ? 'down' : 'up';
-      const fallbackBtn = selectedSitesListEl.querySelector<HTMLButtonElement>(
-        `.options__site-item[data-site-id="${escapedId}"] .options__site-move[data-direction="${opposite}"]`,
-      );
-      fallbackBtn?.focus();
-    }
-  }
 }
 
 function createSiteItemElement(
   siteId: SiteId,
   options: {
     selected: boolean;
-    index: number;
-    total: number;
   },
 ): HTMLLIElement {
   const site = getSiteOption(siteId);
@@ -464,51 +424,6 @@ function createSiteItemElement(
   item.appendChild(checkbox);
   item.appendChild(info);
 
-  if (options.selected) {
-    const controls = document.createElement('div');
-    controls.className = 'options__site-controls';
-
-    const moveUpBtn = document.createElement('button');
-    moveUpBtn.type = 'button';
-    moveUpBtn.className = 'options__site-move';
-    moveUpBtn.dataset.direction = 'up';
-    moveUpBtn.disabled = options.index === 0;
-    moveUpBtn.title = t('options.sites.moveUpTitle', currentLanguage);
-    moveUpBtn.setAttribute(
-      'aria-label',
-      t('options.sites.moveUpAriaLabel', currentLanguage, { site: siteLabel }),
-    );
-    moveUpBtn.appendChild(createArrowIcon('up'));
-    moveUpBtn.addEventListener('click', () => {
-      commitOrderChange(moveSelectedSite(siteOrder, selectedSites, site.id, 'up'), {
-        siteId: site.id,
-        direction: 'up',
-      });
-    });
-
-    const moveDownBtn = document.createElement('button');
-    moveDownBtn.type = 'button';
-    moveDownBtn.className = 'options__site-move';
-    moveDownBtn.dataset.direction = 'down';
-    moveDownBtn.disabled = options.index === options.total - 1;
-    moveDownBtn.title = t('options.sites.moveDownTitle', currentLanguage);
-    moveDownBtn.setAttribute(
-      'aria-label',
-      t('options.sites.moveDownAriaLabel', currentLanguage, { site: siteLabel }),
-    );
-    moveDownBtn.appendChild(createArrowIcon('down'));
-    moveDownBtn.addEventListener('click', () => {
-      commitOrderChange(moveSelectedSite(siteOrder, selectedSites, site.id, 'down'), {
-        siteId: site.id,
-        direction: 'down',
-      });
-    });
-
-    controls.appendChild(moveUpBtn);
-    controls.appendChild(moveDownBtn);
-    item.appendChild(controls);
-  }
-
   return item;
 }
 
@@ -523,14 +438,8 @@ function renderSitesList(): void {
   if (selectedSitesListEl) {
     selectedSitesListEl.textContent = '';
     const fragment = document.createDocumentFragment();
-    for (let index = 0; index < selected.length; index++) {
-      fragment.appendChild(
-        createSiteItemElement(selected[index]!, {
-          selected: true,
-          index,
-          total: selected.length,
-        }),
-      );
+    for (const id of selected) {
+      fragment.appendChild(createSiteItemElement(id, { selected: true }));
     }
     selectedSitesListEl.appendChild(fragment);
   }
@@ -545,14 +454,8 @@ function renderSitesList(): void {
   if (unselectedSitesListEl) {
     unselectedSitesListEl.textContent = '';
     const fragment = document.createDocumentFragment();
-    for (let index = 0; index < filteredUnselected.length; index++) {
-      fragment.appendChild(
-        createSiteItemElement(filteredUnselected[index]!, {
-          selected: false,
-          index,
-          total: filteredUnselected.length,
-        }),
-      );
+    for (const id of filteredUnselected) {
+      fragment.appendChild(createSiteItemElement(id, { selected: false }));
     }
     unselectedSitesListEl.appendChild(fragment);
   }

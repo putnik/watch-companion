@@ -12,7 +12,7 @@ export const enMessages = {
 
   'options.sites.sectionTitle': 'Sites and link order',
   'options.sites.description':
-    'Choose which sites appear in the links block. Drag rows in the selected list or use the ↑↓ buttons to change the order.',
+    'Choose which sites appear in the links block. Drag rows in the selected list to change the order.',
   'options.sites.showMissingLabel': 'Show gray search links',
   'options.sites.showMissingHint':
     'When no direct link is found on Wikidata, show an inactive gray icon linking to search.',
@@ -33,10 +33,6 @@ export const enMessages = {
   'options.sites.allSelectedEmpty': 'All available sites are already selected.',
   'options.sites.noFilterMatchEmpty': 'No unselected sites match the selected filters.',
   'options.sites.dragHandleTitle': 'Drag to reorder',
-  'options.sites.moveUpTitle': 'Move up',
-  'options.sites.moveUpAriaLabel': 'Move "{site}" up',
-  'options.sites.moveDownTitle': 'Move down',
-  'options.sites.moveDownAriaLabel': 'Move "{site}" down',
   'options.sites.saved': 'Site settings saved',
   'options.sites.orderSaved': 'Site order saved',
   'options.sites.saveFailed': 'Failed to save settings',

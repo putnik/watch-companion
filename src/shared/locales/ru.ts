@@ -14,7 +14,7 @@ export const ruMessages: Messages = {
 
   'options.sites.sectionTitle': 'Сайты и порядок ссылок',
   'options.sites.description':
-    'Выберите сайты, которые должны отображаться в блоке ссылок. Перетащите строки в списке выбранных или используйте кнопки ↑↓, чтобы изменить порядок.',
+    'Выберите сайты, которые должны отображаться в блоке ссылок. Перетащите строки в списке выбранных, чтобы изменить порядок.',
   'options.sites.showMissingLabel': 'Показывать серые ссылки на поиск',
   'options.sites.showMissingHint':
     'Если прямая ссылка в Викиданных не найдена, показывать неактивную серую иконку со ссылкой на поиск.',
@@ -35,10 +35,6 @@ export const ruMessages: Messages = {
   'options.sites.allSelectedEmpty': 'Все доступные сайты уже выбраны.',
   'options.sites.noFilterMatchEmpty': 'Нет невыбранных сайтов, подходящих под выбранные фильтры.',
   'options.sites.dragHandleTitle': 'Перетащите, чтобы изменить порядок',
-  'options.sites.moveUpTitle': 'Переместить выше',
-  'options.sites.moveUpAriaLabel': 'Переместить «{site}» выше',
-  'options.sites.moveDownTitle': 'Переместить ниже',
-  'options.sites.moveDownAriaLabel': 'Переместить «{site}» ниже',
   'options.sites.saved': 'Настройки сайтов сохранены',
   'options.sites.orderSaved': 'Порядок сайтов сохранён',
   'options.sites.saveFailed': 'Не удалось сохранить настройки',
