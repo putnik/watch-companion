@@ -167,6 +167,7 @@ export const enMessages = {
   'ui.matchSource.letterboxd': 'Letterboxd (P6127)',
   'ui.matchSource.metacritic': 'Metacritic (P1712)',
   'ui.matchSource.tvGuide': 'TV Guide (P3804)',
+  'ui.matchSource.tvGuideMovie': 'TV Guide (P14552)',
   'ui.matchSource.tvmazeShow': 'TVmaze (P8600)',
   'ui.matchSource.tvmazeSeason': 'TVmaze (P10669)',
   'ui.matchSource.tvmazeEpisode': 'TVmaze (P11294)',

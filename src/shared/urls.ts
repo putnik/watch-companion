@@ -340,6 +340,14 @@ export function buildTvGuideUrl(tvGuideId: string): string | null {
   return `https://www.tvguide.com/tvshows/wd/${encodeURIComponent(trimmed)}/`;
 }
 
+export function buildTvGuideMovieUrl(tvGuideMovieId: string): string | null {
+  const trimmed = tvGuideMovieId.trim();
+  if (!isValidTvGuideId(trimmed)) {
+    return null;
+  }
+  return `https://www.tvguide.com/movies/wd/${encodeURIComponent(trimmed)}/`;
+}
+
 export function buildTvGuideSearchUrl(query: string): string {
   const url = new URL('https://www.tvguide.com/search/');
   const trimmed = query.trim();

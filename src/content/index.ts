@@ -1454,6 +1454,7 @@ async function processTvGuidePage(pathname: string, forceRefresh: boolean): Prom
   if (!forceRefresh && context.signature === lastProcessedSignature && lastResultForSignature) {
     if (!hasRenderedTvGuideSignature(context.target, renderSignature)) {
       renderTvGuideWatchCompanionLinks(context.target, lastResultForSignature, {
+        kind: context.kind,
         isAnime: context.isAnime,
         searchTitle: context.searchTitle,
         signature: renderSignature,
@@ -1494,6 +1495,7 @@ async function processTvGuidePage(pathname: string, forceRefresh: boolean): Prom
 
   lastResultForSignature = response.data;
   renderTvGuideWatchCompanionLinks(activeTarget, response.data, {
+    kind: context.kind,
     isAnime: context.isAnime,
     searchTitle: context.searchTitle,
     signature: renderSignature,

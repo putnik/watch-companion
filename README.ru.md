@@ -21,7 +21,7 @@
 | [Letterboxd](https://letterboxd.com/) | [P6127](https://www.wikidata.org/wiki/Property:P6127) | ↔ | | | | Нет |
 | [Rotten Tomatoes](https://www.rottentomatoes.com/) | [P1258](https://www.wikidata.org/wiki/Property:P1258) | ↔ | ↔ | →² | →² | Нет |
 | [Metacritic](https://www.metacritic.com/) | [P1712](https://www.wikidata.org/wiki/Property:P1712) | ↔ | ↔ | →² | → | Нет |
-| [TV Guide](https://www.tvguide.com/) | [P3804](https://www.wikidata.org/wiki/Property:P3804) | | ↔ | | | Нет |
+| [TV Guide](https://www.tvguide.com/) | [P3804](https://www.wikidata.org/wiki/Property:P3804), [P14552](https://www.wikidata.org/wiki/Property:P14552) | ↔ | ↔ | | | Нет |
 | [TVmaze](https://www.tvmaze.com/) | [P8600](https://www.wikidata.org/wiki/Property:P8600), [P10669](https://www.wikidata.org/wiki/Property:P10669), [P11294](https://www.wikidata.org/wiki/Property:P11294) | | ↔ | ↔ | ↔ | Нет |
 | [MyAnimeList](https://myanimelist.net/) | [P4086](https://www.wikidata.org/wiki/Property:P4086) | →¹ | →¹ | | | Нет |
 

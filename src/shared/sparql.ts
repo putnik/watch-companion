@@ -20,6 +20,7 @@ import {
   buildTmdbTvUrl,
   buildTraktMovieUrl,
   buildTraktUrl,
+  buildTvGuideMovieUrl,
   buildTvGuideUrl,
   buildTvmazeEpisodeUrl,
   buildTvmazeSeasonUrl,
@@ -74,6 +75,7 @@ const PRIORITY: Record<MatchSource, number> = {
   rottenTomatoes: 3,
   letterboxd: 3,
   tvGuide: 3,
+  tvGuideMovie: 3,
   crunchyrollLegacy: 4,
   disneyPlusSeries: 4,
   disneyPlusMovie: 4,
@@ -126,6 +128,7 @@ export const EMPTY_LOOKUP_RESULT: WikidataLookupResult = {
   metacriticId: null,
   metacriticUrl: null,
   tvGuideId: null,
+  tvGuideMovieId: null,
   tvGuideUrl: null,
   tvmazeId: null,
   tvmazeUrl: null,
@@ -236,6 +239,12 @@ export function normalizeExternalIds(ids: ExternalIds): ExternalIds {
       normalized.tvGuideId = normalizedTvg;
     }
   }
+  if (ids.tvGuideMovieId) {
+    const normalizedTvgMovie = normalizeTvGuideId(ids.tvGuideMovieId);
+    if (normalizedTvgMovie) {
+      normalized.tvGuideMovieId = normalizedTvgMovie;
+    }
+  }
   if (ids.tvmazeShowId) {
     const normalizedShow = normalizePositiveIntegerId(ids.tvmazeShowId);
     if (normalizedShow) {
@@ -281,6 +290,7 @@ export function hasAnyExternalId(ids: ExternalIds): boolean {
       ids.letterboxdId ||
       ids.metacriticId ||
       ids.tvGuideId ||
+      ids.tvGuideMovieId ||
       ids.tvmazeShowId ||
       ids.tvmazeSeasonId ||
       ids.tvmazeEpisodeId,
@@ -313,6 +323,7 @@ export function buildLookupCacheKey(rawIds: ExternalIds): string {
   if (ids.letterboxdId) parts.push(`lb=${ids.letterboxdId}`);
   if (ids.metacriticId) parts.push(`mc=${ids.metacriticId}`);
   if (ids.tvGuideId) parts.push(`tvg=${ids.tvGuideId}`);
+  if (ids.tvGuideMovieId) parts.push(`tvgm=${ids.tvGuideMovieId}`);
   if (ids.tvmazeShowId) parts.push(`tvm=${ids.tvmazeShowId}`);
   if (ids.tvmazeSeasonId) parts.push(`tvms=${ids.tvmazeSeasonId}`);
   if (ids.tvmazeEpisodeId) parts.push(`tvme=${ids.tvmazeEpisodeId}`);
@@ -536,6 +547,11 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
       `      {\n        ?item wdt:P3804 "${ids.tvGuideId}" .\n        BIND("${formatMatchKey('tvGuide')}" AS ?matchKey)\n      }`,
     );
   }
+  if (ids.tvGuideMovieId) {
+    branches.push(
+      `      {\n        ?item wdt:P14552 "${ids.tvGuideMovieId}" .\n        BIND("${formatMatchKey('tvGuideMovie')}" AS ?matchKey)\n      }`,
+    );
+  }
   if (ids.tvmazeShowId) {
     branches.push(
       `      {\n        ?item wdt:P8600 "${ids.tvmazeShowId}" .\n        BIND("${formatMatchKey('tvmazeShow')}" AS ?matchKey)\n      }`,
@@ -570,6 +586,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     'rottenTomatoesId',
     'metacriticId',
     'tvGuideId',
+    'tvGuideMovieId',
     'tvmazeShowId',
     'malId',
     'parentCrunchyroll',
@@ -589,6 +606,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     'parentRottenTomatoes',
     'parentMetacritic',
     'parentTvGuide',
+    'parentTvGuideMovie',
     'parentTvmazeShow',
     'parentMal',
     'childDisneyPlus',
@@ -605,6 +623,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     'childRottenTomatoes',
     'childMetacritic',
     'childTvGuide',
+    'childTvGuideMovie',
     'childTvmazeShow',
     'childMal',
   ];
@@ -645,6 +664,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     '  OPTIONAL { ?item wdt:P1258 ?rottenTomatoesIdRaw . }',
     '  OPTIONAL { ?item wdt:P1712 ?metacriticIdRaw . }',
     '  OPTIONAL { ?item wdt:P3804 ?tvGuideIdRaw . FILTER(REGEX(?tvGuideIdRaw, "^[0-9]{10}$")) }',
+    '  OPTIONAL { ?item wdt:P14552 ?tvGuideMovieIdRaw . FILTER(REGEX(?tvGuideMovieIdRaw, "^[0-9]{10}$")) }',
     '  OPTIONAL { ?item wdt:P8600 ?tvmazeShowIdRaw . }',
     '  OPTIONAL { ?item wdt:P4086 ?malIdRaw . }',
     '  OPTIONAL {',
@@ -667,6 +687,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     '      UNION { ?parent wdt:P1258 ?parentRottenTomatoesRaw . }',
     '      UNION { ?parent wdt:P1712 ?parentMetacriticRaw . }',
     '      UNION { ?parent wdt:P3804 ?parentTvGuideRaw . FILTER(REGEX(?parentTvGuideRaw, "^[0-9]{10}$")) }',
+    '      UNION { ?parent wdt:P14552 ?parentTvGuideMovieRaw . FILTER(REGEX(?parentTvGuideMovieRaw, "^[0-9]{10}$")) }',
     '      UNION { ?parent wdt:P8600 ?parentTvmazeShowRaw . }',
     '      UNION { ?parent wdt:P4086 ?parentMalRaw . }',
     '    }',
@@ -687,6 +708,7 @@ export function buildSparqlQuery(rawIds: ExternalIds): string | null {
     '      UNION { ?part wdt:P1258 ?childRottenTomatoesRaw . }',
     '      UNION { ?part wdt:P1712 ?childMetacriticRaw . }',
     '      UNION { ?part wdt:P3804 ?childTvGuideRaw . FILTER(REGEX(?childTvGuideRaw, "^[0-9]{10}$")) }',
+    '      UNION { ?part wdt:P14552 ?childTvGuideMovieRaw . FILTER(REGEX(?childTvGuideMovieRaw, "^[0-9]{10}$")) }',
     '      UNION { ?part wdt:P8600 ?childTvmazeShowRaw . }',
     '      UNION { ?part wdt:P4086 ?childMalRaw . }',
     '    }',
@@ -734,6 +756,7 @@ function isMatchSource(value: string | undefined): value is MatchSource {
     value === 'letterboxd' ||
     value === 'metacritic' ||
     value === 'tvGuide' ||
+    value === 'tvGuideMovie' ||
     value === 'tvmazeShow' ||
     value === 'tvmazeSeason' ||
     value === 'tvmazeEpisode'
@@ -867,6 +890,9 @@ interface CandidateItem {
   tvGuideId: string | null;
   parentTvGuideId: string | null;
   childTvGuideId: string | null;
+  tvGuideMovieId: string | null;
+  parentTvGuideMovieId: string | null;
+  childTvGuideMovieId: string | null;
   tvmazeShowId: string | null;
   parentTvmazeShowId: string | null;
   childTvmazeShowId: string | null;
@@ -984,6 +1010,10 @@ export function parseSparqlResponse(
     const parentTvGuideId = normalizeTvGuideId(row.parentTvGuide?.value);
     const childTvGuideId = normalizeTvGuideId(row.childTvGuide?.value);
 
+    const tvGuideMovieId = normalizeTvGuideId(row.tvGuideMovieId?.value);
+    const parentTvGuideMovieId = normalizeTvGuideId(row.parentTvGuideMovie?.value);
+    const childTvGuideMovieId = normalizeTvGuideId(row.childTvGuideMovie?.value);
+
     const tvmazeShowId = normalizePositiveIntegerId(row.tvmazeShowId?.value);
     const parentTvmazeShowId = normalizePositiveIntegerId(row.parentTvmazeShow?.value);
     const childTvmazeShowId = normalizePositiveIntegerId(row.childTvmazeShow?.value);
@@ -1050,6 +1080,9 @@ export function parseSparqlResponse(
         tvGuideId,
         parentTvGuideId,
         childTvGuideId,
+        tvGuideMovieId,
+        parentTvGuideMovieId,
+        childTvGuideMovieId,
         tvmazeShowId,
         parentTvmazeShowId,
         childTvmazeShowId,
@@ -1157,6 +1190,13 @@ export function parseSparqlResponse(
       if (!existing.childTvGuideId && childTvGuideId) {
         existing.childTvGuideId = childTvGuideId;
       }
+      if (!existing.tvGuideMovieId && tvGuideMovieId) existing.tvGuideMovieId = tvGuideMovieId;
+      if (!existing.parentTvGuideMovieId && parentTvGuideMovieId) {
+        existing.parentTvGuideMovieId = parentTvGuideMovieId;
+      }
+      if (!existing.childTvGuideMovieId && childTvGuideMovieId) {
+        existing.childTvGuideMovieId = childTvGuideMovieId;
+      }
       if (!existing.tvmazeShowId && tvmazeShowId) existing.tvmazeShowId = tvmazeShowId;
       if (!existing.parentTvmazeShowId && parentTvmazeShowId) {
         existing.parentTvmazeShowId = parentTvmazeShowId;
@@ -1200,7 +1240,7 @@ export function parseSparqlResponse(
     (c.letterboxdId ? 2 : 0) +
     (c.rottenTomatoesId ? 2 : 0) +
     (c.metacriticId ? 2 : 0) +
-    (c.tvGuideId ? 2 : 0) +
+    (c.tvGuideId || c.tvGuideMovieId ? 2 : 0) +
     (c.tvmazeShowId || c.tvmazeSeasonId || c.tvmazeEpisodeId ? 2 : 0) +
     (c.malId ? 2 : 0);
 
@@ -1405,6 +1445,26 @@ export function parseSparqlResponse(
     (c) => c.childTvGuideId,
   ]);
 
+  const resolvedTvGuideMovieId = pickFirst(primary, sorted, [
+    (c) => c.tvGuideMovieId,
+    (c) => c.parentTvGuideMovieId,
+    (c) => c.childTvGuideMovieId,
+  ]);
+
+  const tvGuideMatch = pickFirst<{ id: string; kind: 'tv' | 'movie' }>(primary, sorted, [
+    (c) => (c.tvGuideId ? { id: c.tvGuideId, kind: 'tv' } : null),
+    (c) => (c.tvGuideMovieId ? { id: c.tvGuideMovieId, kind: 'movie' } : null),
+    (c) => (c.parentTvGuideId ? { id: c.parentTvGuideId, kind: 'tv' } : null),
+    (c) => (c.parentTvGuideMovieId ? { id: c.parentTvGuideMovieId, kind: 'movie' } : null),
+    (c) => (c.childTvGuideId ? { id: c.childTvGuideId, kind: 'tv' } : null),
+    (c) => (c.childTvGuideMovieId ? { id: c.childTvGuideMovieId, kind: 'movie' } : null),
+  ]);
+  const resolvedTvGuideUrl = tvGuideMatch
+    ? tvGuideMatch.kind === 'tv'
+      ? buildTvGuideUrl(tvGuideMatch.id)
+      : buildTvGuideMovieUrl(tvGuideMatch.id)
+    : null;
+
   const resolvedTvmazeShowId = pickFirst(primary, sorted, [
     (c) => c.tvmazeShowId,
     (c) => c.parentTvmazeShowId,
@@ -1449,7 +1509,8 @@ export function parseSparqlResponse(
     metacriticId: resolvedMetacriticId,
     metacriticUrl: resolvedMetacriticId ? buildMetacriticUrl(resolvedMetacriticId) : null,
     tvGuideId: resolvedTvGuideId,
-    tvGuideUrl: resolvedTvGuideId ? buildTvGuideUrl(resolvedTvGuideId) : null,
+    tvGuideMovieId: resolvedTvGuideMovieId,
+    tvGuideUrl: resolvedTvGuideUrl,
     tvmazeId: resolvedTvmazeShowId,
     tvmazeUrl: resolvedTvmazeShowId ? buildTvmazeShowUrl(resolvedTvmazeShowId) : null,
     malId: resolvedMalId,

@@ -25,7 +25,11 @@ import {
   normalizeExternalIds,
   parseSparqlResponse,
 } from '../src/shared/sparql.ts';
-import { buildTvGuideSearchUrl, buildTvGuideUrl } from '../src/shared/urls.ts';
+import {
+  buildTvGuideMovieUrl,
+  buildTvGuideSearchUrl,
+  buildTvGuideUrl,
+} from '../src/shared/urls.ts';
 
 interface FakeElement {
   tagName: string;
@@ -251,29 +255,44 @@ function createFakeDoc(root: FakeElement, title = ''): Document {
   } as unknown as Document;
 }
 
-test('TV Guide hostnames, show paths, title cleaning, Metacritic ID parsing, and URL builders', () => {
+test('TV Guide hostnames, show/movie paths, title cleaning, Metacritic ID parsing, and URL builders', () => {
   assert.equal(isTvGuideHostname('www.tvguide.com'), true);
   assert.equal(isTvGuideHostname('tvguide.com'), true);
   assert.equal(isTvGuideHostname('api.tvguide.com'), false);
 
   assert.deepEqual(parseTvGuidePath('/tvshows/harry-potter/1060525200/'), {
+    kind: 'tv',
     slug: 'harry-potter',
     tvGuideId: '1060525200',
   });
   assert.deepEqual(parseTvGuidePath('/tvshows/-/1060525200/'), {
+    kind: 'tv',
     slug: '-',
     tvGuideId: '1060525200',
   });
   assert.deepEqual(parseTvGuidePath('/tvshows/wd/1000000911'), {
+    kind: 'tv',
     slug: 'wd',
     tvGuideId: '1000000911',
   });
+  assert.deepEqual(parseTvGuidePath('/movies/harry-potter-and-the-sorcerers-stone/2000122828/'), {
+    kind: 'movie',
+    slug: 'harry-potter-and-the-sorcerers-stone',
+    tvGuideId: '2000122828',
+  });
+  assert.deepEqual(parseTvGuidePath('/movies/wd/2030240668'), {
+    kind: 'movie',
+    slug: 'wd',
+    tvGuideId: '2030240668',
+  });
   assert.equal(parseTvGuidePath('/tvshows/1060525200/'), null);
+  assert.equal(parseTvGuidePath('/movies/2000122828/'), null);
   // Legacy non-10-digit TV Guide IDs are rejected
   assert.equal(parseTvGuidePath('/tvshows/wd/911601'), null);
   assert.equal(parseTvGuidePath('/tvshows/harry-potter/10605252001/'), null);
   assert.equal(parseTvGuidePath('/tvshows/harry-potter/1060525200/episodes/'), null);
   assert.equal(parseTvGuidePath('/movies/dune/12345/'), null);
+  assert.equal(parseTvGuidePath('/movies/dune/2000206263/cast/'), null);
   assert.equal(parseTvGuidePath('/listings/'), null);
 
   assert.equal(
@@ -290,6 +309,10 @@ test('TV Guide hostnames, show paths, title cleaning, Metacritic ID parsing, and
     'tv/harry-potter',
   );
   assert.equal(
+    extractMetacriticIdFromHref('https://www.metacritic.com/movie/bohemian-rhapsody/'),
+    'movie/bohemian-rhapsody',
+  );
+  assert.equal(
     extractMetacriticIdFromHref('https://www.metacritic.com/tv/harry-potter/'),
     'tv/harry-potter',
   );
@@ -299,9 +322,16 @@ test('TV Guide hostnames, show paths, title cleaning, Metacritic ID parsing, and
     buildTvGuideUrl('1060525200'),
     'https://www.tvguide.com/tvshows/wd/1060525200/',
   );
+  assert.equal(
+    buildTvGuideMovieUrl('2000122828'),
+    'https://www.tvguide.com/movies/wd/2000122828/',
+  );
   assert.equal(buildTvGuideUrl('911601'), null);
   assert.equal(buildTvGuideUrl('10605252001'), null);
   assert.equal(buildTvGuideUrl('the-office'), null);
+  assert.equal(buildTvGuideMovieUrl('135975'), null);
+  assert.equal(buildTvGuideMovieUrl('20001228281'), null);
+  assert.equal(buildTvGuideMovieUrl('dune'), null);
   assert.equal(
     buildTvGuideSearchUrl('Harry Potter'),
     'https://www.tvguide.com/search/?q=Harry+Potter',
@@ -309,20 +339,25 @@ test('TV Guide hostnames, show paths, title cleaning, Metacritic ID parsing, and
   assert.equal(buildTvGuideSearchUrl('   '), 'https://www.tvguide.com/search/');
 });
 
-test('SPARQL supports TV Guide P3804 lookup, output extraction, and Metacritic P1712 fallback', () => {
+test('SPARQL supports TV Guide P3804 and P14552 lookup, output extraction, and Metacritic P1712 fallback', () => {
   assert.deepEqual(
     normalizeExternalIds({
       tvGuideId: '1060525200',
+      tvGuideMovieId: '2000122828',
       metacriticId: '/TV/Harry-Potter/',
     }),
     {
       tvGuideId: '1060525200',
+      tvGuideMovieId: '2000122828',
       metacriticId: 'tv/harry-potter',
     },
   );
-  assert.deepEqual(normalizeExternalIds({ tvGuideId: '911601' }), {});
-  assert.deepEqual(normalizeExternalIds({ tvGuideId: '10605252001' }), {});
-  assert.deepEqual(normalizeExternalIds({ tvGuideId: 'harry-potter' }), {});
+  assert.deepEqual(normalizeExternalIds({ tvGuideId: '911601', tvGuideMovieId: '135975' }), {});
+  assert.deepEqual(
+    normalizeExternalIds({ tvGuideId: '10605252001', tvGuideMovieId: '20001228281' }),
+    {},
+  );
+  assert.deepEqual(normalizeExternalIds({ tvGuideId: 'harry-potter', tvGuideMovieId: 'dune' }), {});
 
   assert.equal(
     buildLookupCacheKey({
@@ -330,6 +365,13 @@ test('SPARQL supports TV Guide P3804 lookup, output extraction, and Metacritic P
       metacriticId: 'tv/harry-potter',
     }),
     'mc=tv/harry-potter&tvg=1060525200',
+  );
+  assert.equal(
+    buildLookupCacheKey({
+      tvGuideMovieId: '2000122828',
+      metacriticId: 'movie/harry-potter-and-the-sorcerers-stone',
+    }),
+    'mc=movie/harry-potter-and-the-sorcerers-stone&tvgm=2000122828',
   );
 
   const query = buildSparqlQuery({
@@ -343,6 +385,19 @@ test('SPARQL supports TV Guide P3804 lookup, output extraction, and Metacritic P
     query,
     /OPTIONAL \{ \?item wdt:P3804 \?tvGuideIdRaw \. FILTER\(REGEX\(\?tvGuideIdRaw, "\^\[0-9\]\{10\}\$"\)\) \}/,
   );
+  assert.match(
+    query,
+    /OPTIONAL \{ \?item wdt:P14552 \?tvGuideMovieIdRaw \. FILTER\(REGEX\(\?tvGuideMovieIdRaw, "\^\[0-9\]\{10\}\$"\)\) \}/,
+  );
+
+  const movieQuery = buildSparqlQuery({
+    tvGuideMovieId: '2000122828',
+    metacriticId: 'movie/harry-potter-and-the-sorcerers-stone',
+  });
+  assert.ok(movieQuery);
+  assert.match(movieQuery, /wdt:P14552 "2000122828"/);
+  assert.match(movieQuery, /BIND\("3:tvGuideMovie" AS \?matchKey\)/);
+  assert.match(movieQuery, /wdt:P1712 "movie\/harry-potter-and-the-sorcerers-stone"/);
 
   const parsed = parseSparqlResponse({
     results: {
@@ -359,12 +414,33 @@ test('SPARQL supports TV Guide P3804 lookup, output extraction, and Metacritic P
   });
   assert.equal(parsed.wikidataId, 'Q117661858');
   assert.equal(parsed.tvGuideId, '1060525200');
+  assert.equal(parsed.tvGuideMovieId, null);
   assert.equal(parsed.tvGuideUrl, 'https://www.tvguide.com/tvshows/wd/1060525200/');
   assert.equal(parsed.metacriticId, 'tv/harry-potter');
   assert.equal(parsed.imdbId, 'tt27497448');
   assert.equal(parsed.matchedBy, 'metacritic');
 
-  // Legacy/non-10-digit P3804 values must not produce a TV Guide URL
+  const parsedMovie = parseSparqlResponse({
+    results: {
+      bindings: [
+        {
+          item: { type: 'uri', value: 'http://www.wikidata.org/entity/Q102438' },
+          matchedBy: { type: 'literal', value: '3:tvGuideMovie' },
+          tvGuideMovieId: { type: 'literal', value: '2000122828' },
+          parentTvGuide: { type: 'literal', value: '1060525200' },
+          imdbId: { type: 'literal', value: 'tt0241527' },
+        },
+      ],
+    },
+  });
+  assert.equal(parsedMovie.wikidataId, 'Q102438');
+  assert.equal(parsedMovie.tvGuideMovieId, '2000122828');
+  // Direct movie P14552 takes precedence over parent show P3804 for tvGuideUrl
+  assert.equal(parsedMovie.tvGuideUrl, 'https://www.tvguide.com/movies/wd/2000122828/');
+  assert.equal(parsedMovie.imdbId, 'tt0241527');
+  assert.equal(parsedMovie.matchedBy, 'tvGuideMovie');
+
+  // Legacy/non-10-digit P3804 and P14552 values must not produce a TV Guide URL
   const parsedLegacy = parseSparqlResponse({
     results: {
       bindings: [
@@ -372,12 +448,14 @@ test('SPARQL supports TV Guide P3804 lookup, output extraction, and Metacritic P
           item: { type: 'uri', value: 'http://www.wikidata.org/entity/Q23572' },
           matchedBy: { type: 'literal', value: '2:imdb' },
           tvGuideId: { type: 'literal', value: '911601' },
+          tvGuideMovieId: { type: 'literal', value: '135975' },
           imdbId: { type: 'literal', value: 'tt0944947' },
         },
       ],
     },
   });
   assert.equal(parsedLegacy.tvGuideId, null);
+  assert.equal(parsedLegacy.tvGuideMovieId, null);
   assert.equal(parsedLegacy.tvGuideUrl, null);
 });
 
@@ -447,9 +525,43 @@ test('extractTvGuidePageContext extracts title, hero-scoped Metacritic fallback,
     'imdb',
   ]);
   assert.ok(context);
+  assert.equal(context.kind, 'tv');
   assert.equal(context.tvGuideId, '1060525200');
+  assert.equal(context.ids.tvGuideId, '1060525200');
   assert.equal(context.ids.metacriticId, 'tv/harry-potter');
   assert.equal(context.target.element, actionRow);
+
+  // Movie page uses tvGuideMovieId (P14552) and movie Metacritic fallback
+  const movieMcLink = createFakeEl('a', {
+    attrs: { href: 'https://www.metacritic.com/movie/bohemian-rhapsody/' },
+    text: 'Metacritic',
+  });
+  const movieNetworkLinks = createFakeEl('div', {
+    attrs: { 'data-testid': 'network-links' },
+    children: [movieMcLink],
+  });
+  const movieActionRow = createFakeEl('div', {
+    children: [createFakeEl('button', { attrs: { 'data-testid': 'watchlist-button' } }), movieNetworkLinks],
+  });
+  const movieHeroCol = createFakeEl('div', {
+    children: [
+      createFakeEl('h1', { attrs: { 'data-testid': 'tv-object-hero-title' }, text: 'Bohemian Rhapsody' }),
+      movieActionRow,
+    ],
+  });
+  const movieDoc = createFakeDoc(createFakeEl('div', { children: [movieHeroCol] }));
+  const movieContext = extractTvGuidePageContext(movieDoc, '/movies/bohemian-rhapsody/2030240668/', [
+    'wikidata',
+    'tvguide',
+    'imdb',
+  ]);
+  assert.ok(movieContext);
+  assert.equal(movieContext.kind, 'movie');
+  assert.equal(movieContext.tvGuideId, '2030240668');
+  assert.deepEqual(movieContext.ids, {
+    tvGuideMovieId: '2030240668',
+    metacriticId: 'movie/bohemian-rhapsody',
+  });
 
   // When hero has no Metacritic link, sidebar's Metacritic link is ignored
   const heroOnlyTitle = createFakeEl('h1', {
@@ -555,6 +667,64 @@ test('buildTvGuideLinkDescriptors and renderTvGuideWatchCompanionLinks handle P3
   );
   assert.equal(fallbackOnlyRu[0]?.isMissing, true);
   assert.match(fallbackOnlyRu[0]?.title ?? '', /Metacritic \(P1712\).*TV Guide \(P3804\)/);
+
+  // Movie page: linked when tvGuideMovieId matches (even if matchedBy is metacritic with higher priority)
+  const movieLinked = buildTvGuideLinkDescriptors(
+    {
+      ...EMPTY_LOOKUP_RESULT,
+      wikidataId: 'Q102438',
+      wikidataUrl: 'https://www.wikidata.org/wiki/Q102438',
+      tvGuideMovieId: '2000122828',
+      tvGuideUrl: 'https://www.tvguide.com/movies/wd/2000122828/',
+      matchedBy: 'metacritic',
+    },
+    {
+      kind: 'movie',
+      searchTitle: "Harry Potter and the Sorcerer's Stone",
+      currentId: '2000122828',
+      enabledSites: ['wikidata'],
+      language: 'en',
+    },
+  );
+  assert.equal(movieLinked.length, 1);
+  assert.equal(movieLinked[0]?.isMissing, false);
+
+  // Movie page found via Metacritic P1712 fallback without P14552 -> gray Wikidata link with P14552 hint
+  const movieFallbackEn = buildTvGuideLinkDescriptors(
+    {
+      ...EMPTY_LOOKUP_RESULT,
+      wikidataId: 'Q102438',
+      wikidataUrl: 'https://www.wikidata.org/wiki/Q102438',
+      matchedBy: 'metacritic',
+    },
+    {
+      kind: 'movie',
+      searchTitle: "Harry Potter and the Sorcerer's Stone",
+      currentId: '2000122828',
+      enabledSites: ['wikidata'],
+      language: 'en',
+    },
+  );
+  assert.equal(movieFallbackEn[0]?.isMissing, true);
+  assert.match(movieFallbackEn[0]?.title ?? '', /Metacritic \(P1712\).*TV Guide \(P14552\)/);
+
+  const movieFallbackRu = buildTvGuideLinkDescriptors(
+    {
+      ...EMPTY_LOOKUP_RESULT,
+      wikidataId: 'Q102438',
+      wikidataUrl: 'https://www.wikidata.org/wiki/Q102438',
+      matchedBy: 'metacritic',
+    },
+    {
+      kind: 'movie',
+      searchTitle: "Harry Potter and the Sorcerer's Stone",
+      currentId: '2000122828',
+      enabledSites: ['wikidata'],
+      language: 'ru',
+    },
+  );
+  assert.equal(movieFallbackRu[0]?.isMissing, true);
+  assert.match(movieFallbackRu[0]?.title ?? '', /Metacritic \(P1712\).*TV Guide \(P14552\)/);
 
   // On other hosts (e.g. MyShows), TV Guide renders direct link when found and search link when showMissingLinks=true
   const onMyShowsFound = buildLinkDescriptors(result, {

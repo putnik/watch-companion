@@ -58,7 +58,7 @@ import {
   isTraktDarkSurface,
   type TraktInjectionTarget,
 } from './trakt.ts';
-import type { TvGuideInjectionTarget } from './tvguide.ts';
+import type { TvGuideInjectionTarget, TvGuidePageKind } from './tvguide.ts';
 import {
   isTvmazeDarkSurface,
   type TvmazeInjectionTarget,
@@ -226,6 +226,7 @@ function buildDescriptorForSite(
     searchTitle: string;
     currentId?: string;
     parentId?: string;
+    tvGuideKind?: TvGuidePageKind;
     showMissingLinks: boolean;
     language: Language;
   },
@@ -239,6 +240,7 @@ function buildDescriptorForSite(
     searchTitle,
     currentId,
     parentId,
+    tvGuideKind,
     showMissingLinks,
     language,
   } = options;
@@ -396,6 +398,18 @@ function buildDescriptorForSite(
         }
 
         if (host === 'tvguide') {
+          if (tvGuideKind === 'movie') {
+            const isLinked =
+              result.matchedBy === 'tvGuideMovie' ||
+              Boolean(currentId && result.tvGuideMovieId === currentId);
+            return buildWikidataLinkedDescriptor(
+              result,
+              isLinked,
+              'TV Guide (P14552)',
+              'TV Guide (P14552)',
+              language,
+            );
+          }
           const isLinked =
             result.matchedBy === 'tvGuide' ||
             Boolean(currentId && result.tvGuideId === currentId);
@@ -1099,6 +1113,7 @@ export function buildMetacriticLinkDescriptors(
 export function buildTvGuideLinkDescriptors(
   result: WikidataLookupResult,
   options: {
+    kind?: TvGuidePageKind;
     isAnime?: boolean;
     searchTitle: string;
     enabledSites?: readonly SiteId[];
@@ -1115,6 +1130,7 @@ export function buildTvGuideLinkDescriptors(
   for (const site of sites) {
     const descriptor = buildDescriptorForSite(site, result, {
       host: 'tvguide',
+      tvGuideKind: options.kind,
       isAnime: Boolean(options.isAnime),
       searchTitle: options.searchTitle,
       currentId: options.currentId,
@@ -2611,6 +2627,7 @@ export function renderTvGuideWatchCompanionLinks(
   target: TvGuideInjectionTarget,
   result: WikidataLookupResult,
   options: {
+    kind?: TvGuidePageKind;
     isAnime?: boolean;
     searchTitle: string;
     signature: string;
@@ -2621,6 +2638,7 @@ export function renderTvGuideWatchCompanionLinks(
   },
 ): void {
   const descriptors = buildTvGuideLinkDescriptors(result, {
+    kind: options.kind,
     isAnime: options.isAnime,
     searchTitle: options.searchTitle,
     enabledSites: options.enabledSites,

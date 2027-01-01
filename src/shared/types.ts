@@ -27,6 +27,7 @@ export type MatchSource =
   | 'letterboxd'
   | 'metacritic'
   | 'tvGuide'
+  | 'tvGuideMovie'
   | 'tvmazeShow'
   | 'tvmazeSeason'
   | 'tvmazeEpisode';
@@ -62,6 +63,7 @@ export interface ExternalIds {
   letterboxdId?: string;
   metacriticId?: string;
   tvGuideId?: string;
+  tvGuideMovieId?: string;
   tvmazeShowId?: string;
   tvmazeSeasonId?: string;
   tvmazeEpisodeId?: string;
@@ -97,6 +99,7 @@ export interface WikidataLookupResult {
   metacriticId: string | null;
   metacriticUrl: string | null;
   tvGuideId: string | null;
+  tvGuideMovieId: string | null;
   tvGuideUrl: string | null;
   tvmazeId: string | null;
   tvmazeUrl: string | null;

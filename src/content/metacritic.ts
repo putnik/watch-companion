@@ -105,6 +105,11 @@ export function extractTvGuideShowIdFromHref(href: string): string | null {
   return match?.[1] ?? null;
 }
 
+export function extractTvGuideMovieIdFromHref(href: string): string | null {
+  const match = href.match(/tvguide\.com\/movies\/[^/?#]+\/(\d{10})(?:\/|$|[?#])/i);
+  return match?.[1] ?? null;
+}
+
 export function extractMetacriticExternalIds(
   doc: Document,
   metacriticId: string,
@@ -114,14 +119,20 @@ export function extractMetacriticExternalIds(
     metacriticId: metacriticId.toLowerCase(),
   };
 
-  if (kind === 'tv') {
-    const anchors = doc.querySelectorAll('a[href]');
-    for (const anchor of Array.from(anchors)) {
-      const href = anchor.getAttribute('href') ?? '';
-      if (!href) continue;
+  const anchors = doc.querySelectorAll('a[href]');
+  for (const anchor of Array.from(anchors)) {
+    const href = anchor.getAttribute('href') ?? '';
+    if (!href) continue;
+    if (kind === 'tv') {
       const tvGuideId = extractTvGuideShowIdFromHref(href);
       if (tvGuideId) {
         ids.tvGuideId = tvGuideId;
+        break;
+      }
+    } else {
+      const tvGuideMovieId = extractTvGuideMovieIdFromHref(href);
+      if (tvGuideMovieId) {
+        ids.tvGuideMovieId = tvGuideMovieId;
         break;
       }
     }
@@ -235,6 +246,7 @@ export function extractMetacriticPageContext(
   const signature = [
     `mc=${parsed.metacriticId}`,
     `tvg=${ids.tvGuideId ?? ''}`,
+    `tvgm=${ids.tvGuideMovieId ?? ''}`,
     `anime=${isAnime ? '1' : '0'}`,
     `title=${searchTitle}`,
     `sites=${sitesKey}`,

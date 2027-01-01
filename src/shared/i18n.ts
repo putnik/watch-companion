@@ -149,6 +149,8 @@ export function formatMatchSourceLabel(
       return t('ui.matchSource.metacritic', lang);
     case 'tvGuide':
       return t('ui.matchSource.tvGuide', lang);
+    case 'tvGuideMovie':
+      return t('ui.matchSource.tvGuideMovie', lang);
     case 'tvmazeShow':
       return t('ui.matchSource.tvmazeShow', lang);
     case 'tvmazeSeason':

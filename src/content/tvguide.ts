@@ -1,6 +1,8 @@
 import { getSitesForHost, type SiteId } from '../shared/settings.ts';
 import type { ExternalIds } from '../shared/types.ts';
 
+export type TvGuidePageKind = 'tv' | 'movie';
+
 export interface TvGuideInjectionTarget {
   element: HTMLElement;
   placement: 'after' | 'before' | 'append';
@@ -8,6 +10,7 @@ export interface TvGuideInjectionTarget {
 }
 
 export interface TvGuidePageContext {
+  kind: TvGuidePageKind;
   tvGuideId: string;
   slug: string;
   ids: ExternalIds;
@@ -24,16 +27,17 @@ export function isTvGuideHostname(hostname: string): boolean {
 
 export function parseTvGuidePath(
   pathname: string,
-): { tvGuideId: string; slug: string } | null {
+): { kind: TvGuidePageKind; tvGuideId: string; slug: string } | null {
   const cleaned = pathname.replace(/\/+$/, '');
-  const match = cleaned.match(/^\/tvshows\/([^/]+)\/(\d{10})$/i);
-  if (!match?.[1] || !match?.[2]) {
+  const match = cleaned.match(/^\/(tvshows|movies)\/([^/]+)\/(\d{10})$/i);
+  if (!match?.[1] || !match[2] || !match[3]) {
     return null;
   }
 
   return {
-    slug: match[1].toLowerCase(),
-    tvGuideId: match[2],
+    kind: match[1].toLowerCase() === 'movies' ? 'movie' : 'tv',
+    slug: match[2].toLowerCase(),
+    tvGuideId: match[3],
   };
 }
 
@@ -104,10 +108,13 @@ export function extractMetacriticIdFromHref(href: string): string | null {
   return `${match[1].toLowerCase()}/${match[2].toLowerCase()}`;
 }
 
-export function extractTvGuideExternalIds(doc: Document, tvGuideId: string): ExternalIds {
-  const ids: ExternalIds = {
-    tvGuideId,
-  };
+export function extractTvGuideExternalIds(
+  doc: Document,
+  tvGuideId: string,
+  kind: TvGuidePageKind = 'tv',
+): ExternalIds {
+  const ids: ExternalIds =
+    kind === 'movie' ? { tvGuideMovieId: tvGuideId } : { tvGuideId };
 
   // Scope Metacritic fallback extraction to the show's hero section (network-links / metascore),
   // avoiding unrelated sidebar recommendation cards.
@@ -243,12 +250,13 @@ export function extractTvGuidePageContext(
     return null;
   }
 
-  const ids = extractTvGuideExternalIds(doc, parsed.tvGuideId);
+  const ids = extractTvGuideExternalIds(doc, parsed.tvGuideId, parsed.kind);
   const searchTitle = extractTvGuideSearchTitle(doc, parsed.slug);
   const isAnime = detectTvGuideAnime(doc);
   const sitesKey = enabledSites ? getSitesForHost(enabledSites, 'tvguide').join(',') : '';
 
   const signature = [
+    `kind=${parsed.kind}`,
     `tvg=${parsed.tvGuideId}`,
     `mc=${ids.metacriticId ?? ''}`,
     `anime=${isAnime ? '1' : '0'}`,
@@ -257,6 +265,7 @@ export function extractTvGuidePageContext(
   ].join('|');
 
   return {
+    kind: parsed.kind,
     tvGuideId: parsed.tvGuideId,
     slug: parsed.slug,
     ids,

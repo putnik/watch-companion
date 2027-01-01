@@ -6,6 +6,7 @@ import {
   extractMetacriticExternalIds,
   extractMetacriticPageContext,
   extractMetacriticSearchTitle,
+  extractTvGuideMovieIdFromHref,
   extractTvGuideShowIdFromHref,
   findMetacriticInjectionTarget,
   humanizeMetacriticSlug,
@@ -292,6 +293,20 @@ test('Metacritic hostnames, movie/tv paths, title cleaning, TV Guide ID parsing,
   assert.equal(extractTvGuideShowIdFromHref('https://www.tvguide.com/'), null);
 
   assert.equal(
+    extractTvGuideMovieIdFromHref('https://www.tvguide.com/movies/bohemian-rhapsody/2030240668/'),
+    '2030240668',
+  );
+  assert.equal(
+    extractTvGuideMovieIdFromHref('https://www.tvguide.com/movies/wd/2000122828'),
+    '2000122828',
+  );
+  assert.equal(extractTvGuideMovieIdFromHref('https://www.tvguide.com/movies/wd/135975'), null);
+  assert.equal(
+    extractTvGuideMovieIdFromHref('https://www.tvguide.com/tvshows/harry-potter/1060525200/'),
+    null,
+  );
+
+  assert.equal(
     buildMetacriticUrl('movie/jumanji-open-world'),
     'https://www.metacritic.com/movie/jumanji-open-world/',
   );
@@ -394,6 +409,16 @@ test('extractMetacriticPageContext extracts title, TV Guide fallback for TV show
   assert.deepEqual(extractMetacriticExternalIds(doc, 'movie/jumanji-open-world', 'movie'), {
     metacriticId: 'movie/jumanji-open-world',
   });
+  // Movies use TV Guide P14552 movie ID fallback when a movie link is present
+  const movieTvGuideLink = createFakeEl('a', {
+    attrs: { href: 'https://www.tvguide.com/movies/bohemian-rhapsody/2030240668/' },
+    text: 'TV Guide',
+  });
+  const movieDoc = createFakeDoc(createFakeEl('div', { children: [movieTvGuideLink] }));
+  assert.deepEqual(extractMetacriticExternalIds(movieDoc, 'movie/bohemian-rhapsody', 'movie'), {
+    metacriticId: 'movie/bohemian-rhapsody',
+    tvGuideMovieId: '2030240668',
+  });
   assert.equal(detectMetacriticAnime(doc), false);
 
   const target = findMetacriticInjectionTarget(doc);
@@ -483,6 +508,24 @@ test('buildMetacriticLinkDescriptors and renderMetacriticWatchCompanionLinks han
   assert.equal(fallbackOnly.length, 1);
   assert.equal(fallbackOnly[0]?.isMissing, true);
   assert.match(fallbackOnly[0]?.title ?? '', /TV Guide \(P3804\).*P1712/);
+
+  // Found via TV Guide P14552 movie fallback without P1712 -> gray direct Wikidata link with P14552 & P1712 hint
+  const movieFallbackOnly = buildMetacriticLinkDescriptors(
+    {
+      ...EMPTY_LOOKUP_RESULT,
+      wikidataId: 'Q32979504',
+      wikidataUrl: 'https://www.wikidata.org/wiki/Q32979504',
+      matchedBy: 'tvGuideMovie',
+    },
+    {
+      searchTitle: 'Bohemian Rhapsody',
+      currentId: 'movie/bohemian-rhapsody',
+      enabledSites: ['wikidata'],
+    },
+  );
+  assert.equal(movieFallbackOnly.length, 1);
+  assert.equal(movieFallbackOnly[0]?.isMissing, true);
+  assert.match(movieFallbackOnly[0]?.title ?? '', /TV Guide \(P14552\).*P1712/);
 
   // On other hosts (e.g. MyShows), Metacritic renders direct link when found and search link when showMissingLinks=true
   const onMyShowsFound = buildLinkDescriptors(result, {
