@@ -96,17 +96,57 @@ export function formatSiteRoleLabel(role: SiteRole, lang: Language = DEFAULT_LAN
   }
 }
 
+const REGION_DISPLAY_NAMES_CACHE = new Map<Language, Intl.DisplayNames | null>();
+
+function getRegionDisplayNames(lang: Language): Intl.DisplayNames | null {
+  if (REGION_DISPLAY_NAMES_CACHE.has(lang)) {
+    return REGION_DISPLAY_NAMES_CACHE.get(lang) ?? null;
+  }
+  let instance: Intl.DisplayNames | null = null;
+  try {
+    if (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
+      instance = new Intl.DisplayNames([lang], { type: 'region' });
+    }
+  } catch {
+    instance = null;
+  }
+  REGION_DISPLAY_NAMES_CACHE.set(lang, instance);
+  return instance;
+}
+
+function formatRegionCodeName(country: Exclude<SiteCountry, 'global'>, lang: Language): string {
+  if (country === 'RU') {
+    return t('country.RU.label', lang);
+  }
+  try {
+    const localized = getRegionDisplayNames(lang)?.of(country);
+    if (localized) {
+      return localized;
+    }
+  } catch {
+    // Fall through to raw ISO code
+  }
+  return country;
+}
+
 export function formatCountryLabel(country: SiteCountry, lang: Language = DEFAULT_LANGUAGE): string {
-  return country === 'RU' ? t('country.RU.label', lang) : t('country.global.label', lang);
+  if (country === 'global') {
+    return t('country.global.label', lang);
+  }
+  return formatRegionCodeName(country, lang);
 }
 
 export function formatCountryFilterLabel(
   country: SiteCountry,
   lang: Language = DEFAULT_LANGUAGE,
 ): string {
-  return country === 'RU'
-    ? t('country.RU.filterLabel', lang)
-    : t('country.global.filterLabel', lang);
+  if (country === 'global') {
+    return t('country.global.filterLabel', lang);
+  }
+  if (country === 'RU') {
+    return t('country.RU.filterLabel', lang);
+  }
+  return formatRegionCodeName(country, lang);
 }
 
 export function formatMatchSourceLabel(

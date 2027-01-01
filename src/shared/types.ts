@@ -34,7 +34,52 @@ export type MatchSource =
 
 export type SiteRole = 'cinema' | 'tracker' | 'database';
 
-export type SiteCountry = 'global' | 'RU';
+export type SiteCountry =
+  | 'global'
+  | 'AR'
+  | 'AU'
+  | 'BD'
+  | 'BE'
+  | 'BR'
+  | 'CA'
+  | 'CH'
+  | 'CN'
+  | 'CZ'
+  | 'DE'
+  | 'DK'
+  | 'EE'
+  | 'EG'
+  | 'ES'
+  | 'FI'
+  | 'FR'
+  | 'GB'
+  | 'GE'
+  | 'HK'
+  | 'HU'
+  | 'ID'
+  | 'IL'
+  | 'IN'
+  | 'IR'
+  | 'IS'
+  | 'IT'
+  | 'JP'
+  | 'KR'
+  | 'LK'
+  | 'LT'
+  | 'LV'
+  | 'NL'
+  | 'NO'
+  | 'NZ'
+  | 'PL'
+  | 'PT'
+  | 'RO'
+  | 'RU'
+  | 'SE'
+  | 'TH'
+  | 'TR'
+  | 'TW'
+  | 'UA'
+  | 'US';
 
 export type CinemaId = 'crunchyroll' | 'disneyplus' | 'okko' | 'plex';
 
@@ -67,6 +112,12 @@ export interface ExternalIds {
   tvmazeShowId?: string;
   tvmazeSeasonId?: string;
   tvmazeEpisodeId?: string;
+}
+
+export interface ExtraSiteLink {
+  id: string;
+  url: string;
+  property: string;
 }
 
 export interface WikidataLookupResult {
@@ -105,6 +156,7 @@ export interface WikidataLookupResult {
   tvmazeUrl: string | null;
   malId: string | null;
   malUrl: string | null;
+  extraLinks?: Record<string, ExtraSiteLink>;
   matchedBy: MatchSource | null;
 }
 

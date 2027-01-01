@@ -18,9 +18,11 @@ import {
   WATCH_COMPLETION_THRESHOLD,
   isValidPlaybackCompletionForEpisode,
 } from '../shared/playback.ts';
+import { isExtraFilmSiteId } from '../shared/film-sites.ts';
 import {
   getAutoTrackEnabled,
   getDebugModeEnabled,
+  getEnabledSites,
   getScrobbleCinemas,
   getScrobbleTrackers,
   initializeDefaultLanguage,
@@ -96,7 +98,9 @@ async function handleLookupShow(
     return { ok: true, data: { ...EMPTY_LOOKUP_RESULT }, fromCache: false };
   }
 
-  const lookupKey = buildLookupCacheKey(ids);
+  const enabledSites = await getEnabledSites();
+  const extraSiteIds = enabledSites.filter(isExtraFilmSiteId);
+  const lookupKey = buildLookupCacheKey(ids, extraSiteIds);
 
   try {
     if (!forceRefresh) {
@@ -115,7 +119,7 @@ async function handleLookupShow(
     if (!pending) {
       pending = (async () => {
         try {
-          const result = await queryWikidataQLever(ids);
+          const result = await queryWikidataQLever(ids, fetch, 15_000, extraSiteIds);
           // Only successful queries are cached for 24 hours.
           await setCachedLookup(lookupKey, result);
           return result;

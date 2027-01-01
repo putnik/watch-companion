@@ -1,4 +1,16 @@
-import type { EntityKind, ExternalIds, MatchSource, WikidataLookupResult } from './types.ts';
+import {
+  formatFilmSiteUrl,
+  getExtraFilmSite,
+  isExtraFilmSiteId,
+  type ExtraFilmSiteId,
+} from './film-sites.ts';
+import type {
+  EntityKind,
+  ExternalIds,
+  ExtraSiteLink,
+  MatchSource,
+  WikidataLookupResult,
+} from './types.ts';
 import {
   buildCrunchyrollLegacyUrl,
   buildCrunchyrollSeriesUrl,
@@ -297,7 +309,21 @@ export function hasAnyExternalId(ids: ExternalIds): boolean {
   );
 }
 
-export function buildLookupCacheKey(rawIds: ExternalIds): string {
+export function normalizeExtraSiteIds(extraSiteIds?: readonly string[]): ExtraFilmSiteId[] {
+  if (!extraSiteIds || extraSiteIds.length === 0) return [];
+  const seen = new Set<ExtraFilmSiteId>();
+  for (const id of extraSiteIds) {
+    if (isExtraFilmSiteId(id)) {
+      seen.add(id);
+    }
+  }
+  return [...seen].sort();
+}
+
+export function buildLookupCacheKey(
+  rawIds: ExternalIds,
+  extraSiteIds?: readonly string[],
+): string {
   const ids = normalizeExternalIds(rawIds);
   const entityKind = resolveEntityKind(ids);
   const parts: string[] = [];
@@ -327,6 +353,12 @@ export function buildLookupCacheKey(rawIds: ExternalIds): string {
   if (ids.tvmazeShowId) parts.push(`tvm=${ids.tvmazeShowId}`);
   if (ids.tvmazeSeasonId) parts.push(`tvms=${ids.tvmazeSeasonId}`);
   if (ids.tvmazeEpisodeId) parts.push(`tvme=${ids.tvmazeEpisodeId}`);
+  if (entityKind === 'title') {
+    const normalizedExtra = normalizeExtraSiteIds(extraSiteIds);
+    if (normalizedExtra.length > 0) {
+      parts.push(`extra=${normalizedExtra.join(',')}`);
+    }
+  }
   return parts.join('&');
 }
 
@@ -1519,10 +1551,163 @@ export function parseSparqlResponse(
   };
 }
 
+export function buildExtraFilmSitesSparqlQuery(
+  wikidataId: string,
+  extraSiteIds: readonly string[],
+): string | null {
+  const qid = wikidataId.trim().toUpperCase();
+  if (!/^Q\d+$/.test(qid)) return null;
+
+  const normalizedExtra = normalizeExtraSiteIds(extraSiteIds);
+  if (normalizedExtra.length === 0) return null;
+
+  const propSet = new Set<string>();
+  for (const siteId of normalizedExtra) {
+    const site = getExtraFilmSite(siteId);
+    if (!site) continue;
+    for (const propDef of site.properties) {
+      if (/^P\d+$/.test(propDef.property)) {
+        propSet.add(`wdt:${propDef.property}`);
+      }
+    }
+  }
+  if (propSet.size === 0) return null;
+
+  const valuesList = [...propSet].join(' ');
+  return [
+    'PREFIX wd: <http://www.wikidata.org/entity/>',
+    'PREFIX wdt: <http://www.wikidata.org/prop/direct/>',
+    'SELECT ?level ?prop ?val WHERE {',
+    `  VALUES ?prop { ${valuesList} }`,
+    '  {',
+    `    wd:${qid} ?prop ?val .`,
+    '    BIND("0:direct" AS ?level)',
+    '  }',
+    '  UNION',
+    '  {',
+    `    { wd:${qid} wdt:P361 ?parent . } UNION { wd:${qid} wdt:P179 ?parent . }`,
+    '    ?parent ?prop ?val .',
+    '    BIND("1:parent" AS ?level)',
+    '  }',
+    '  UNION',
+    '  {',
+    `    { ?part wdt:P361 wd:${qid} . } UNION { ?part wdt:P179 wd:${qid} . }`,
+    '    ?part ?prop ?val .',
+    '    BIND("2:child" AS ?level)',
+    '  }',
+    '}',
+    'ORDER BY ?level',
+    'LIMIT 500',
+  ].join('\n');
+}
+
+function extractPid(propUri: string | undefined): string | null {
+  if (!propUri) return null;
+  const match = propUri.match(/\/(P\d+)$/);
+  return match?.[1] ?? null;
+}
+
+function parseLevelPriority(level: string | undefined): number {
+  if (!level) return 3;
+  if (level.startsWith('0:')) return 0;
+  if (level.startsWith('1:')) return 1;
+  if (level.startsWith('2:')) return 2;
+  return 3;
+}
+
+export function parseExtraFilmSitesSparqlResponse(
+  response: SparqlJsonResponse,
+  extraSiteIds: readonly string[],
+): Record<string, ExtraSiteLink> {
+  const bindings = response?.results?.bindings;
+  if (!Array.isArray(bindings)) {
+    throw new Error('Malformed SPARQL response: missing results.bindings');
+  }
+
+  const normalizedExtra = normalizeExtraSiteIds(extraSiteIds);
+  if (normalizedExtra.length === 0 || bindings.length === 0) {
+    return {};
+  }
+
+  // Group raw values by property ID and level (0=direct, 1=parent, 2=child)
+  const valuesByProp = new Map<string, Array<{ level: number; val: string }>>();
+  for (const row of bindings) {
+    const pid = extractPid(row.prop?.value);
+    const rawVal = row.val?.value?.trim();
+    if (!pid || !rawVal) continue;
+    const level = parseLevelPriority(row.level?.value);
+    let bucket = valuesByProp.get(pid);
+    if (!bucket) {
+      bucket = [];
+      valuesByProp.set(pid, bucket);
+    }
+    bucket.push({ level, val: rawVal });
+  }
+
+  const links: Record<string, ExtraSiteLink> = {};
+  for (const siteId of normalizedExtra) {
+    const site = getExtraFilmSite(siteId);
+    if (!site) continue;
+
+    // Pick best (level, propIndex) match so direct item properties always beat parent/child,
+    // and primary property beats fallback property at the same level.
+    let best: { level: number; propIndex: number; link: ExtraSiteLink } | null = null;
+    for (let propIndex = 0; propIndex < site.properties.length; propIndex++) {
+      const propDef = site.properties[propIndex]!;
+      const candidates = valuesByProp.get(propDef.property);
+      if (!candidates) continue;
+      for (const candidate of candidates) {
+        if (
+          best &&
+          (candidate.level > best.level ||
+            (candidate.level === best.level && propIndex >= best.propIndex))
+        ) {
+          continue;
+        }
+        const url = formatFilmSiteUrl(propDef.urlTemplate, candidate.val);
+        if (!url) continue;
+        best = {
+          level: candidate.level,
+          propIndex,
+          link: { id: candidate.val, url, property: propDef.property },
+        };
+      }
+    }
+    if (best) {
+      links[siteId] = best.link;
+    }
+  }
+
+  return links;
+}
+
+async function executeQLeverSparql(
+  query: string,
+  fetchImpl: typeof fetch,
+  signal: AbortSignal,
+): Promise<SparqlJsonResponse> {
+  const response = await fetchImpl(QLEVER_SPARQL_ENDPOINT, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/sparql-results+json',
+      'Content-Type': 'application/sparql-query; charset=utf-8',
+    },
+    body: query,
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new Error(`QLever HTTP ${response.status}: ${response.statusText}`);
+  }
+
+  return (await response.json()) as SparqlJsonResponse;
+}
+
 export async function queryWikidataQLever(
   ids: ExternalIds,
   fetchImpl: typeof fetch = fetch,
   timeoutMs = 15_000,
+  extraSiteIds?: readonly string[],
 ): Promise<WikidataLookupResult> {
   const entityKind = resolveEntityKind(ids);
   const query = buildSparqlQuery(ids);
@@ -1534,22 +1719,22 @@ export async function queryWikidataQLever(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const response = await fetchImpl(QLEVER_SPARQL_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/sparql-results+json',
-        'Content-Type': 'application/sparql-query; charset=utf-8',
-      },
-      body: query,
-      signal: controller.signal,
-    });
+    const json = await executeQLeverSparql(query, fetchImpl, controller.signal);
+    const result = parseSparqlResponse(json, entityKind);
 
-    if (!response.ok) {
-      throw new Error(`QLever HTTP ${response.status}: ${response.statusText}`);
+    const normalizedExtra = entityKind === 'title' ? normalizeExtraSiteIds(extraSiteIds) : [];
+    if (result.wikidataId && normalizedExtra.length > 0) {
+      const extraQuery = buildExtraFilmSitesSparqlQuery(result.wikidataId, normalizedExtra);
+      if (extraQuery) {
+        const extraJson = await executeQLeverSparql(extraQuery, fetchImpl, controller.signal);
+        const extraLinks = parseExtraFilmSitesSparqlResponse(extraJson, normalizedExtra);
+        if (Object.keys(extraLinks).length > 0) {
+          result.extraLinks = extraLinks;
+        }
+      }
     }
 
-    const json = (await response.json()) as SparqlJsonResponse;
-    return parseSparqlResponse(json, entityKind);
+    return result;
   } finally {
     clearTimeout(timer);
   }

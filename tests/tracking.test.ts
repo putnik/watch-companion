@@ -102,8 +102,13 @@ test('site roles distinguish cinemas and trackers and auto-track setting persist
   assert.equal(isTrackerSite('disneyplus'), false);
   assert.equal(isTrackerSite('okko'), false);
   assert.equal(isTrackerSite('plex'), false);
-  assert.deepEqual(getSitesByRole('cinema'), ['crunchyroll', 'disneyplus', 'okko', 'plex']);
-  assert.deepEqual(getSitesByRole('tracker'), ['myshows', 'trakt', 'mal']);
+  const cinemas = getSitesByRole('cinema');
+  assert.deepEqual(cinemas.slice(0, 4), ['crunchyroll', 'disneyplus', 'okko', 'plex']);
+  assert.ok(cinemas.includes('netflix'));
+  assert.ok(cinemas.includes('primevideo'));
+  const trackers = getSitesByRole('tracker');
+  assert.deepEqual(trackers.slice(0, 3), ['myshows', 'trakt', 'mal']);
+  assert.ok(trackers.includes('kinorium'));
 
   const storage = createMemoryStorage();
   assert.equal(await getAutoTrackEnabled(storage), DEFAULT_AUTO_TRACK_ENABLED);

@@ -458,7 +458,15 @@ body {
   flex-shrink: 0;
 }
 
-.options__site-icon .watchcompanion-provider__icon--okko {
+.options__site-icon .watchcompanion-provider__icon--favicon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+
+.options__site-icon .watchcompanion-provider__icon--okko,
+.options__site-icon .watchcompanion-provider__icon--themed {
   color: var(--wc-text);
 }
 
@@ -534,6 +542,13 @@ body {
 
 .options__country-flag {
   display: block;
+}
+
+.options__country-flag--emoji {
+  display: inline-block;
+  font-size: 15px;
+  line-height: 1;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
 }
 
 .options__country-flag--global {

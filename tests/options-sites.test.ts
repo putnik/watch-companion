@@ -42,8 +42,13 @@ class MockSvgElement {
   }
 }
 
-test('all supported sites define country metadata with global and Russia categories', () => {
-  assert.deepEqual(getAvailableSiteCountries(), ['global', 'RU']);
+test('all supported sites define country metadata with global, Russia, and international categories', () => {
+  const countries = getAvailableSiteCountries();
+  assert.equal(countries[0], 'global');
+  assert.ok(countries.includes('RU'));
+  assert.ok(countries.includes('US'));
+  assert.ok(countries.includes('FR'));
+  assert.ok(countries.includes('JP'));
 
   assert.equal(getSiteOption('okko').country, 'RU');
   assert.equal(getSiteOption('kinopoisk').country, 'RU');
@@ -79,7 +84,8 @@ test('splitSitesBySelection and filterSiteIds separate selected/unselected and f
   const { selected, unselected } = splitSitesBySelection(DEFAULT_SITE_ORDER, DEFAULT_ENABLED_SITES);
 
   assert.deepEqual(selected, [...DEFAULT_ENABLED_SITES]);
-  assert.deepEqual(unselected, [
+  assert.equal(unselected.length, SUPPORTED_SITES.length - DEFAULT_ENABLED_SITES.length);
+  for (const coreUnselected of [
     'imdb',
     'kinopoisk',
     'tmdb',
@@ -90,43 +96,35 @@ test('splitSitesBySelection and filterSiteIds separate selected/unselected and f
     'tvguide',
     'tvmaze',
     'mal',
-  ]);
+    'netflix',
+    'filmaffinity',
+    'allocine',
+  ] as const) {
+    assert.ok(unselected.includes(coreUnselected));
+  }
 
   assert.deepEqual(filterSiteIds(unselected, { role: 'all', country: 'all' }), unselected);
-  assert.deepEqual(filterSiteIds(unselected, { role: 'database' }), [
-    'imdb',
-    'kinopoisk',
-    'tmdb',
-    'letterboxd',
-    'rottentomatoes',
-    'metacritic',
-    'tvguide',
-    'tvmaze',
-  ]);
-  assert.deepEqual(filterSiteIds(unselected, { role: 'tracker' }), ['trakt', 'mal']);
-  assert.deepEqual(filterSiteIds(unselected, { role: 'cinema' }), []);
+  assert.ok(filterSiteIds(unselected, { role: 'database' }).includes('imdb'));
+  assert.ok(filterSiteIds(unselected, { role: 'database' }).includes('filmaffinity'));
+  assert.ok(filterSiteIds(unselected, { role: 'tracker' }).includes('trakt'));
+  assert.ok(filterSiteIds(unselected, { role: 'tracker' }).includes('kinorium'));
+  assert.ok(filterSiteIds(unselected, { role: 'cinema' }).includes('netflix'));
+  assert.ok(filterSiteIds(unselected, { role: 'cinema' }).includes('primevideo'));
 
-  assert.deepEqual(filterSiteIds(unselected, { country: 'RU' }), ['kinopoisk']);
-  assert.deepEqual(filterSiteIds(unselected, { country: 'global' }), [
-    'imdb',
-    'tmdb',
-    'trakt',
-    'letterboxd',
-    'rottentomatoes',
-    'metacritic',
-    'tvguide',
-    'tvmaze',
-    'mal',
-  ]);
-  assert.deepEqual(filterSiteIds(unselected, { role: 'database', country: 'global' }), [
-    'imdb',
-    'tmdb',
-    'letterboxd',
-    'rottentomatoes',
-    'metacritic',
-    'tvguide',
-    'tvmaze',
-  ]);
+  const ruUnselected = filterSiteIds(unselected, { country: 'RU' });
+  assert.ok(ruUnselected.includes('kinopoisk'));
+  assert.ok(ruUnselected.includes('afisha'));
+  assert.ok(ruUnselected.includes('film_ru'));
+  assert.ok(ruUnselected.every((id) => getSiteOption(id).country === 'RU'));
+
+  const globalDbUnselected = filterSiteIds(unselected, { role: 'database', country: 'global' });
+  assert.ok(globalDbUnselected.includes('imdb'));
+  assert.ok(globalDbUnselected.includes('filmaffinity'));
+  assert.ok(
+    globalDbUnselected.every(
+      (id) => getSiteOption(id).country === 'global' && getSiteOption(id).roles.includes('database'),
+    ),
+  );
   assert.deepEqual(filterSiteIds(unselected, { role: 'tracker', country: 'RU' }), []);
 });
 
@@ -174,34 +172,48 @@ test('moveSelectedSite reorders across intervening unselected sites', () => {
   assert.deepEqual(moveSelectedSite(movedDown, selected, 'okko', 'up'), movedDown);
 });
 
-test('createSiteIcon and createSiteCountryFlag create valid SVGs for all sites and countries', () => {
+test('createSiteIcon and createSiteCountryFlag create valid SVGs and Unicode flags for all sites and countries', () => {
   const prevDocument = globalThis.document;
-  (globalThis as unknown as { document: { createElementNS: (ns: string, tag: string) => MockSvgElement } }).document =
-    {
-      createElementNS(_ns: string, tag: string) {
-        return new MockSvgElement(tag);
-      },
-    };
+  (
+    globalThis as unknown as {
+      document: {
+        createElement: (tag: string) => MockSvgElement & { className: string };
+        createElementNS: (ns: string, tag: string) => MockSvgElement;
+      };
+    }
+  ).document = {
+    createElement(tag: string) {
+      return Object.assign(new MockSvgElement(tag), { className: '' });
+    },
+    createElementNS(_ns: string, tag: string) {
+      return new MockSvgElement(tag);
+    },
+  };
 
   try {
     for (const site of SUPPORTED_SITES) {
-      const icon = createSiteIcon(site.id) as unknown as MockSvgElement;
-      assert.equal(icon.tagName, 'svg');
-      assert.ok(icon.getAttribute('viewBox'));
-      assert.ok(icon.children.length > 0);
+      const icon = createSiteIcon(site.id) as unknown as MockSvgElement & {
+        src?: string;
+        className?: string;
+      };
+      if (icon.tagName === 'img') {
+        assert.ok(icon.src && icon.src.includes('icons/sites/'));
+        assert.match(icon.className ?? '', /watchcompanion-provider__icon--favicon/);
+      } else {
+        assert.equal(icon.tagName, 'svg');
+        assert.ok(icon.getAttribute('viewBox'));
+        assert.ok(icon.children.length > 0);
+      }
     }
 
     const globalFlag = createSiteCountryFlag('global') as unknown as MockSvgElement;
     assert.equal(globalFlag.tagName, 'svg');
     assert.match(globalFlag.getAttribute('class') ?? '', /options__country-flag--global/);
 
-    const ruFlag1 = createSiteCountryFlag('RU') as unknown as MockSvgElement;
-    const ruFlag2 = createSiteCountryFlag('RU') as unknown as MockSvgElement;
-    assert.equal(ruFlag1.tagName, 'svg');
-    assert.match(ruFlag1.getAttribute('class') ?? '', /options__country-flag--ru/);
-    const clip1 = ruFlag1.children[0]?.children[0]?.getAttribute('id');
-    const clip2 = ruFlag2.children[0]?.children[0]?.getAttribute('id');
-    assert.ok(clip1 && clip2 && clip1 !== clip2);
+    const ruFlag = createSiteCountryFlag('RU') as unknown as MockSvgElement & { className: string };
+    assert.equal(ruFlag.tagName, 'span');
+    assert.match(ruFlag.className, /options__country-flag--ru/);
+    assert.equal(ruFlag.textContent, '🇷🇺');
   } finally {
     (globalThis as unknown as { document: typeof prevDocument }).document = prevDocument;
   }

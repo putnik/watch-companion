@@ -122,5 +122,43 @@
       "all_frames": true,
       "run_at": "document_idle"
     }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/sites/*"],
+      "matches": [
+        "https://myshows.me/*",
+        "https://*.myshows.me/*",
+        "https://www.crunchyroll.com/*",
+        "https://crunchyroll.com/*",
+        "https://www.disneyplus.com/*",
+        "https://disneyplus.com/*",
+        "https://okko.tv/*",
+        "https://www.okko.tv/*",
+        "https://watch.plex.tv/*",
+        "https://app.plex.tv/*",
+        "https://www.imdb.com/*",
+        "https://imdb.com/*",
+        "https://m.imdb.com/*",
+        "https://www.kinopoisk.ru/*",
+        "https://kinopoisk.ru/*",
+        "https://m.kinopoisk.ru/*",
+        "https://www.themoviedb.org/*",
+        "https://themoviedb.org/*",
+        "https://trakt.tv/*",
+        "https://www.trakt.tv/*",
+        "https://app.trakt.tv/*",
+        "https://letterboxd.com/*",
+        "https://www.letterboxd.com/*",
+        "https://rottentomatoes.com/*",
+        "https://www.rottentomatoes.com/*",
+        "https://metacritic.com/*",
+        "https://www.metacritic.com/*",
+        "https://tvguide.com/*",
+        "https://www.tvguide.com/*",
+        "https://tvmaze.com/*",
+        "https://www.tvmaze.com/*"
+      ]
+    }
   ]
 }

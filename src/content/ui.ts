@@ -1,4 +1,8 @@
 import {
+  buildExtraFilmSiteSearchUrl,
+  getExtraFilmSite,
+} from '../shared/film-sites.ts';
+import {
   DEFAULT_LANGUAGE,
   formatMatchSourceLabel,
   t,
@@ -69,22 +73,7 @@ import {
   type MyShowsTabsTarget,
 } from './myshows.ts';
 import {
-  createCrunchyrollIcon,
-  createDisneyPlusIcon,
-  createImdbIcon,
-  createKinopoiskIcon,
-  createLetterboxdIcon,
-  createMalIcon,
-  createMetacriticIcon,
-  createMyShowsIcon,
-  createOkkoIcon,
-  createPlexIcon,
-  createRottenTomatoesIcon,
-  createTmdbIcon,
-  createTraktIcon,
-  createTvGuideIcon,
-  createTvmazeIcon,
-  createWikidataIcon,
+  createSiteIcon,
 } from './icons.ts';
 import { applyShadowLinksStyles } from './shadow-styles.ts';
 
@@ -132,10 +121,17 @@ function buildStandardSiteDescriptor(
     searchTitle: string;
     showMissingLinks: boolean;
     allowMissingSearch?: boolean;
+    useOpenSearchLabel?: boolean;
     language: Language;
   },
 ): LinkDescriptor | null {
-  const { searchTitle, showMissingLinks, allowMissingSearch = true, language } = options;
+  const {
+    searchTitle,
+    showMissingLinks,
+    allowMissingSearch = true,
+    useOpenSearchLabel = site === 'disneyplus',
+    language,
+  } = options;
   const siteName = getSiteLabel(site, language);
   const sitePrepositional =
     site === 'kinopoisk' ? t('site.kinopoisk.prepositional', language) : siteName;
@@ -160,7 +156,7 @@ function buildStandardSiteDescriptor(
     href: searchUrl,
     title: searchTitle
       ? t(
-          site === 'disneyplus' ? 'ui.site.notLinkedOpenSearch' : 'ui.site.notLinkedSearch',
+          useOpenSearchLabel ? 'ui.site.notLinkedOpenSearch' : 'ui.site.notLinkedSearch',
           language,
           { site: siteDative, query: searchTitle },
         )
@@ -708,6 +704,29 @@ function buildDescriptorForSite(
           language,
         },
       );
+
+    default: {
+      const extraSite = getExtraFilmSite(site);
+      if (!extraSite) {
+        return null;
+      }
+      const directUrl = result.extraLinks?.[site]?.url ?? null;
+      const allowMissingSearch =
+        (!extraSite.animeOnly || host === 'crunchyroll' || isAnime) &&
+        !(isCinemaSite(site) && isCinemaSite(host));
+      return buildStandardSiteDescriptor(
+        site,
+        directUrl,
+        buildExtraFilmSiteSearchUrl(extraSite, searchTitle),
+        {
+          searchTitle,
+          showMissingLinks,
+          allowMissingSearch,
+          useOpenSearchLabel: !extraSite.searchUrlTemplate,
+          language,
+        },
+      );
+    }
   }
 }
 
@@ -1187,41 +1206,8 @@ export function buildTvmazeLinkDescriptors(
   return links;
 }
 
-function createIconForKind(kind: LinkDescriptor['kind']): SVGSVGElement {
-  switch (kind) {
-    case 'wikidata':
-      return createWikidataIcon();
-    case 'crunchyroll':
-      return createCrunchyrollIcon();
-    case 'disneyplus':
-      return createDisneyPlusIcon();
-    case 'okko':
-      return createOkkoIcon();
-    case 'plex':
-      return createPlexIcon();
-    case 'myshows':
-      return createMyShowsIcon();
-    case 'imdb':
-      return createImdbIcon();
-    case 'kinopoisk':
-      return createKinopoiskIcon();
-    case 'tmdb':
-      return createTmdbIcon();
-    case 'trakt':
-      return createTraktIcon();
-    case 'letterboxd':
-      return createLetterboxdIcon();
-    case 'rottentomatoes':
-      return createRottenTomatoesIcon();
-    case 'metacritic':
-      return createMetacriticIcon();
-    case 'tvguide':
-      return createTvGuideIcon();
-    case 'tvmaze':
-      return createTvmazeIcon();
-    case 'mal':
-      return createMalIcon();
-  }
+function createIconForKind(kind: LinkDescriptor['kind']): SVGSVGElement | HTMLImageElement {
+  return createSiteIcon(kind);
 }
 
 const HIDDEN_NATIVE_PANEL_CLASS = 'watchcompanion-ms-tab-hidden';

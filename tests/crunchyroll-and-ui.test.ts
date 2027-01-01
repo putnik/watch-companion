@@ -233,20 +233,7 @@ test('global site settings preserve custom order, normalize, filter current host
   assert.deepEqual(normalizeSiteOrder(['mal', 'trakt', 'unknown', 'mal']), [
     'mal',
     'trakt',
-    'wikidata',
-    'myshows',
-    'crunchyroll',
-    'disneyplus',
-    'okko',
-    'plex',
-    'imdb',
-    'kinopoisk',
-    'tmdb',
-    'letterboxd',
-    'rottentomatoes',
-    'metacritic',
-    'tvguide',
-    'tvmaze',
+    ...DEFAULT_SITE_ORDER.filter((id) => id !== 'mal' && id !== 'trakt'),
   ]);
 
   // reorderSiteList and moveSiteRelative move items cleanly without off-by-one shifts
@@ -255,8 +242,8 @@ test('global site settings preserve custom order, normalize, filter current host
     ['crunchyroll', 'wikidata', 'myshows', 'disneyplus'],
   );
   assert.deepEqual(
-    reorderSiteList(DEFAULT_SITE_ORDER, 'wikidata', 99).slice(-2),
-    ['mal', 'wikidata'],
+    reorderSiteList(DEFAULT_SITE_ORDER, 'wikidata', DEFAULT_SITE_ORDER.length + 10).slice(-2),
+    [DEFAULT_SITE_ORDER[DEFAULT_SITE_ORDER.length - 1], 'wikidata'],
   );
   assert.deepEqual(
     moveSiteRelative(DEFAULT_SITE_ORDER, 'wikidata', 'crunchyroll', 'after').slice(0, 4),
@@ -282,7 +269,7 @@ test('global site settings preserve custom order, normalize, filter current host
   assert.deepEqual(await getEnabledSites(storage), ['trakt', 'tmdb', 'crunchyroll', 'wikidata']);
 
   // setSiteSettings persists full order (including disabled sites) and orders enabledSites by it
-  const customOrder = [
+  const customOrderPrefix = [
     'mal',
     'tmdb',
     'wikidata',
@@ -300,21 +287,25 @@ test('global site settings preserve custom order, normalize, filter current host
     'tvguide',
     'tvmaze',
   ] as const;
+  const customOrder = [
+    ...customOrderPrefix,
+    ...DEFAULT_SITE_ORDER.filter((id) => !customOrderPrefix.includes(id as (typeof customOrderPrefix)[number])),
+  ];
   const saved = await setSiteSettings(
     {
       enabledSites: ['crunchyroll', 'wikidata', 'tmdb'],
-      siteOrder: customOrder,
+      siteOrder: customOrderPrefix,
     },
     storage,
   );
   assert.deepEqual(saved, {
     enabledSites: ['tmdb', 'wikidata', 'crunchyroll'],
-    siteOrder: [...customOrder],
+    siteOrder: customOrder,
   });
   assert.deepEqual(await getEnabledSites(storage), ['tmdb', 'wikidata', 'crunchyroll']);
   assert.deepEqual(await getSiteSettings(storage), {
     enabledSites: ['tmdb', 'wikidata', 'crunchyroll'],
-    siteOrder: [...customOrder],
+    siteOrder: customOrder,
   });
 
   // setSiteOrder reorders existing enabledSites and persists both keys

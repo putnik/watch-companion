@@ -1,4 +1,12 @@
-import type { SiteId } from '../shared/settings.ts';
+import {
+  getExtraFilmSite,
+  type CustomFilmIconKind,
+  type FilmSiteDefinition,
+} from '../shared/film-sites.ts';
+import {
+  countryCodeToFlagEmoji,
+  type SiteId,
+} from '../shared/settings.ts';
 import type { SiteCountry } from '../shared/types.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -660,7 +668,380 @@ export function createMalIcon(): SVGSVGElement {
   return svg;
 }
 
-export function createSiteIcon(siteId: SiteId): SVGSVGElement {
+function createCustomFilmSiteIcon(
+  kind: CustomFilmIconKind,
+  siteId: string,
+): SVGSVGElement {
+  const cls = `watchcompanion-provider__icon watchcompanion-provider__icon--${siteId}`;
+  const svg = createSvgElement('svg', {
+    viewBox: '0 0 20 20',
+    width: '18',
+    height: '18',
+    'aria-hidden': 'true',
+    class: cls,
+  });
+
+  switch (kind) {
+    case 'netflix': {
+      svg.appendChild(createSvgElement('rect', { x: '0', y: '0', width: '20', height: '20', rx: '4', fill: '#141414' }));
+      svg.appendChild(createSvgElement('rect', { x: '5', y: '3.5', width: '3', height: '13', fill: '#B20710' }));
+      svg.appendChild(createSvgElement('rect', { x: '12', y: '3.5', width: '3', height: '13', fill: '#B20710' }));
+      svg.appendChild(createSvgElement('polygon', { points: '5,3.5 8,3.5 15,16.5 12,16.5', fill: '#E50914' }));
+      return svg;
+    }
+    case 'primevideo': {
+      svg.appendChild(createSvgElement('rect', { x: '0', y: '0', width: '20', height: '20', rx: '4', fill: '#00A8E1' }));
+      const txt = createSvgElement('text', {
+        x: '10',
+        y: '10.6',
+        'text-anchor': 'middle',
+        fill: '#FFFFFF',
+        'font-family': 'system-ui, -apple-system, Arial, sans-serif',
+        'font-weight': '800',
+        'font-size': '6.2',
+      });
+      txt.textContent = 'prime';
+      svg.appendChild(txt);
+      svg.appendChild(
+        createSvgElement('path', {
+          d: 'M4.2 13.3C7.2 15.6 12.6 15.6 15.8 13.1',
+          fill: 'none',
+          stroke: '#FFFFFF',
+          'stroke-width': '1.6',
+          'stroke-linecap': 'round',
+        }),
+      );
+      svg.appendChild(
+        createSvgElement('path', {
+          d: 'M14.1 12.6L16.3 12.8L15.6 15',
+          fill: 'none',
+          stroke: '#FFFFFF',
+          'stroke-width': '1.3',
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+        }),
+      );
+      return svg;
+    }
+    case 'appletv': {
+      svg.appendChild(createSvgElement('rect', { x: '0', y: '0', width: '20', height: '20', rx: '4.5', fill: '#111111' }));
+      const txt = createSvgElement('text', {
+        x: '10',
+        y: '13.6',
+        'text-anchor': 'middle',
+        fill: '#FFFFFF',
+        'font-family': 'system-ui, -apple-system, Arial, sans-serif',
+        'font-weight': '700',
+        'font-size': '10.5',
+        'letter-spacing': '-0.3',
+      });
+      txt.textContent = 'tv';
+      svg.appendChild(txt);
+      return svg;
+    }
+    case 'hbomax': {
+      svg.setAttribute('class', `${cls} watchcompanion-provider__icon--themed`);
+      svg.appendChild(
+        createSvgElement('path', {
+          d: 'M10 .8a9.2 9.2 0 1 0 0 18.4 9.2 9.2 0 1 0 0-18.4zm0 4.4a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 1 0 0-9.6z',
+          fill: 'currentColor',
+          'fill-rule': 'evenodd',
+        }),
+      );
+      svg.appendChild(createSvgElement('circle', { cx: '10', cy: '10', r: '3.3', fill: 'currentColor' }));
+      return svg;
+    }
+    case 'bfi': {
+      svg.setAttribute('viewBox', '-1 0 100 100');
+      svg.setAttribute('class', `${cls} watchcompanion-provider__icon--themed`);
+      svg.appendChild(
+        createSvgElement('path', {
+          d: 'M28 15.4c0-2-.8-3.1-1.9-3.7-.8-.5-1.7-.5-3.3-.5H19.8l-.1 8.9h3.1c3.1 0 5.2-1.6 5.2-4.6m-4.3 8.2h-4l-.1 9.6h3.8c3.3 0 6.1-1.4 6.1-4.9 0-3.2-2.8-4.7-5.8-4.7zM80.4 66.4c-.1 0-.2 0-.3 0a29.2 29.2 0 0 0 2.5-11.8c0-16.2-13.1-29.3-29.3-29.3-2.9 0-5.6 .4-8.2 1.2 .2-1.2 .3-2.5 .3-3.8C45.4 10.2 35.3 0 22.7 0 10.2 0 0 10.2 0 22.7c0 12.5 10.2 22.7 22.7 22.7 1 0 1.9-.1 2.9-.2a29.2 29.2 0 0 0-1.6 9.4c0 16.2 13.1 29.3 29.3 29.3 3.7 0 7.2-.7 10.4-1.9 0 .4-.1 .8-.1 1.2 0 9.3 7.5 16.8 16.8 16.8 9.3 0 16.8-7.5 16.8-16.8 0-9.3-7.5-16.8-16.8-16.8ZM24.2 36.6h-12.1v-3.4h2.9l.2-22.1h-3v-3.4h11.5c3 0 4.9 .3 6.7 1.6 1.4 1 2.6 3 2.6 5.4 0 3.3-2.1 6.3-5.7 6.6v.1c3.9 0 7.5 2.6 7.5 7 0 4.9-3.5 8.1-10.4 8.1Zm39.5 16v4.9H51.6l-.1 12.9h4.8v4.6h-14.9V70.3h3.9l.2-29.8h-4.5V36h27.3l.2 10.2h-5.2l-.3-5.7H51.7l-.1 12h12.1Zm20.9 23.1h-1.9v15.1h1.9v3.1h-8.3v-3.1h1.9V75.6h-1.9v-3.1h8.3v3.1Z',
+          fill: 'currentColor',
+        }),
+      );
+      return svg;
+    }
+    case 'paramountplus': {
+      svg.appendChild(createSvgElement('rect', { x: '0', y: '0', width: '20', height: '20', rx: '4', fill: '#0064FF' }));
+      svg.appendChild(createSvgElement('polygon', { points: '4.5,15.5 10,6.5 15.5,15.5', fill: '#FFFFFF' }));
+      svg.appendChild(createSvgElement('polygon', { points: '8.2,15.5 10,11.2 11.8,15.5', fill: '#0064FF' }));
+      svg.appendChild(
+        createSvgElement('path', {
+          d: 'M4.5 9.2A6.2 6.2 0 0 1 15.5 9.2',
+          fill: 'none',
+          stroke: '#FFFFFF',
+          'stroke-width': '1.2',
+          'stroke-dasharray': '1.4 1.6',
+          'stroke-linecap': 'round',
+        }),
+      );
+      return svg;
+    }
+    case 'tubi': {
+      svg.appendChild(createSvgElement('rect', { x: '0', y: '0', width: '20', height: '20', rx: '4', fill: '#2B0E4E' }));
+      const txt = createSvgElement('text', {
+        x: '10',
+        y: '12.8',
+        'text-anchor': 'middle',
+        fill: '#FFFF13',
+        'font-family': 'system-ui, -apple-system, Arial, sans-serif',
+        'font-weight': '900',
+        'font-size': '7.8',
+      });
+      txt.textContent = 'tubi';
+      svg.appendChild(txt);
+      return svg;
+    }
+    case 'filmaffinity': {
+      svg.appendChild(createSvgElement('rect', { x: '0', y: '0', width: '20', height: '20', rx: '4', fill: '#1A4B8C' }));
+      svg.appendChild(
+        createSvgElement('polygon', {
+          points: '10,2.5 11.9,7.1 16.9,7.5 13.1,10.7 14.3,15.6 10,12.9 5.7,15.6 6.9,10.7 3.1,7.5 8.1,7.1',
+          fill: '#FFD200',
+        }),
+      );
+      return svg;
+    }
+    case 'allocine': {
+      svg.appendChild(createSvgElement('rect', { x: '0', y: '0', width: '20', height: '20', rx: '4', fill: '#FECC00' }));
+      svg.appendChild(createSvgElement('rect', { x: '2', y: '2', width: '16', height: '2.2', rx: '0.7', fill: '#111111' }));
+      svg.appendChild(createSvgElement('rect', { x: '2', y: '15.8', width: '16', height: '2.2', rx: '0.7', fill: '#111111' }));
+      const txt = createSvgElement('text', {
+        x: '10',
+        y: '13.2',
+        'text-anchor': 'middle',
+        fill: '#111111',
+        'font-family': 'system-ui, -apple-system, Arial, sans-serif',
+        'font-weight': '900',
+        'font-size': '8.8',
+      });
+      txt.textContent = 'AC';
+      svg.appendChild(txt);
+      return svg;
+    }
+    case 'thetvdb': {
+      svg.setAttribute('viewBox', '0 -23 100 100');
+      svg.setAttribute('class', `${cls} watchcompanion-provider__icon--themed`);
+      svg.appendChild(
+        createSvgElement('path', {
+          d: 'M0 5.1C0 1.8 3-.4 6.5 .1L52.1 6C54.2 6.3 55.8 8.5 55.8 11v6.2C51.9 19.8 49.4 24.1 49.4 29c0 4.9 2.5 9.2 6.4 11.7v2.8c0 2.4-1.6 4.6-3.7 4.9L11.6 53.9C8.1 54.4 5.1 52.2 5.1 48.9ZM19.7 10.8h-6v7.9H9.8v4.6h3.9V32c-.2 5.5 1.9 8 6.9 8h4.7v-4.5h-2.4c-2.7-.1-3.3-.9-3.2-4.5v-7.7h7.4L33.9 40h6.5l9.4-21.3h-6.3l-6.2 14.7-5.5-14.7H19.7Z',
+          fill: '#6CD591',
+        }),
+      );
+      svg.appendChild(
+        createSvgElement('path', {
+          d: 'M88.6 18.3c3.9 0 6.5 .9 8.5 3.1 1.6 1.8 2.5 4.4 2.5 7.3 0 4.2-1.7 7.4-4.8 9.3-2.1 1.3-3.8 1.6-7.8 1.6h-9.8V10.4h6.1v7.9Zm-5.3 16.8h4.4c3.6 0 5.7-2.4 5.7-6.3 0-4-1.9-6-5.7-6h-4.4ZM68 10.4h6v29.2H63.7c-4.3 0-6.3-.6-8.4-2.5-2.2-2-3.4-4.8-3.4-8.3 0-3.7 1.2-6.5 3.8-8.6 1.6-1.3 3.8-1.9 6.7-1.9H68Zm0 12.4h-4.3c-3.5 0-5.7 2.3-5.7 6 0 3.9 2.2 6.3 5.7 6.3H68Z',
+          fill: 'currentColor',
+        }),
+      );
+      return svg;
+    }
+    case 'filmweb': {
+      svg.appendChild(createSvgElement('rect', { x: '0', y: '0', width: '20', height: '20', rx: '4', fill: '#FFC200' }));
+      const txt = createSvgElement('text', {
+        x: '10',
+        y: '13.2',
+        'text-anchor': 'middle',
+        fill: '#111111',
+        'font-family': 'system-ui, -apple-system, Arial, sans-serif',
+        'font-weight': '900',
+        'font-size': '8.6',
+      });
+      txt.textContent = 'FW';
+      svg.appendChild(txt);
+      return svg;
+    }
+    case 'kinorium': {
+      svg.appendChild(createSvgElement('rect', { x: '0', y: '0', width: '20', height: '20', rx: '4', fill: '#1B1D24' }));
+      svg.appendChild(
+        createSvgElement('path', {
+          d: 'M5.5 4.2V15.8M5.5 10L13.5 4.2M8.4 8L14.5 15.8',
+          fill: 'none',
+          stroke: '#FF5500',
+          'stroke-width': '2.4',
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+        }),
+      );
+      return svg;
+    }
+    case 'megogo': {
+      svg.appendChild(createSvgElement('rect', { x: '0', y: '0', width: '20', height: '20', rx: '4', fill: '#111827' }));
+      svg.appendChild(
+        createSvgElement('path', {
+          d: 'M4 14.5V5.5L10 11L16 5.5V14.5',
+          fill: 'none',
+          stroke: '#00C2A8',
+          'stroke-width': '2.3',
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+        }),
+      );
+      return svg;
+    }
+    case 'afisha': {
+      svg.appendChild(createSvgElement('circle', { cx: '10', cy: '10', r: '9.5', fill: '#FF2E2E' }));
+      const txt = createSvgElement('text', {
+        x: '10',
+        y: '13.8',
+        'text-anchor': 'middle',
+        fill: '#FFFFFF',
+        'font-family': 'system-ui, -apple-system, Arial, sans-serif',
+        'font-weight': '900',
+        'font-size': '11.5',
+      });
+      txt.textContent = 'А';
+      svg.appendChild(txt);
+      return svg;
+    }
+    case 'filmru': {
+      svg.appendChild(createSvgElement('rect', { x: '0', y: '0', width: '20', height: '20', rx: '4', fill: '#D9232E' }));
+      svg.appendChild(
+        createSvgElement('path', {
+          d: 'M6 4.5H14.5V7.3H9V9.6H13.5V12.2H9V15.5H6V4.5Z',
+          fill: '#FFFFFF',
+        }),
+      );
+      return svg;
+    }
+    case 'criterion': {
+      svg.appendChild(createSvgElement('rect', { x: '0', y: '0', width: '20', height: '20', rx: '4', fill: '#111111' }));
+      svg.appendChild(
+        createSvgElement('path', {
+          d: 'M14.4 6.6A5.5 5.5 0 1 0 14.4 13.4',
+          fill: 'none',
+          stroke: '#FFFFFF',
+          'stroke-width': '2.3',
+          'stroke-linecap': 'round',
+        }),
+      );
+      return svg;
+    }
+    case 'bluray': {
+      svg.appendChild(createSvgElement('rect', { x: '0', y: '0', width: '20', height: '20', rx: '4', fill: '#0072CE' }));
+      svg.appendChild(createSvgElement('circle', { cx: '10', cy: '10', r: '6.5', fill: 'none', stroke: '#FFFFFF', 'stroke-width': '1.7' }));
+      svg.appendChild(createSvgElement('circle', { cx: '10', cy: '10', r: '2', fill: '#FFFFFF' }));
+      return svg;
+    }
+    case 'mydramalist':
+    case 'ann':
+    case 'gog':
+    case 'ign': {
+      const palette: Record<typeof kind, { bg: string; label: string }> = {
+        mydramalist: { bg: '#1675B6', label: 'MDL' },
+        ann: { bg: '#2C5AA0', label: 'ANN' },
+        gog: { bg: '#86328A', label: 'GOG' },
+        ign: { bg: '#BF1313', label: 'IGN' },
+      };
+      const cfg = palette[kind];
+      svg.appendChild(createSvgElement('rect', { x: '0', y: '0', width: '20', height: '20', rx: '4', fill: cfg.bg }));
+      const txt = createSvgElement('text', {
+        x: '10',
+        y: '12.6',
+        'text-anchor': 'middle',
+        fill: '#FFFFFF',
+        'font-family': 'Arial Narrow, system-ui, Arial, sans-serif',
+        'font-weight': '900',
+        'font-size': '7.4',
+      });
+      txt.textContent = cfg.label;
+      svg.appendChild(txt);
+      return svg;
+    }
+  }
+}
+
+function resolveSiteAssetUrl(assetPath: string): string {
+  try {
+    if (typeof chrome !== 'undefined' && typeof chrome.runtime?.getURL === 'function') {
+      return chrome.runtime.getURL(assetPath);
+    }
+  } catch {
+    // Fall back to relative path when chrome.runtime is unavailable
+  }
+  return `../${assetPath}`;
+}
+
+export function createFilmSiteBadgeIcon(
+  site: FilmSiteDefinition,
+): SVGSVGElement | HTMLImageElement {
+  if (site.icon.file) {
+    const img = document.createElement('img');
+    img.src = resolveSiteAssetUrl(`icons/sites/${site.icon.file}`);
+    img.width = 18;
+    img.height = 18;
+    img.alt = '';
+    img.decoding = 'async';
+    img.setAttribute('aria-hidden', 'true');
+    img.className = `watchcompanion-provider__icon watchcompanion-provider__icon--favicon watchcompanion-provider__icon--${site.id}`;
+    return img;
+  }
+
+  if (site.icon.custom) {
+    return createCustomFilmSiteIcon(site.icon.custom, site.id);
+  }
+
+  const svg = createSvgElement('svg', {
+    viewBox: '0 0 20 20',
+    width: '18',
+    height: '18',
+    'aria-hidden': 'true',
+    class: `watchcompanion-provider__icon watchcompanion-provider__icon--badge watchcompanion-provider__icon--${site.id}`,
+  });
+
+  svg.appendChild(
+    createSvgElement('rect', {
+      x: '0',
+      y: '0',
+      width: '20',
+      height: '20',
+      rx: '4.5',
+      fill: '#6B7280',
+    }),
+  );
+
+  svg.appendChild(
+    createSvgElement('rect', {
+      x: '0.4',
+      y: '0.4',
+      width: '19.2',
+      height: '19.2',
+      rx: '4.1',
+      fill: 'none',
+      stroke: '#FFFFFF',
+      'stroke-opacity': '0.18',
+      'stroke-width': '0.8',
+    }),
+  );
+
+  const labelText = site.icon.text.slice(0, 3);
+  const fontSize = labelText.length <= 1 ? '15.6' : labelText.length === 2 ? '13.6' : '11';
+  const textAttrs: Record<string, string> = {
+    x: '10',
+    y: labelText.length <= 1 ? '15.6' : labelText.length === 2 ? '14.9' : '13.9',
+    'text-anchor': 'middle',
+    fill: site.icon.fg ?? '#FFFFFF',
+    'font-family': 'Arial Narrow, Roboto Condensed, system-ui, -apple-system, Arial, sans-serif',
+    'font-weight': '800',
+    'font-size': fontSize,
+    'letter-spacing': labelText.length >= 3 ? '-0.45' : '0',
+  };
+  if (labelText.length >= 3) {
+    textAttrs.textLength = '16.8';
+    textAttrs.lengthAdjust = 'spacingAndGlyphs';
+  } else if (labelText.length === 2) {
+    textAttrs.textLength = '15.2';
+    textAttrs.lengthAdjust = 'spacingAndGlyphs';
+  }
+  const label = createSvgElement('text', textAttrs);
+  label.textContent = labelText;
+  svg.appendChild(label);
+
+  return svg;
+}
+
+export function createSiteIcon(siteId: SiteId): SVGSVGElement | HTMLImageElement {
   switch (siteId) {
     case 'wikidata':
       return createWikidataIcon();
@@ -694,15 +1075,20 @@ export function createSiteIcon(siteId: SiteId): SVGSVGElement {
       return createTvmazeIcon();
     case 'mal':
       return createMalIcon();
+    default: {
+      const extraSite = getExtraFilmSite(siteId);
+      if (extraSite) {
+        return createFilmSiteBadgeIcon(extraSite);
+      }
+      return createWikidataIcon();
+    }
   }
 }
 
-let countryFlagClipSeq = 0;
-
 /**
- * Compact flag/globe icon representing a site's country or global scope.
+ * Compact globe icon (for global sites) or Unicode flag character for country-specific sites.
  */
-export function createSiteCountryFlag(country: SiteCountry): SVGSVGElement {
+export function createSiteCountryFlag(country: SiteCountry): SVGSVGElement | HTMLSpanElement {
   if (country === 'global') {
     const svg = createSvgElement('svg', {
       viewBox: '0 0 18 18',
@@ -747,55 +1133,9 @@ export function createSiteCountryFlag(country: SiteCountry): SVGSVGElement {
     return svg;
   }
 
-  // Russia tricolor flag (18x13 with rounded corners and subtle border)
-  const svg = createSvgElement('svg', {
-    viewBox: '0 0 18 13',
-    width: '18',
-    height: '13',
-    'aria-hidden': 'true',
-    class: 'options__country-flag options__country-flag--ru',
-  });
-
-  const defs = createSvgElement('defs', {});
-  const clipId = `wc-flag-ru-${++countryFlagClipSeq}`;
-  const clip = createSvgElement('clipPath', { id: clipId });
-  clip.appendChild(
-    createSvgElement('rect', {
-      x: '0.5',
-      y: '0.5',
-      width: '17',
-      height: '12',
-      rx: '2',
-    }),
-  );
-  defs.appendChild(clip);
-  svg.appendChild(defs);
-
-  const stripes = createSvgElement('g', { 'clip-path': `url(#${clipId})` });
-  stripes.appendChild(
-    createSvgElement('rect', { x: '0.5', y: '0.5', width: '17', height: '4', fill: '#FFFFFF' }),
-  );
-  stripes.appendChild(
-    createSvgElement('rect', { x: '0.5', y: '4.5', width: '17', height: '4', fill: '#0039A6' }),
-  );
-  stripes.appendChild(
-    createSvgElement('rect', { x: '0.5', y: '8.5', width: '17', height: '4', fill: '#D52B1E' }),
-  );
-  svg.appendChild(stripes);
-
-  svg.appendChild(
-    createSvgElement('rect', {
-      x: '0.5',
-      y: '0.5',
-      width: '17',
-      height: '12',
-      rx: '2',
-      fill: 'none',
-      stroke: 'currentColor',
-      'stroke-opacity': '0.24',
-      'stroke-width': '0.8',
-    }),
-  );
-
-  return svg;
+  const span = document.createElement('span');
+  span.setAttribute('aria-hidden', 'true');
+  span.className = `options__country-flag options__country-flag--emoji options__country-flag--${country.toLowerCase()}`;
+  span.textContent = countryCodeToFlagEmoji(country);
+  return span;
 }

@@ -1,5 +1,10 @@
 import type { StorageAreaLike } from './cache.ts';
 import {
+  EXTRA_FILM_SITES,
+  getExtraFilmSite,
+  type ExtraFilmSiteId,
+} from './film-sites.ts';
+import {
   DEFAULT_LANGUAGE,
   detectBrowserLanguage,
   formatCountryFilterLabel,
@@ -13,7 +18,7 @@ import type { CinemaId, EntityKind, SiteCountry, SiteRole, TrackerId } from './t
 
 export { DEFAULT_LANGUAGE, detectBrowserLanguage, normalizeLanguage, type Language };
 
-export type SiteId =
+export type CoreSiteId =
   | 'wikidata'
   | 'myshows'
   | 'crunchyroll'
@@ -30,6 +35,8 @@ export type SiteId =
   | 'tvguide'
   | 'tvmaze'
   | 'mal';
+
+export type SiteId = CoreSiteId | ExtraFilmSiteId;
 
 export type HostSiteId =
   | 'myshows'
@@ -61,22 +68,21 @@ export interface SiteCountryMeta {
   flag: string;
 }
 
-export const SITE_COUNTRIES: Readonly<Record<SiteCountry, SiteCountryMeta>> = {
-  global: {
-    code: 'global',
-    label: 'Global site',
-    filterLabel: 'Global',
-    flag: '🌐',
-  },
-  RU: {
-    code: 'RU',
-    label: 'Russia',
-    filterLabel: 'Russia',
-    flag: '🇷🇺',
-  },
-};
+export function countryCodeToFlagEmoji(country: SiteCountry): string {
+  if (country === 'global') {
+    return '🌐';
+  }
+  const upper = country.toUpperCase();
+  if (/^[A-Z]{2}$/.test(upper)) {
+    return String.fromCodePoint(
+      0x1f1e6 + upper.charCodeAt(0) - 65,
+      0x1f1e6 + upper.charCodeAt(1) - 65,
+    );
+  }
+  return '🏳️';
+}
 
-export const SUPPORTED_SITES: readonly SiteOption[] = [
+export const CORE_SUPPORTED_SITES: readonly SiteOption[] = [
   { id: 'wikidata', label: 'Wikidata', roles: ['database'], country: 'global' },
   { id: 'myshows', label: 'MyShows', roles: ['tracker'], country: 'RU' },
   { id: 'crunchyroll', label: 'Crunchyroll', roles: ['cinema'], country: 'global' },
@@ -94,6 +100,16 @@ export const SUPPORTED_SITES: readonly SiteOption[] = [
   { id: 'tvmaze', label: 'TVmaze', roles: ['database'], country: 'global' },
   { id: 'mal', label: 'MyAnimeList', roles: ['tracker'], country: 'global' },
 ] as const;
+
+export const SUPPORTED_SITES: readonly SiteOption[] = /* @__PURE__ */ (() => [
+  ...CORE_SUPPORTED_SITES,
+  ...EXTRA_FILM_SITES.map((site) => ({
+    id: site.id,
+    label: site.nameEn,
+    roles: site.roles,
+    country: site.country,
+  })),
+])();
 
 /**
  * Sites that have dedicated Wikidata properties for non-title entities (seasons / episodes).
@@ -136,7 +152,8 @@ export interface SiteFilterCriteria {
   country?: SiteCountryFilter;
 }
 
-export const DEFAULT_SITE_ORDER: readonly SiteId[] = SUPPORTED_SITES.map((site) => site.id);
+export const DEFAULT_SITE_ORDER: readonly SiteId[] = /* @__PURE__ */ (() =>
+  SUPPORTED_SITES.map((site) => site.id))();
 
 export const DEFAULT_ENABLED_SITES: readonly SiteId[] = [
   'wikidata',
@@ -185,16 +202,16 @@ export interface SiteSettings {
   siteOrder: SiteId[];
 }
 
-const VALID_SITE_IDS = new Set<string>(SUPPORTED_SITES.map((site) => site.id));
-const SITE_OPTION_BY_ID = new Map<SiteId, SiteOption>(
-  SUPPORTED_SITES.map((site) => [site.id, site]),
-);
+const VALID_SITE_IDS = /* @__PURE__ */ (() =>
+  new Set<string>(SUPPORTED_SITES.map((site) => site.id)))();
+const SITE_OPTION_BY_ID = /* @__PURE__ */ (() =>
+  new Map<SiteId, SiteOption>(SUPPORTED_SITES.map((site) => [site.id, site])))();
 
 function getDefaultStorage(): StorageAreaLike {
   return chrome.storage.local;
 }
 
-const SITE_NAME_KEY_BY_ID: Readonly<Record<SiteId, MessageKey>> = {
+const SITE_NAME_KEY_BY_ID: Readonly<Record<CoreSiteId, MessageKey>> = {
   wikidata: 'site.wikidata.name',
   myshows: 'site.myshows.name',
   crunchyroll: 'site.crunchyroll.name',
@@ -218,7 +235,11 @@ export function getSiteOption(id: SiteId): SiteOption {
 }
 
 export function getSiteLabel(id: SiteId, lang: Language = DEFAULT_LANGUAGE): string {
-  return t(SITE_NAME_KEY_BY_ID[id], lang);
+  const extraSite = getExtraFilmSite(id);
+  if (extraSite) {
+    return lang === 'ru' ? extraSite.nameRu : extraSite.nameEn;
+  }
+  return t(SITE_NAME_KEY_BY_ID[id as CoreSiteId], lang);
 }
 
 export function hasSiteRole(id: SiteId, role: SiteRole): boolean {
@@ -241,9 +262,9 @@ export function getSiteCountryMeta(
   country: SiteCountry,
   lang: Language = DEFAULT_LANGUAGE,
 ): SiteCountryMeta {
-  const base = SITE_COUNTRIES[country];
   return {
-    ...base,
+    code: country,
+    flag: countryCodeToFlagEmoji(country),
     label: formatCountryLabel(country, lang),
     filterLabel: formatCountryFilterLabel(country, lang),
   };
