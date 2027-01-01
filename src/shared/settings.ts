@@ -59,6 +59,7 @@ export interface SiteOption {
   label: string;
   roles: readonly SiteRole[];
   country: SiteCountry;
+  homepage: string;
 }
 
 export interface SiteCountryMeta {
@@ -83,22 +84,118 @@ export function countryCodeToFlagEmoji(country: SiteCountry): string {
 }
 
 export const CORE_SUPPORTED_SITES: readonly SiteOption[] = [
-  { id: 'wikidata', label: 'Wikidata', roles: ['database'], country: 'global' },
-  { id: 'myshows', label: 'MyShows', roles: ['tracker'], country: 'RU' },
-  { id: 'crunchyroll', label: 'Crunchyroll', roles: ['cinema'], country: 'global' },
-  { id: 'disneyplus', label: 'Disney+', roles: ['cinema'], country: 'global' },
-  { id: 'okko', label: 'Okko', roles: ['cinema'], country: 'RU' },
-  { id: 'plex', label: 'Plex', roles: ['cinema'], country: 'global' },
-  { id: 'imdb', label: 'IMDb', roles: ['database'], country: 'global' },
-  { id: 'kinopoisk', label: 'Kinopoisk', roles: ['database'], country: 'RU' },
-  { id: 'tmdb', label: 'TMDB', roles: ['database'], country: 'global' },
-  { id: 'trakt', label: 'Trakt.tv', roles: ['tracker'], country: 'global' },
-  { id: 'letterboxd', label: 'Letterboxd', roles: ['database'], country: 'global' },
-  { id: 'rottentomatoes', label: 'Rotten Tomatoes', roles: ['database'], country: 'global' },
-  { id: 'metacritic', label: 'Metacritic', roles: ['database'], country: 'global' },
-  { id: 'tvguide', label: 'TV Guide', roles: ['database'], country: 'global' },
-  { id: 'tvmaze', label: 'TVmaze', roles: ['database'], country: 'global' },
-  { id: 'mal', label: 'MyAnimeList', roles: ['tracker'], country: 'global' },
+  {
+    id: 'wikidata',
+    label: 'Wikidata',
+    roles: ['database'],
+    country: 'global',
+    homepage: 'https://www.wikidata.org/',
+  },
+  {
+    id: 'myshows',
+    label: 'MyShows',
+    roles: ['tracker'],
+    country: 'RU',
+    homepage: 'https://myshows.me/',
+  },
+  {
+    id: 'crunchyroll',
+    label: 'Crunchyroll',
+    roles: ['cinema'],
+    country: 'global',
+    homepage: 'https://www.crunchyroll.com/',
+  },
+  {
+    id: 'disneyplus',
+    label: 'Disney+',
+    roles: ['cinema'],
+    country: 'global',
+    homepage: 'https://www.disneyplus.com/',
+  },
+  {
+    id: 'okko',
+    label: 'Okko',
+    roles: ['cinema'],
+    country: 'RU',
+    homepage: 'https://okko.tv/',
+  },
+  {
+    id: 'plex',
+    label: 'Plex',
+    roles: ['cinema'],
+    country: 'global',
+    homepage: 'https://watch.plex.tv/',
+  },
+  {
+    id: 'imdb',
+    label: 'IMDb',
+    roles: ['database'],
+    country: 'global',
+    homepage: 'https://www.imdb.com/',
+  },
+  {
+    id: 'kinopoisk',
+    label: 'Kinopoisk',
+    roles: ['database'],
+    country: 'RU',
+    homepage: 'https://www.kinopoisk.ru/',
+  },
+  {
+    id: 'tmdb',
+    label: 'TMDB',
+    roles: ['database'],
+    country: 'global',
+    homepage: 'https://www.themoviedb.org/',
+  },
+  {
+    id: 'trakt',
+    label: 'Trakt.tv',
+    roles: ['tracker'],
+    country: 'global',
+    homepage: 'https://trakt.tv/',
+  },
+  {
+    id: 'letterboxd',
+    label: 'Letterboxd',
+    roles: ['database'],
+    country: 'global',
+    homepage: 'https://letterboxd.com/',
+  },
+  {
+    id: 'rottentomatoes',
+    label: 'Rotten Tomatoes',
+    roles: ['database'],
+    country: 'global',
+    homepage: 'https://www.rottentomatoes.com/',
+  },
+  {
+    id: 'metacritic',
+    label: 'Metacritic',
+    roles: ['database'],
+    country: 'global',
+    homepage: 'https://www.metacritic.com/',
+  },
+  {
+    id: 'tvguide',
+    label: 'TV Guide',
+    roles: ['database'],
+    country: 'global',
+    homepage: 'https://www.tvguide.com/',
+  },
+  {
+    id: 'tvmaze',
+    label: 'TVmaze',
+    roles: ['database'],
+    country: 'global',
+    homepage: 'https://www.tvmaze.com/',
+  },
+  {
+    id: 'mal',
+    label: 'MyAnimeList',
+    roles: ['tracker'],
+    country: 'global',
+    homepage: 'https://myanimelist.net/',
+  },
 ] as const;
 
 export const SUPPORTED_SITES: readonly SiteOption[] = /* @__PURE__ */ (() => [
@@ -108,6 +205,7 @@ export const SUPPORTED_SITES: readonly SiteOption[] = /* @__PURE__ */ (() => [
     label: site.nameEn,
     roles: site.roles,
     country: site.country,
+    homepage: site.homepage,
   })),
 ])();
 
@@ -150,6 +248,8 @@ export type SiteCountryFilter = 'all' | SiteCountry;
 export interface SiteFilterCriteria {
   role?: SiteRoleFilter;
   country?: SiteCountryFilter;
+  query?: string;
+  language?: Language;
 }
 
 export const DEFAULT_SITE_ORDER: readonly SiteId[] = /* @__PURE__ */ (() =>
@@ -312,6 +412,8 @@ export function filterSiteIds(
 ): SiteId[] {
   const role = criteria.role ?? 'all';
   const country = criteria.country ?? 'all';
+  const query = criteria.query?.trim().toLowerCase() ?? '';
+  const lang = criteria.language ?? DEFAULT_LANGUAGE;
 
   return siteIds.filter((id) => {
     const site = getSiteOption(id);
@@ -320,6 +422,18 @@ export function filterSiteIds(
     }
     if (country !== 'all' && site.country !== country) {
       return false;
+    }
+    if (query.length > 0) {
+      const localizedLabel = getSiteLabel(id, lang).toLowerCase();
+      const englishLabel = lang === 'en' ? localizedLabel : getSiteLabel(id, 'en').toLowerCase();
+      const homepage = site.homepage.toLowerCase();
+      if (
+        !localizedLabel.includes(query) &&
+        !englishLabel.includes(query) &&
+        !homepage.includes(query)
+      ) {
+        return false;
+      }
     }
     return true;
   });

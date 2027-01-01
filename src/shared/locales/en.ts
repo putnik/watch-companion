@@ -22,6 +22,8 @@ export const enMessages = {
   'options.sites.unselectedTitle': 'Unselected',
   'options.sites.unselectedAriaLabel': 'Unselected sites',
   'options.sites.filtersAriaLabel': 'Unselected sites filters',
+  'options.sites.filterSearchLabel': 'Search',
+  'options.sites.filterSearchPlaceholder': 'Name or URL…',
   'options.sites.filterRoleLabel': 'Type',
   'options.sites.filterRoleAll': 'All types',
   'options.sites.filterRoleCinema': 'Online cinemas',

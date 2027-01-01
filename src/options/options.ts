@@ -92,6 +92,9 @@ const unselectedSitesEmptyEl = document.getElementById(
 const unselectedSitesListEl = document.getElementById(
   'unselected-sites-list',
 ) as HTMLUListElement | null;
+const unselectedSearchFilterEl = document.getElementById(
+  'unselected-search-filter',
+) as HTMLInputElement | null;
 const unselectedRoleFilterEl = document.getElementById(
   'unselected-role-filter',
 ) as HTMLSelectElement | null;
@@ -134,6 +137,7 @@ const debugLogsListEl = document.getElementById('debug-logs-list') as HTMLOListE
 let currentLanguage: Language = detectBrowserLanguage();
 let siteOrder: SiteId[] = [...DEFAULT_SITE_ORDER];
 let selectedSites = new Set<SiteId>();
+let unselectedSearchQuery = '';
 let unselectedRoleFilter: SiteRoleFilter = 'all';
 let unselectedCountryFilter: SiteCountryFilter = 'all';
 let autoTrackEnabled = DEFAULT_AUTO_TRACK_ENABLED;
@@ -448,10 +452,15 @@ function renderSitesList(): void {
     filterSiteIds(unselected, {
       role: unselectedRoleFilter,
       country: unselectedCountryFilter,
+      query: unselectedSearchQuery,
+      language: currentLanguage,
     }),
     currentLanguage,
   );
-  const hasActiveFilters = unselectedRoleFilter !== 'all' || unselectedCountryFilter !== 'all';
+  const hasActiveFilters =
+    unselectedSearchQuery.trim().length > 0 ||
+    unselectedRoleFilter !== 'all' ||
+    unselectedCountryFilter !== 'all';
 
   if (selectedSitesListEl) {
     selectedSitesListEl.textContent = '';
@@ -541,6 +550,11 @@ selectedSitesListEl?.addEventListener('drop', (event) => {
   }
 });
 
+unselectedSearchFilterEl?.addEventListener('input', () => {
+  unselectedSearchQuery = unselectedSearchFilterEl.value;
+  renderSitesList();
+});
+
 unselectedRoleFilterEl?.addEventListener('change', () => {
   const value = unselectedRoleFilterEl.value;
   if (value === 'all' || value === 'cinema' || value === 'tracker' || value === 'database') {
@@ -562,8 +576,10 @@ unselectedCountryFilterEl?.addEventListener('change', () => {
 });
 
 unselectedFilterResetBtn?.addEventListener('click', () => {
+  unselectedSearchQuery = '';
   unselectedRoleFilter = 'all';
   unselectedCountryFilter = 'all';
+  if (unselectedSearchFilterEl) unselectedSearchFilterEl.value = '';
   if (unselectedRoleFilterEl) unselectedRoleFilterEl.value = 'all';
   if (unselectedCountryFilterEl) unselectedCountryFilterEl.value = 'all';
   renderSitesList();

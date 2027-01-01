@@ -24,6 +24,8 @@ export const ruMessages: Messages = {
   'options.sites.unselectedTitle': 'Невыбранные',
   'options.sites.unselectedAriaLabel': 'Невыбранные сайты',
   'options.sites.filtersAriaLabel': 'Фильтры невыбранных сайтов',
+  'options.sites.filterSearchLabel': 'Поиск',
+  'options.sites.filterSearchPlaceholder': 'Название или адрес…',
   'options.sites.filterRoleLabel': 'Тип',
   'options.sites.filterRoleAll': 'Все типы',
   'options.sites.filterRoleCinema': 'Кинотеатры',

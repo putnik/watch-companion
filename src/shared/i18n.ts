@@ -227,6 +227,13 @@ export function applyTranslations(root: Document | ParentNode, lang: Language): 
       el.setAttribute('aria-label', t(key, lang));
     }
   }
+
+  for (const el of root.querySelectorAll<HTMLElement>('[data-i18n-placeholder]')) {
+    const key = el.dataset.i18nPlaceholder as MessageKey | undefined;
+    if (key && key in enMessages) {
+      el.setAttribute('placeholder', t(key, lang));
+    }
+  }
 }
 
 export type { MessageKey, Messages };

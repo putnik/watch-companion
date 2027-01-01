@@ -77,6 +77,7 @@ test('all supported sites define country metadata with global, Russia, and inter
     assert.ok(meta.label.length > 0);
     assert.ok(meta.filterLabel.length > 0);
     assert.ok(meta.flag.length > 0);
+    assert.match(site.homepage, /^https?:\/\/.+/);
   }
 });
 
@@ -126,6 +127,66 @@ test('splitSitesBySelection and filterSiteIds separate selected/unselected and f
     ),
   );
   assert.deepEqual(filterSiteIds(unselected, { role: 'tracker', country: 'RU' }), []);
+});
+
+test('filterSiteIds filters by substring across current locale, English name, and site URL', () => {
+  const allIds = [...DEFAULT_SITE_ORDER];
+
+  // Whitespace-only query does not filter
+  assert.deepEqual(filterSiteIds(allIds, { query: '   ', language: 'en' }), allIds);
+
+  // Current locale (Russian) substring match
+  const ruByLocalized = filterSiteIds(allIds, { query: 'кинопоиск', language: 'ru' });
+  assert.deepEqual(ruByLocalized, ['kinopoisk']);
+
+  const ruByWikidata = filterSiteIds(allIds, { query: 'Викидан', language: 'ru' });
+  assert.deepEqual(ruByWikidata, ['wikidata']);
+
+  // English name still matches when UI language is Russian (case-insensitive + trimmed)
+  const ruByEnglish = filterSiteIds(allIds, { query: '  KiNoPoIsK  ', language: 'ru' });
+  assert.deepEqual(ruByEnglish, ['kinopoisk']);
+
+  const ruByEnglishExtra = filterSiteIds(allIds, { query: 'swedish film', language: 'ru' });
+  assert.deepEqual(ruByEnglishExtra, ['sfdb']);
+
+  // Site URL / domain substring match (core and extra sites)
+  assert.deepEqual(filterSiteIds(allIds, { query: 'themoviedb.org', language: 'en' }), ['tmdb']);
+  assert.deepEqual(filterSiteIds(allIds, { query: 'myshows.me', language: 'ru' }), ['myshows']);
+  assert.deepEqual(filterSiteIds(allIds, { query: 'svenskfilmdatabas.se', language: 'ru' }), [
+    'sfdb',
+  ]);
+  assert.deepEqual(filterSiteIds(allIds, { query: 'KINOPOISK.RU', language: 'en' }), [
+    'kinopoisk',
+  ]);
+
+  // Combined with role and country filters
+  assert.deepEqual(
+    filterSiteIds(allIds, { query: 'film.ru', role: 'database', country: 'RU', language: 'en' }),
+    ['film_ru'],
+  );
+  const ruFilmDatabases = filterSiteIds(allIds, {
+    query: 'film',
+    role: 'database',
+    country: 'RU',
+    language: 'en',
+  });
+  assert.ok(ruFilmDatabases.includes('film_ru'));
+  assert.ok(ruFilmDatabases.includes('gosfilmofond'));
+  assert.ok(
+    ruFilmDatabases.every(
+      (id) => getSiteOption(id).country === 'RU' && getSiteOption(id).roles.includes('database'),
+    ),
+  );
+  assert.deepEqual(
+    filterSiteIds(allIds, { query: 'themoviedb.org', role: 'cinema', language: 'en' }),
+    [],
+  );
+
+  // Non-matching query
+  assert.deepEqual(
+    filterSiteIds(allIds, { query: 'no-such-service-xyz', language: 'ru' }),
+    [],
+  );
 });
 
 test('sortSiteIdsAlphabetically sorts sites by localized label for English and Russian', () => {

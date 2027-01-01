@@ -249,12 +249,18 @@ test('site labels, country labels, link descriptors, and toast notifications loc
   assert.equal(toastRu?.title, 'MyShows: серия отмечена');
 });
 
-test('applyTranslations updates lang attribute, textContent, title, and aria-label', () => {
+test('applyTranslations updates lang attribute, textContent, title, aria-label, and placeholder', () => {
   const attrs = new Map<string, string>();
   const textEl = { dataset: { i18n: 'options.subtitle' }, textContent: '' };
   const btnEl = {
     dataset: { i18nTitle: 'popup.settings', i18nAriaLabel: 'popup.settings' },
     title: '',
+    setAttribute(name: string, value: string) {
+      attrs.set(name, value);
+    },
+  };
+  const inputEl = {
+    dataset: { i18nPlaceholder: 'options.sites.filterSearchPlaceholder' },
     setAttribute(name: string, value: string) {
       attrs.set(name, value);
     },
@@ -265,6 +271,7 @@ test('applyTranslations updates lang attribute, textContent, title, and aria-lab
       if (selector === '[data-i18n]') return [textEl];
       if (selector === '[data-i18n-title]') return [btnEl];
       if (selector === '[data-i18n-aria-label]') return [btnEl];
+      if (selector === '[data-i18n-placeholder]') return [inputEl];
       return [];
     },
   } as unknown as Document;
@@ -274,10 +281,12 @@ test('applyTranslations updates lang attribute, textContent, title, and aria-lab
   assert.equal(textEl.textContent, 'Настройки расширения');
   assert.equal(btnEl.title, 'Настройки');
   assert.equal(attrs.get('aria-label'), 'Настройки');
+  assert.equal(attrs.get('placeholder'), 'Название или адрес…');
 
   applyTranslations(fakeDoc, 'en');
   assert.equal(fakeDoc.documentElement.lang, 'en');
   assert.equal(textEl.textContent, 'Extension settings');
   assert.equal(btnEl.title, 'Settings');
   assert.equal(attrs.get('aria-label'), 'Settings');
+  assert.equal(attrs.get('placeholder'), 'Name or URL…');
 });

@@ -218,7 +218,8 @@ body {
 
 .options__checkbox:focus-visible,
 .options__button:focus-visible,
-.options__select:focus-visible {
+.options__select:focus-visible,
+.options__input:focus-visible {
   outline: 2px solid var(--wc-accent);
   outline-offset: 2px;
 }
@@ -306,14 +307,40 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 150px;
-  flex: 1 1 170px;
+  min-width: 130px;
+  flex: 1 1 140px;
+}
+
+.options__filter-field--search {
+  min-width: 180px;
+  flex: 1.4 1 200px;
 }
 
 .options__filter-label {
   font-size: 12px;
   font-weight: 500;
   color: var(--wc-muted);
+}
+
+.options__input {
+  width: 100%;
+  min-block-size: 32px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--wc-border);
+  background: var(--wc-surface);
+  color: var(--wc-text);
+  font: inherit;
+  font-size: 13px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.options__input::placeholder {
+  color: var(--wc-muted);
+}
+
+.options__input:hover {
+  border-color: color-mix(in srgb, var(--wc-muted) 60%, var(--wc-border));
 }
 
 .options__select-wrap {
@@ -351,6 +378,10 @@ body {
 
 .options__select-wrap:hover .options__select-chevron {
   color: var(--wc-text);
+}
+
+.options__filter-reset {
+  min-block-size: 32px;
 }
 
 .options__filter-reset[hidden] {
