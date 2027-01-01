@@ -266,6 +266,28 @@ body {
   border-top: 1px solid var(--wc-border);
 }
 
+.options__tracking-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 2px;
+  padding-top: 14px;
+  border-top: 1px solid var(--wc-border);
+  transition: opacity 0.15s ease;
+}
+
+.options__tracking-groups--disabled {
+  opacity: 0.55;
+}
+
+.options__tracking-groups--disabled .options__site-item:hover {
+  background: var(--wc-surface);
+}
+
+.options__tracking-groups--disabled .options__site-checkbox {
+  cursor: default;
+}
+
 .options__group-header {
   display: flex;
   align-items: center;
@@ -516,17 +538,6 @@ body {
 
 .options__country-flag--global {
   color: var(--wc-globe-color);
-}
-
-.options__site-role {
-  font-size: 11px;
-  line-height: 1.2;
-  padding: 2px 7px;
-  border-radius: 5px;
-  color: var(--wc-muted);
-  background: var(--wc-card);
-  border: 1px solid var(--wc-border);
-  flex-shrink: 0;
 }
 
 .options__debug-panel {

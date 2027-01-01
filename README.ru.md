@@ -6,24 +6,24 @@
 
 ## Поддерживаемые сайты
 
-| Сайт | Тип | Свойство Викиданных | Фильм | Сериал | Сезон | Эпизод | Отслеживание просмотров | По умолчанию |
-| --- | --- | --- | :---: | :---: | :---: | :---: | --- | --- |
-| [Викиданные](https://www.wikidata.org/) | База данных | Сущность `Q…` | → | → | → | → | Нет | Да |
-| [MyShows](https://myshows.me/) | Трекер | [P12035](https://www.wikidata.org/wiki/Property:P12035) | ← | ↔ | | | Да (автоотметка серий) | Да |
-| [Crunchyroll](https://www.crunchyroll.com/) | Кинотеатр | [P11330](https://www.wikidata.org/wiki/Property:P11330), [P4110](https://www.wikidata.org/wiki/Property:P4110) | | ↔¹ | | | Да (источник — серии) | Да |
-| [Disney+](https://www.disneyplus.com/) | Кинотеатр | [P13902](https://www.wikidata.org/wiki/Property:P13902), [P7596](https://www.wikidata.org/wiki/Property:P7596), [P7595](https://www.wikidata.org/wiki/Property:P7595) | ↔ | ↔ | | | Да (источник — серии, фильмы) | Да |
-| [Okko](https://okko.tv/) | Кинотеатр | [P14727](https://www.wikidata.org/wiki/Property:P14727) | ↔ | | | | Да (источник — фильмы) | Да |
-| [Plex](https://watch.plex.tv/) | Кинотеатр | [P11460](https://www.wikidata.org/wiki/Property:P11460) | ↔ | ↔ | ↔ | → | Да (источник — фильмы) | Да |
-| [IMDb](https://www.imdb.com/) | База данных | [P345](https://www.wikidata.org/wiki/Property:P345) | ↔ | ↔ | | → | Нет | Нет |
-| [Кинопоиск](https://www.kinopoisk.ru/) | База данных | [P2603](https://www.wikidata.org/wiki/Property:P2603) | ↔ | ↔ | | →² | Нет | Нет |
-| [TMDB](https://www.themoviedb.org/) | База данных | [P4983](https://www.wikidata.org/wiki/Property:P4983), [P4947](https://www.wikidata.org/wiki/Property:P4947), [P12558](https://www.wikidata.org/wiki/Property:P12558), [P12559](https://www.wikidata.org/wiki/Property:P12559) | ↔ | ↔ | →² | →² | Нет | Нет |
-| [Trakt.tv](https://trakt.tv/) | Трекер | [P8013](https://www.wikidata.org/wiki/Property:P8013), [P12492](https://www.wikidata.org/wiki/Property:P12492) | ↔ | ↔ | →² | →² | Нет | Нет |
-| [Letterboxd](https://letterboxd.com/) | База данных | [P6127](https://www.wikidata.org/wiki/Property:P6127) | ↔ | | | | Нет | Нет |
-| [Rotten Tomatoes](https://www.rottentomatoes.com/) | База данных | [P1258](https://www.wikidata.org/wiki/Property:P1258) | ↔ | ↔ | →² | →² | Нет | Нет |
-| [Metacritic](https://www.metacritic.com/) | База данных | [P1712](https://www.wikidata.org/wiki/Property:P1712) | ↔ | ↔ | →² | → | Нет | Нет |
-| [TV Guide](https://www.tvguide.com/) | База данных | [P3804](https://www.wikidata.org/wiki/Property:P3804) | | ↔ | | | Нет | Нет |
-| [TVmaze](https://www.tvmaze.com/) | База данных | [P8600](https://www.wikidata.org/wiki/Property:P8600), [P10669](https://www.wikidata.org/wiki/Property:P10669), [P11294](https://www.wikidata.org/wiki/Property:P11294) | | ↔ | ↔ | ↔ | Нет | Нет |
-| [MyAnimeList](https://myanimelist.net/) | Трекер | [P4086](https://www.wikidata.org/wiki/Property:P4086) | →¹ | →¹ | | | Нет | Нет |
+| Сайт | Свойство Викиданных | Фильм | Сериал | Сезон | Эпизод | По умолчанию |
+| --- | --- | :---: | :---: | :---: | :---: | --- |
+| [Викиданные](https://www.wikidata.org/) | Сущность `Q…` | → | → | → | → | Да |
+| [MyShows](https://myshows.me/) | [P12035](https://www.wikidata.org/wiki/Property:P12035) | ← | ↔ | | | Да |
+| [Crunchyroll](https://www.crunchyroll.com/) | [P11330](https://www.wikidata.org/wiki/Property:P11330), [P4110](https://www.wikidata.org/wiki/Property:P4110) | | ↔¹ | | | Да |
+| [Disney+](https://www.disneyplus.com/) | [P13902](https://www.wikidata.org/wiki/Property:P13902), [P7596](https://www.wikidata.org/wiki/Property:P7596), [P7595](https://www.wikidata.org/wiki/Property:P7595) | ↔ | ↔ | | | Да |
+| [Okko](https://okko.tv/) | [P14727](https://www.wikidata.org/wiki/Property:P14727) | ↔ | | | | Да |
+| [Plex](https://watch.plex.tv/) | [P11460](https://www.wikidata.org/wiki/Property:P11460) | ↔ | ↔ | ↔ | → | Да |
+| [IMDb](https://www.imdb.com/) | [P345](https://www.wikidata.org/wiki/Property:P345) | ↔ | ↔ | | → | Нет |
+| [Кинопоиск](https://www.kinopoisk.ru/) | [P2603](https://www.wikidata.org/wiki/Property:P2603) | ↔ | ↔ | | →² | Нет |
+| [TMDB](https://www.themoviedb.org/) | [P4983](https://www.wikidata.org/wiki/Property:P4983), [P4947](https://www.wikidata.org/wiki/Property:P4947), [P12558](https://www.wikidata.org/wiki/Property:P12558), [P12559](https://www.wikidata.org/wiki/Property:P12559) | ↔ | ↔ | →² | →² | Нет |
+| [Trakt.tv](https://trakt.tv/) | [P8013](https://www.wikidata.org/wiki/Property:P8013), [P12492](https://www.wikidata.org/wiki/Property:P12492) | ↔ | ↔ | →² | →² | Нет |
+| [Letterboxd](https://letterboxd.com/) | [P6127](https://www.wikidata.org/wiki/Property:P6127) | ↔ | | | | Нет |
+| [Rotten Tomatoes](https://www.rottentomatoes.com/) | [P1258](https://www.wikidata.org/wiki/Property:P1258) | ↔ | ↔ | →² | →² | Нет |
+| [Metacritic](https://www.metacritic.com/) | [P1712](https://www.wikidata.org/wiki/Property:P1712) | ↔ | ↔ | →² | → | Нет |
+| [TV Guide](https://www.tvguide.com/) | [P3804](https://www.wikidata.org/wiki/Property:P3804) | | ↔ | | | Нет |
+| [TVmaze](https://www.tvmaze.com/) | [P8600](https://www.wikidata.org/wiki/Property:P8600), [P10669](https://www.wikidata.org/wiki/Property:P10669), [P11294](https://www.wikidata.org/wiki/Property:P11294) | | ↔ | ↔ | ↔ | Нет |
+| [MyAnimeList](https://myanimelist.net/) | [P4086](https://www.wikidata.org/wiki/Property:P4086) | →¹ | →¹ | | | Нет |
 
 **Обозначения:** `↔` — блок ссылок на сайте и ссылка на сайт; `←` — только блок ссылок на сайте; `→` — только ссылка на сайт.
 
@@ -31,12 +31,23 @@
 >
 > ² Если в Викиданных нет прямого свойства для сезона/эпизода (а также для эпизодов Кинопоиска), показывается серая ссылка, построенная по ID родительского сериала и номеру сезона/эпизода.
 
+## Отслеживание просмотров (скробблинг) *[beta]*
+
+При просмотре ≥ 85% длительности (или завершении воспроизведения) в поддерживаемых онлайн-кинотеатрах просмотр сохраняется в историю в попапе и автоматически синхронизируется с подключёнными трекерами (при активной сессии). Автоотметку можно включить или отключить в настройках расширения.
+
+| Сайт | Роль | Фильмы | Серии |
+| --- | --- | :---: | :---: |
+| [Crunchyroll](https://www.crunchyroll.com/) | Источник | | ✓ |
+| [Disney+](https://www.disneyplus.com/) | Источник | ✓ | ✓ |
+| [Okko](https://okko.tv/) | Источник | ✓ | |
+| [Plex](https://watch.plex.tv/) | Источник | ✓ | |
+| [MyShows](https://myshows.me/) | Трекер (получатель) | | ✓ |
+
 ## Основные возможности
 
 - **Перекрёстные ссылки через Викиданные**: поиск по внешним идентификаторам через QLever (`query-next.wikidata.org`) с кешированием результатов на 24 часа и учётом связей родитель/часть (`P361`, `P179`).
 - **Настройка сайтов**: на отдельной странице настроек расширения (кнопка с шестерёнкой в попапе) можно включать и отключать сайты, а также менять порядок отображения ссылок.
-- **Автоотметка просмотров**: при просмотре ≥ 85% длительности (или завершении воспроизведения) в поддерживаемых кинотеатрах эпизод сохраняется в историю просмотров и автоматически отмечается на MyShows (при активной сессии).
-- **Режим отладки**: опциональный сбор логов трекинга и копирование их в JSON на странице настроек.
+- **Режим отладки**: опциональный сбор логов скробблинга и копирование их в JSON на странице настроек.
 
 ## Сборка и установка
 

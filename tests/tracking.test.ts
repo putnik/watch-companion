@@ -41,13 +41,21 @@ import {
 import {
   DEFAULT_AUTO_TRACK_ENABLED,
   DEFAULT_DEBUG_MODE_ENABLED,
+  DEFAULT_SCROBBLE_CINEMAS,
+  DEFAULT_SCROBBLE_TRACKERS,
   getAutoTrackEnabled,
   getDebugModeEnabled,
+  getScrobbleCinemas,
+  getScrobbleTrackers,
   getSitesByRole,
   isCinemaSite,
   isTrackerSite,
+  normalizeScrobbleCinemas,
+  normalizeScrobbleTrackers,
   setAutoTrackEnabled,
   setDebugModeEnabled,
+  setScrobbleCinemas,
+  setScrobbleTrackers,
 } from '../src/shared/settings.ts';
 import { EMPTY_LOOKUP_RESULT } from '../src/shared/sparql.ts';
 import type { TrackerEpisode, WatchedEpisodeInfo } from '../src/shared/types.ts';
@@ -108,6 +116,31 @@ test('site roles distinguish cinemas and trackers and auto-track setting persist
 
   await setAutoTrackEnabled(true, storage);
   assert.equal(await getAutoTrackEnabled(storage), true);
+
+  // Per-site scrobbling settings default to all enabled, persist, and survive cache clear
+  assert.deepEqual(await getScrobbleCinemas(storage), DEFAULT_SCROBBLE_CINEMAS);
+  assert.deepEqual(await getScrobbleTrackers(storage), DEFAULT_SCROBBLE_TRACKERS);
+
+  await setScrobbleCinemas({ crunchyroll: true, disneyplus: false, okko: true, plex: false }, storage);
+  await setScrobbleTrackers({ myshows: false }, storage);
+  await clearLookupCache(storage);
+
+  assert.deepEqual(await getScrobbleCinemas(storage), {
+    crunchyroll: true,
+    disneyplus: false,
+    okko: true,
+    plex: false,
+  });
+  assert.deepEqual(await getScrobbleTrackers(storage), { myshows: false });
+
+  // Newly added cinemas/trackers missing from stored partial map default to enabled (true)
+  assert.deepEqual(normalizeScrobbleCinemas({ okko: false }), {
+    crunchyroll: true,
+    disneyplus: true,
+    okko: false,
+    plex: true,
+  });
+  assert.deepEqual(normalizeScrobbleTrackers({}), { myshows: true });
 });
 
 test('parseAirDate and extractDistinctAirDates parse ISO, DD.MM.YYYY, EN, and RU dates', () => {
@@ -906,6 +939,17 @@ test('MyShows tracker and syncWatchedEpisode mark episode 18822836, refresh toke
       showUrl: 'https://myshows.me/view/92463/',
     },
   ]);
+
+  // Disabled tracker in per-site scrobbling settings is skipped cleanly
+  const skippedByTrackerSetting = await syncWatchedEpisode(episode, {
+    lookupShow,
+    trackers: [tracker],
+    enabledTrackers: { myshows: false },
+    storage: syncStorage,
+    now: () => 1_700_000_120_000,
+  });
+  assert.deepEqual(skippedByTrackerSetting, []);
+  assert.equal(calls.length, countBefore);
 });
 
 test('MyShows tracker reports auth_required when user has no active MyShows session', async () => {

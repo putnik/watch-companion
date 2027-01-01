@@ -11,7 +11,6 @@ import {
   applyTranslations,
   detectBrowserLanguage,
   formatCacheEntryCount,
-  formatSiteRoleLabel,
   normalizeLanguage,
   t,
   type Language,
@@ -23,9 +22,15 @@ import {
   DEFAULT_AUTO_TRACK_ENABLED,
   DEFAULT_DEBUG_MODE_ENABLED,
   DEFAULT_ENABLED_SITES,
+  DEFAULT_SCROBBLE_CINEMAS,
+  DEFAULT_SCROBBLE_TRACKERS,
   DEFAULT_SHOW_MISSING_LINKS,
   DEFAULT_SITE_ORDER,
   LANGUAGE_STORAGE_KEY,
+  SCROBBLE_CINEMAS,
+  SCROBBLE_CINEMAS_STORAGE_KEY,
+  SCROBBLE_TRACKERS,
+  SCROBBLE_TRACKERS_STORAGE_KEY,
   SETTINGS_STORAGE_KEY,
   SHOW_MISSING_LINKS_STORAGE_KEY,
   SITE_ORDER_STORAGE_KEY,
@@ -35,6 +40,8 @@ import {
   getAvailableSiteCountries,
   getDebugModeEnabled,
   getLanguage,
+  getScrobbleCinemas,
+  getScrobbleTrackers,
   getShowMissingLinks,
   getSiteCountryMeta,
   getSiteLabel,
@@ -44,6 +51,8 @@ import {
   setAutoTrackEnabled,
   setDebugModeEnabled,
   setLanguage,
+  setScrobbleCinemas,
+  setScrobbleTrackers,
   setShowMissingLinks,
   setSiteSettings,
   sortSiteIdsAlphabetically,
@@ -54,9 +63,10 @@ import {
 } from '../shared/settings.ts';
 import type {
   CacheStatsResponse,
+  CinemaId,
   ClearCacheResponse,
   SiteCountry,
-  SiteRole,
+  TrackerId,
 } from '../shared/types.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -95,6 +105,21 @@ const showMissingLinksToggleEl = document.getElementById(
   'show-missing-links-toggle',
 ) as HTMLInputElement | null;
 const autoTrackToggleEl = document.getElementById('auto-track-toggle') as HTMLInputElement | null;
+const scrobbleSitesGroupsEl = document.getElementById(
+  'scrobble-sites-groups',
+) as HTMLElement | null;
+const scrobbleCinemasCountEl = document.getElementById(
+  'scrobble-cinemas-count',
+) as HTMLSpanElement | null;
+const scrobbleCinemasListEl = document.getElementById(
+  'scrobble-cinemas-list',
+) as HTMLUListElement | null;
+const scrobbleTrackersCountEl = document.getElementById(
+  'scrobble-trackers-count',
+) as HTMLSpanElement | null;
+const scrobbleTrackersListEl = document.getElementById(
+  'scrobble-trackers-list',
+) as HTMLUListElement | null;
 const cacheCountEl = document.getElementById('cache-count') as HTMLElement | null;
 const clearCacheBtn = document.getElementById('clear-cache') as HTMLButtonElement | null;
 const debugModeToggleEl = document.getElementById('debug-mode-toggle') as HTMLInputElement | null;
@@ -111,6 +136,9 @@ let siteOrder: SiteId[] = [...DEFAULT_SITE_ORDER];
 let selectedSites = new Set<SiteId>();
 let unselectedRoleFilter: SiteRoleFilter = 'all';
 let unselectedCountryFilter: SiteCountryFilter = 'all';
+let autoTrackEnabled = DEFAULT_AUTO_TRACK_ENABLED;
+let scrobbleCinemas: Record<CinemaId, boolean> = { ...DEFAULT_SCROBBLE_CINEMAS };
+let scrobbleTrackers: Record<TrackerId, boolean> = { ...DEFAULT_SCROBBLE_TRACKERS };
 let debugModeEnabled = DEFAULT_DEBUG_MODE_ENABLED;
 let cachedDebugLogs: DebugLogEntry[] = [];
 let cacheStatsState: 'loading' | 'loaded' | 'unavailable' = 'loading';
@@ -131,13 +159,6 @@ function updateSitesCount(): void {
   if (sitesCountEl) {
     sitesCountEl.textContent = `${selectedSites.size} / ${SUPPORTED_SITES.length}`;
   }
-}
-
-function formatPrimarySiteRole(roles: readonly SiteRole[]): string | null {
-  if (roles.includes('cinema')) return formatSiteRoleLabel('cinema', currentLanguage);
-  if (roles.includes('tracker')) return formatSiteRoleLabel('tracker', currentLanguage);
-  if (roles.includes('database')) return formatSiteRoleLabel('database', currentLanguage);
-  return null;
 }
 
 function initLanguageOptions(): void {
@@ -193,6 +214,7 @@ function applyLanguage(lang: Language): void {
   document.title = t('options.pageTitle', lang);
   renderCountryFilterOptions();
   renderSitesList();
+  renderScrobbleSiteLists();
   renderCacheCount();
 }
 
@@ -405,14 +427,6 @@ function createSiteItemElement(
   const meta = document.createElement('span');
   meta.className = 'options__site-meta';
 
-  const roleBadgeText = formatPrimarySiteRole(site.roles);
-  if (roleBadgeText) {
-    const badge = document.createElement('span');
-    badge.className = 'options__site-role';
-    badge.textContent = roleBadgeText;
-    meta.appendChild(badge);
-  }
-
   const countryBadge = document.createElement('span');
   countryBadge.className = 'options__site-country';
   countryBadge.title = countryMeta.label;
@@ -586,12 +600,160 @@ async function loadShowMissingLinksSetting(): Promise<void> {
 }
 
 async function loadAutoTrackSetting(): Promise<void> {
-  if (!autoTrackToggleEl) return;
   try {
-    autoTrackToggleEl.checked = await getAutoTrackEnabled();
+    autoTrackEnabled = await getAutoTrackEnabled();
   } catch {
-    autoTrackToggleEl.checked = DEFAULT_AUTO_TRACK_ENABLED;
+    autoTrackEnabled = DEFAULT_AUTO_TRACK_ENABLED;
   }
+  if (autoTrackToggleEl) {
+    autoTrackToggleEl.checked = autoTrackEnabled;
+  }
+  renderScrobbleSiteLists();
+}
+
+function createScrobbleSiteItemElement(options: {
+  siteId: CinemaId | TrackerId;
+  group: 'cinema' | 'tracker';
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}): HTMLLIElement {
+  const site = getSiteOption(options.siteId);
+  const siteLabel = getSiteLabel(site.id, currentLanguage);
+  const countryMeta = getSiteCountryMeta(site.country, currentLanguage);
+  const checkboxId = `scrobble-${options.group}-${site.id}`;
+  const labelId = `scrobble-${options.group}-label-${site.id}`;
+
+  const item = document.createElement('li');
+  item.className = 'options__site-item';
+  item.dataset.siteId = site.id;
+
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.id = checkboxId;
+  checkbox.className = 'options__site-checkbox';
+  checkbox.value = site.id;
+  checkbox.checked = options.checked;
+  checkbox.disabled = options.disabled;
+  checkbox.setAttribute('aria-labelledby', labelId);
+  checkbox.addEventListener('change', () => {
+    options.onChange(checkbox.checked);
+  });
+
+  const info = document.createElement('div');
+  info.className = 'options__site-option';
+
+  const iconWrap = document.createElement('span');
+  iconWrap.className = 'options__site-icon';
+  iconWrap.setAttribute('aria-hidden', 'true');
+  iconWrap.appendChild(createSiteIcon(site.id));
+  info.appendChild(iconWrap);
+
+  const text = document.createElement('span');
+  text.id = labelId;
+  text.className = 'options__site-label';
+  text.textContent = siteLabel;
+  info.appendChild(text);
+
+  const meta = document.createElement('span');
+  meta.className = 'options__site-meta';
+
+  const countryBadge = document.createElement('span');
+  countryBadge.className = 'options__site-country';
+  countryBadge.title = countryMeta.label;
+  countryBadge.setAttribute('aria-label', countryMeta.label);
+  countryBadge.appendChild(createSiteCountryFlag(site.country));
+  meta.appendChild(countryBadge);
+
+  info.appendChild(meta);
+
+  item.appendChild(checkbox);
+  item.appendChild(info);
+
+  return item;
+}
+
+function renderScrobbleSiteLists(): void {
+  const disabled = !autoTrackEnabled;
+  if (scrobbleSitesGroupsEl) {
+    scrobbleSitesGroupsEl.classList.toggle('options__tracking-groups--disabled', disabled);
+  }
+
+  const enabledCinemasCount = SCROBBLE_CINEMAS.filter((id) => scrobbleCinemas[id]).length;
+  if (scrobbleCinemasCountEl) {
+    scrobbleCinemasCountEl.textContent = `${enabledCinemasCount} / ${SCROBBLE_CINEMAS.length}`;
+  }
+  if (scrobbleCinemasListEl) {
+    scrobbleCinemasListEl.textContent = '';
+    const fragment = document.createDocumentFragment();
+    for (const cinemaId of SCROBBLE_CINEMAS) {
+      fragment.appendChild(
+        createScrobbleSiteItemElement({
+          siteId: cinemaId,
+          group: 'cinema',
+          checked: Boolean(scrobbleCinemas[cinemaId]),
+          disabled,
+          onChange: (checked) => {
+            scrobbleCinemas = { ...scrobbleCinemas, [cinemaId]: checked };
+            renderScrobbleSiteLists();
+            void (async () => {
+              try {
+                scrobbleCinemas = await setScrobbleCinemas(scrobbleCinemas);
+                setStatus(t('options.tracking.siteSaved', currentLanguage));
+              } catch {
+                setStatus(t('options.saveSettingFailed', currentLanguage));
+              }
+            })();
+          },
+        }),
+      );
+    }
+    scrobbleCinemasListEl.appendChild(fragment);
+  }
+
+  const enabledTrackersCount = SCROBBLE_TRACKERS.filter((id) => scrobbleTrackers[id]).length;
+  if (scrobbleTrackersCountEl) {
+    scrobbleTrackersCountEl.textContent = `${enabledTrackersCount} / ${SCROBBLE_TRACKERS.length}`;
+  }
+  if (scrobbleTrackersListEl) {
+    scrobbleTrackersListEl.textContent = '';
+    const fragment = document.createDocumentFragment();
+    for (const trackerId of SCROBBLE_TRACKERS) {
+      fragment.appendChild(
+        createScrobbleSiteItemElement({
+          siteId: trackerId,
+          group: 'tracker',
+          checked: Boolean(scrobbleTrackers[trackerId]),
+          disabled,
+          onChange: (checked) => {
+            scrobbleTrackers = { ...scrobbleTrackers, [trackerId]: checked };
+            renderScrobbleSiteLists();
+            void (async () => {
+              try {
+                scrobbleTrackers = await setScrobbleTrackers(scrobbleTrackers);
+                setStatus(t('options.tracking.siteSaved', currentLanguage));
+              } catch {
+                setStatus(t('options.saveSettingFailed', currentLanguage));
+              }
+            })();
+          },
+        }),
+      );
+    }
+    scrobbleTrackersListEl.appendChild(fragment);
+  }
+}
+
+async function loadScrobbleSitesSettings(): Promise<void> {
+  try {
+    const [cinemas, trackers] = await Promise.all([getScrobbleCinemas(), getScrobbleTrackers()]);
+    scrobbleCinemas = cinemas;
+    scrobbleTrackers = trackers;
+  } catch {
+    scrobbleCinemas = { ...DEFAULT_SCROBBLE_CINEMAS };
+    scrobbleTrackers = { ...DEFAULT_SCROBBLE_TRACKERS };
+  }
+  renderScrobbleSiteLists();
 }
 
 function updateDebugLogsVisibility(): void {
@@ -771,8 +933,11 @@ showMissingLinksToggleEl?.addEventListener('change', async () => {
 
 autoTrackToggleEl?.addEventListener('change', async () => {
   const nextValue = Boolean(autoTrackToggleEl.checked);
+  autoTrackEnabled = nextValue;
+  renderScrobbleSiteLists();
   try {
-    await setAutoTrackEnabled(nextValue);
+    autoTrackEnabled = await setAutoTrackEnabled(nextValue);
+    renderScrobbleSiteLists();
     setStatus(
       t(nextValue ? 'options.tracking.enabled' : 'options.tracking.disabled', currentLanguage),
     );
@@ -820,6 +985,9 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (changes[AUTO_TRACK_STORAGE_KEY]) {
     void loadAutoTrackSetting();
   }
+  if (changes[SCROBBLE_CINEMAS_STORAGE_KEY] || changes[SCROBBLE_TRACKERS_STORAGE_KEY]) {
+    void loadScrobbleSitesSettings();
+  }
   if (changes[SHOW_MISSING_LINKS_STORAGE_KEY]) {
     void loadShowMissingLinksSetting();
   }
@@ -842,6 +1010,7 @@ void (async () => {
     loadSiteSettings(),
     loadShowMissingLinksSetting(),
     loadAutoTrackSetting(),
+    loadScrobbleSitesSettings(),
     loadDebugModeSetting(),
     loadDebugLogs(),
     loadCacheStats(),

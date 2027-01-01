@@ -6,24 +6,24 @@ A Chrome extension (Manifest V3) that connects movie and TV show pages across on
 
 ## Supported Sites
 
-| Site | Type | Wikidata Property | Movie | Series | Season | Episode | Watch Tracking | Enabled by Default |
-| --- | --- | --- | :---: | :---: | :---: | :---: | --- | --- |
-| [Wikidata](https://www.wikidata.org/) | Database | Entity `Q…` | → | → | → | → | No | Yes |
-| [MyShows](https://myshows.me/) | Tracker | [P12035](https://www.wikidata.org/wiki/Property:P12035) | ← | ↔ | | | Yes (auto-marks episodes) | Yes |
-| [Crunchyroll](https://www.crunchyroll.com/) | Online cinema | [P11330](https://www.wikidata.org/wiki/Property:P11330), [P4110](https://www.wikidata.org/wiki/Property:P4110) | | ↔¹ | | | Yes (source — episodes) | Yes |
-| [Disney+](https://www.disneyplus.com/) | Online cinema | [P13902](https://www.wikidata.org/wiki/Property:P13902), [P7596](https://www.wikidata.org/wiki/Property:P7596), [P7595](https://www.wikidata.org/wiki/Property:P7595) | ↔ | ↔ | | | Yes (source — episodes, movies) | Yes |
-| [Okko](https://okko.tv/) | Online cinema | [P14727](https://www.wikidata.org/wiki/Property:P14727) | ↔ | | | | Yes (source — movies) | Yes |
-| [Plex](https://watch.plex.tv/) | Online cinema | [P11460](https://www.wikidata.org/wiki/Property:P11460) | ↔ | ↔ | ↔ | → | Yes (source — movies) | Yes |
-| [IMDb](https://www.imdb.com/) | Database | [P345](https://www.wikidata.org/wiki/Property:P345) | ↔ | ↔ | | → | No | No |
-| [Kinopoisk](https://www.kinopoisk.ru/) | Database | [P2603](https://www.wikidata.org/wiki/Property:P2603) | ↔ | ↔ | | →² | No | No |
-| [TMDB](https://www.themoviedb.org/) | Database | [P4983](https://www.wikidata.org/wiki/Property:P4983), [P4947](https://www.wikidata.org/wiki/Property:P4947), [P12558](https://www.wikidata.org/wiki/Property:P12558), [P12559](https://www.wikidata.org/wiki/Property:P12559) | ↔ | ↔ | →² | →² | No | No |
-| [Trakt.tv](https://trakt.tv/) | Tracker | [P8013](https://www.wikidata.org/wiki/Property:P8013), [P12492](https://www.wikidata.org/wiki/Property:P12492) | ↔ | ↔ | →² | →² | No | No |
-| [Letterboxd](https://letterboxd.com/) | Database | [P6127](https://www.wikidata.org/wiki/Property:P6127) | ↔ | | | | No | No |
-| [Rotten Tomatoes](https://www.rottentomatoes.com/) | Database | [P1258](https://www.wikidata.org/wiki/Property:P1258) | ↔ | ↔ | →² | →² | No | No |
-| [Metacritic](https://www.metacritic.com/) | Database | [P1712](https://www.wikidata.org/wiki/Property:P1712) | ↔ | ↔ | →² | → | No | No |
-| [TV Guide](https://www.tvguide.com/) | Database | [P3804](https://www.wikidata.org/wiki/Property:P3804) | | ↔ | | | No | No |
-| [TVmaze](https://www.tvmaze.com/) | Database | [P8600](https://www.wikidata.org/wiki/Property:P8600), [P10669](https://www.wikidata.org/wiki/Property:P10669), [P11294](https://www.wikidata.org/wiki/Property:P11294) | | ↔ | ↔ | ↔ | No | No |
-| [MyAnimeList](https://myanimelist.net/) | Tracker | [P4086](https://www.wikidata.org/wiki/Property:P4086) | →¹ | →¹ | | | No | No |
+| Site | Wikidata Property | Movie | Series | Season | Episode | Enabled by Default |
+| --- | --- | :---: | :---: | :---: | :---: | --- |
+| [Wikidata](https://www.wikidata.org/) | Entity `Q…` | → | → | → | → | Yes |
+| [MyShows](https://myshows.me/) | [P12035](https://www.wikidata.org/wiki/Property:P12035) | ← | ↔ | | | Yes |
+| [Crunchyroll](https://www.crunchyroll.com/) | [P11330](https://www.wikidata.org/wiki/Property:P11330), [P4110](https://www.wikidata.org/wiki/Property:P4110) | | ↔¹ | | | Yes |
+| [Disney+](https://www.disneyplus.com/) | [P13902](https://www.wikidata.org/wiki/Property:P13902), [P7596](https://www.wikidata.org/wiki/Property:P7596), [P7595](https://www.wikidata.org/wiki/Property:P7595) | ↔ | ↔ | | | Yes |
+| [Okko](https://okko.tv/) | [P14727](https://www.wikidata.org/wiki/Property:P14727) | ↔ | | | | Yes |
+| [Plex](https://watch.plex.tv/) | [P11460](https://www.wikidata.org/wiki/Property:P11460) | ↔ | ↔ | ↔ | → | Yes |
+| [IMDb](https://www.imdb.com/) | [P345](https://www.wikidata.org/wiki/Property:P345) | ↔ | ↔ | | → | No |
+| [Kinopoisk](https://www.kinopoisk.ru/) | [P2603](https://www.wikidata.org/wiki/Property:P2603) | ↔ | ↔ | | →² | No |
+| [TMDB](https://www.themoviedb.org/) | [P4983](https://www.wikidata.org/wiki/Property:P4983), [P4947](https://www.wikidata.org/wiki/Property:P4947), [P12558](https://www.wikidata.org/wiki/Property:P12558), [P12559](https://www.wikidata.org/wiki/Property:P12559) | ↔ | ↔ | →² | →² | No |
+| [Trakt.tv](https://trakt.tv/) | [P8013](https://www.wikidata.org/wiki/Property:P8013), [P12492](https://www.wikidata.org/wiki/Property:P12492) | ↔ | ↔ | →² | →² | No |
+| [Letterboxd](https://letterboxd.com/) | [P6127](https://www.wikidata.org/wiki/Property:P6127) | ↔ | | | | No |
+| [Rotten Tomatoes](https://www.rottentomatoes.com/) | [P1258](https://www.wikidata.org/wiki/Property:P1258) | ↔ | ↔ | →² | →² | No |
+| [Metacritic](https://www.metacritic.com/) | [P1712](https://www.wikidata.org/wiki/Property:P1712) | ↔ | ↔ | →² | → | No |
+| [TV Guide](https://www.tvguide.com/) | [P3804](https://www.wikidata.org/wiki/Property:P3804) | | ↔ | | | No |
+| [TVmaze](https://www.tvmaze.com/) | [P8600](https://www.wikidata.org/wiki/Property:P8600), [P10669](https://www.wikidata.org/wiki/Property:P10669), [P11294](https://www.wikidata.org/wiki/Property:P11294) | | ↔ | ↔ | ↔ | No |
+| [MyAnimeList](https://myanimelist.net/) | [P4086](https://www.wikidata.org/wiki/Property:P4086) | →¹ | →¹ | | | No |
 
 **Legend:** `↔` — links block on the site and link to the site; `←` — links block on the site only; `→` — link to the site only.
 
@@ -31,12 +31,23 @@ A Chrome extension (Manifest V3) that connects movie and TV show pages across on
 >
 > ² When no direct season/episode property is set in Wikidata (or for Kinopoisk episodes), a gray link is inferred from the parent series ID and the season/episode number.
 
+## Watch Tracking (Scrobbling) *[beta]*
+
+When playback reaches ≥ 85% of duration (or finishes) in a supported online cinema, the item is recorded in the popup watch history and automatically synced to connected trackers (when signed in). Auto-tracking can be toggled in the extension settings.
+
+| Site | Role | Movies | Episodes |
+| --- | --- | :---: | :---: |
+| [Crunchyroll](https://www.crunchyroll.com/) | Source | | ✓ |
+| [Disney+](https://www.disneyplus.com/) | Source | ✓ | ✓ |
+| [Okko](https://okko.tv/) | Source | ✓ | |
+| [Plex](https://watch.plex.tv/) | Source | ✓ | |
+| [MyShows](https://myshows.me/) | Tracker (target) | | ✓ |
+
 ## Key Features
 
 - **Cross-links via Wikidata**: looks up external identifiers through QLever (`query-next.wikidata.org`) with 24-hour caching and parent/part relation traversal (`P361`, `P179`).
 - **Customizable sites**: toggle supported sites on/off and reorder links on the extension settings page (accessible via the gear button in the popup).
-- **Automatic watch tracking**: when playback reaches ≥ 85% (or finishes) on a supported online cinema, the item is recorded in watch history and automatically marked as watched on MyShows (when signed in).
-- **Debug mode**: optional tracking log collection with JSON export on the settings page.
+- **Debug mode**: optional scrobbling log collection with JSON export on the settings page.
 
 ## Build & Installation
 

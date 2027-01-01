@@ -7,6 +7,7 @@ import {
 } from '../../shared/sync-cache.ts';
 import type {
   ExternalIds,
+  TrackerId,
   TrackerSyncResult,
   WatchedEpisodeInfo,
   WikidataLookupResult,
@@ -19,6 +20,7 @@ export const DEFAULT_WATCH_TRACKERS: readonly WatchTrackerAdapter[] = [myShowsTr
 export interface SyncWatchedEpisodeDeps {
   lookupShow: (ids: ExternalIds) => Promise<WikidataLookupResult>;
   trackers?: readonly WatchTrackerAdapter[];
+  enabledTrackers?: Readonly<Partial<Record<TrackerId, boolean>>>;
   storage?: StorageAreaLike;
   now?: () => number;
 }
@@ -140,7 +142,10 @@ export async function syncWatchedEpisode(
   episode: WatchedEpisodeInfo,
   deps: SyncWatchedEpisodeDeps,
 ): Promise<TrackerSyncResult[]> {
-  const trackers = deps.trackers ?? DEFAULT_WATCH_TRACKERS;
+  const allTrackers = deps.trackers ?? DEFAULT_WATCH_TRACKERS;
+  const trackers = deps.enabledTrackers
+    ? allTrackers.filter((tracker) => deps.enabledTrackers![tracker.id] !== false)
+    : allTrackers;
   if (trackers.length === 0) {
     return [];
   }

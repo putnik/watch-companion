@@ -48,9 +48,14 @@ export const ruMessages: Messages = {
   'options.tracking.sectionTitle': 'Отслеживание просмотров (скробблинг)',
   'options.tracking.autoTrackLabel': 'Автоотметка серий и фильмов',
   'options.tracking.autoTrackHint':
-    'При просмотре ≥ 85% длительности или завершении видео на Crunchyroll, Disney+, Okko и Plex автоматически отмечает просмотр на MyShows.',
+    'При просмотре ≥ 85% длительности или завершении видео в выбранных кинотеатрах автоматически отмечает просмотр на выбранных трекерах.',
+  'options.tracking.cinemasTitle': 'Кинотеатры',
+  'options.tracking.cinemasAriaLabel': 'Кинотеатры для скробблинга',
+  'options.tracking.trackersTitle': 'Трекеры',
+  'options.tracking.trackersAriaLabel': 'Трекеры для скробблинга',
   'options.tracking.enabled': 'Автоотметка серий включена',
   'options.tracking.disabled': 'Автоотметка серий выключена',
+  'options.tracking.siteSaved': 'Настройки скробблинга сохранены',
 
   'options.cache.sectionTitle': 'Кеш',
   'options.cache.label': 'Кеш запросов к Викиданным (24 ч)',

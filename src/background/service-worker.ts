@@ -21,6 +21,8 @@ import {
 import {
   getAutoTrackEnabled,
   getDebugModeEnabled,
+  getScrobbleCinemas,
+  getScrobbleTrackers,
   initializeDefaultLanguage,
 } from '../shared/settings.ts';
 import {
@@ -238,12 +240,27 @@ async function handlePlayerProgress(
       return { ok: true, handled: false };
     }
 
-    const autoTrackEnabled = await getAutoTrackEnabled();
+    const [autoTrackEnabled, scrobbleCinemas, scrobbleTrackers] = await Promise.all([
+      getAutoTrackEnabled(),
+      getScrobbleCinemas(),
+      getScrobbleTrackers(),
+    ]);
+    const cinemaEnabled = Boolean(scrobbleCinemas[episode.cinema]);
+
+    if (!cinemaEnabled) {
+      logSwDebug('cinema_scrobble_disabled', {
+        cinema: episode.cinema,
+        episodeKey: episode.episodeKey,
+      });
+      return { ok: true, handled: false };
+    }
+
     let results: TrackerSyncResult[] = [];
 
     if (autoTrackEnabled) {
       try {
         results = await syncWatchedEpisode(episode, {
+          enabledTrackers: scrobbleTrackers,
           lookupShow: async (ids) => {
             const lookupResp = await handleLookupShow(ids, false);
             if (!lookupResp.ok) {

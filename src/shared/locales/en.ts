@@ -46,9 +46,14 @@ export const enMessages = {
   'options.tracking.sectionTitle': 'Watch tracking (scrobbling)',
   'options.tracking.autoTrackLabel': 'Auto-mark episodes and movies',
   'options.tracking.autoTrackHint':
-    'Automatically marks an item as watched on MyShows when playback reaches ≥ 85% or finishes on Crunchyroll, Disney+, Okko, or Plex.',
+    'Automatically marks an item as watched on enabled trackers when playback reaches ≥ 85% or finishes in enabled online cinemas.',
+  'options.tracking.cinemasTitle': 'Online cinemas',
+  'options.tracking.cinemasAriaLabel': 'Online cinemas for scrobbling',
+  'options.tracking.trackersTitle': 'Trackers',
+  'options.tracking.trackersAriaLabel': 'Trackers for scrobbling',
   'options.tracking.enabled': 'Auto-tracking enabled',
   'options.tracking.disabled': 'Auto-tracking disabled',
+  'options.tracking.siteSaved': 'Scrobbling settings saved',
 
   'options.cache.sectionTitle': 'Cache',
   'options.cache.label': 'Wikidata query cache (24h)',

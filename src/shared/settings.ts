@@ -9,7 +9,7 @@ import {
   type Language,
   type MessageKey,
 } from './i18n.ts';
-import type { EntityKind, SiteCountry, SiteRole } from './types.ts';
+import type { CinemaId, EntityKind, SiteCountry, SiteRole, TrackerId } from './types.ts';
 
 export { DEFAULT_LANGUAGE, detectBrowserLanguage, normalizeLanguage, type Language };
 
@@ -151,9 +151,31 @@ export const DEFAULT_AUTO_TRACK_ENABLED = true;
 export const DEFAULT_DEBUG_MODE_ENABLED = false;
 export const DEFAULT_SHOW_MISSING_LINKS = false;
 
+export const SCROBBLE_CINEMAS: readonly CinemaId[] = [
+  'crunchyroll',
+  'disneyplus',
+  'okko',
+  'plex',
+] as const;
+
+export const SCROBBLE_TRACKERS: readonly TrackerId[] = ['myshows'] as const;
+
+export const DEFAULT_SCROBBLE_CINEMAS: Readonly<Record<CinemaId, boolean>> = {
+  crunchyroll: true,
+  disneyplus: true,
+  okko: true,
+  plex: true,
+};
+
+export const DEFAULT_SCROBBLE_TRACKERS: Readonly<Record<TrackerId, boolean>> = {
+  myshows: true,
+};
+
 export const SETTINGS_STORAGE_KEY = 'wc_settings:enabled_sites:v1';
 export const SITE_ORDER_STORAGE_KEY = 'wc_settings:site_order:v1';
 export const AUTO_TRACK_STORAGE_KEY = 'wc_settings:auto_track:v1';
+export const SCROBBLE_CINEMAS_STORAGE_KEY = 'wc_settings:scrobble_cinemas:v1';
+export const SCROBBLE_TRACKERS_STORAGE_KEY = 'wc_settings:scrobble_trackers:v1';
 export const DEBUG_MODE_STORAGE_KEY = 'wc_settings:debug_mode:v1';
 export const SHOW_MISSING_LINKS_STORAGE_KEY = 'wc_settings:show_missing_links:v1';
 export const LANGUAGE_STORAGE_KEY = 'wc_settings:language:v1';
@@ -505,6 +527,78 @@ export async function setAutoTrackEnabled(
   const value = Boolean(enabled);
   await storage.set({ [AUTO_TRACK_STORAGE_KEY]: value });
   return value;
+}
+
+export function normalizeScrobbleCinemas(value: unknown): Record<CinemaId, boolean> {
+  const result: Record<CinemaId, boolean> = { ...DEFAULT_SCROBBLE_CINEMAS };
+  if (Array.isArray(value)) {
+    const enabledSet = new Set<string>(value.filter((item): item is string => typeof item === 'string'));
+    for (const id of SCROBBLE_CINEMAS) {
+      result[id] = enabledSet.has(id);
+    }
+    return result;
+  }
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    for (const id of SCROBBLE_CINEMAS) {
+      if (typeof record[id] === 'boolean') {
+        result[id] = record[id];
+      }
+    }
+  }
+  return result;
+}
+
+export function normalizeScrobbleTrackers(value: unknown): Record<TrackerId, boolean> {
+  const result: Record<TrackerId, boolean> = { ...DEFAULT_SCROBBLE_TRACKERS };
+  if (Array.isArray(value)) {
+    const enabledSet = new Set<string>(value.filter((item): item is string => typeof item === 'string'));
+    for (const id of SCROBBLE_TRACKERS) {
+      result[id] = enabledSet.has(id);
+    }
+    return result;
+  }
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    for (const id of SCROBBLE_TRACKERS) {
+      if (typeof record[id] === 'boolean') {
+        result[id] = record[id];
+      }
+    }
+  }
+  return result;
+}
+
+export async function getScrobbleCinemas(
+  storage: StorageAreaLike = getDefaultStorage(),
+): Promise<Record<CinemaId, boolean>> {
+  const stored = await storage.get(SCROBBLE_CINEMAS_STORAGE_KEY);
+  return normalizeScrobbleCinemas(stored[SCROBBLE_CINEMAS_STORAGE_KEY]);
+}
+
+export async function setScrobbleCinemas(
+  cinemas: Partial<Record<CinemaId, boolean>>,
+  storage: StorageAreaLike = getDefaultStorage(),
+): Promise<Record<CinemaId, boolean>> {
+  const normalized = normalizeScrobbleCinemas(cinemas);
+  await storage.set({ [SCROBBLE_CINEMAS_STORAGE_KEY]: normalized });
+  return normalized;
+}
+
+export async function getScrobbleTrackers(
+  storage: StorageAreaLike = getDefaultStorage(),
+): Promise<Record<TrackerId, boolean>> {
+  const stored = await storage.get(SCROBBLE_TRACKERS_STORAGE_KEY);
+  return normalizeScrobbleTrackers(stored[SCROBBLE_TRACKERS_STORAGE_KEY]);
+}
+
+export async function setScrobbleTrackers(
+  trackers: Partial<Record<TrackerId, boolean>>,
+  storage: StorageAreaLike = getDefaultStorage(),
+): Promise<Record<TrackerId, boolean>> {
+  const normalized = normalizeScrobbleTrackers(trackers);
+  await storage.set({ [SCROBBLE_TRACKERS_STORAGE_KEY]: normalized });
+  return normalized;
 }
 
 export async function getDebugModeEnabled(
